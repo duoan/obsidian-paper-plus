@@ -4,6 +4,8 @@ import { AnnotationStores } from "./annotations/stores";
 import { annotationsToMarkdown } from "./annotations/summary";
 import { paperNoteKey } from "./library/frontmatter";
 import { ensurePaperNote } from "./library/paperNote";
+import { UnsupportedPaperView } from "./reader/UnsupportedView";
+import { missingPdfjsFeatures, staleLeaves } from "./reader/viewHelpers";
 import { PaperView, VIEW_TYPE } from "./reader/PaperView";
 import { getPdfjs, type PdfjsBundle } from "./reader/pdfjs";
 import { installOpenRedirect, openWithDefaultViewer } from "./reader/redirect";
@@ -20,6 +22,8 @@ export default class PaperPlusPlugin extends Plugin {
   deviceId = "";
   /** Shared per-paper annotation stores (PDF views and note blocks). */
   readonly annotationStores = new AnnotationStores(this);
+  /** JS built-ins our pdf.js needs that this runtime lacks; non-empty disables the reader. */
+  missingFeatures: string[] = [];
 
   async onload(): Promise<void> {
     this.settings = mergeSettings(await this.loadData());
@@ -27,15 +31,20 @@ export default class PaperPlusPlugin extends Plugin {
     this.addSettingTab(new PaperPlusSettingTab(this.app, this));
     if (process.env.NODE_ENV !== "production") this.debugGetPdfjs = getPdfjs;
 
-    this.registerView(VIEW_TYPE, (leaf) => new PaperView(leaf, this));
+    this.missingFeatures = missingPdfjsFeatures(window);
+    if (this.missingFeatures.length) console.warn("Paper Plus: reader disabled, this runtime lacks", this.missingFeatures);
+    this.registerView(VIEW_TYPE, (leaf) => (this.missingFeatures.length ? new UnsupportedPaperView(leaf, this.missingFeatures) : new PaperView(leaf, this)));
     installOpenRedirect(this);
     // After the plugin is disabled and re-enabled, its tabs keep a placeholder view; rebuild them.
     this.app.workspace.onLayoutReady(() => {
-      for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
-        if (leaf.view instanceof PaperView) continue;
+      const isOurs = (view: unknown) => view instanceof PaperView || view instanceof UnsupportedPaperView;
+      for (const leaf of staleLeaves(this.app.workspace.getLeavesOfType(VIEW_TYPE), isOurs)) {
         // Same-type setViewState only updates state, so go through "empty" to recreate the view.
         const state = leaf.getViewState();
-        void leaf.setViewState({ type: "empty" }).then(() => leaf.setViewState(state));
+        leaf
+          .setViewState({ type: "empty" })
+          .then(() => leaf.setViewState(state))
+          .catch((e) => console.error("Paper Plus: could not rebuild a tab", e));
       }
     });
 

@@ -121,6 +121,13 @@ export class Toolbar {
     return b;
   }
 
+  /** Open (or refocus) the search bar. */
+  openSearch(): void {
+    this.searchBar.addClass("is-open");
+    this.searchInput.focus();
+    this.searchInput.select();
+  }
+
   private toggleSearch(): void {
     const open = !this.searchBar.hasClass("is-open");
     if (!open) return this.closeSearch();

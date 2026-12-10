@@ -55,6 +55,8 @@ export const S = {
   editorCopyLink: "Copy link to this annotation",
   editorDelete: "Delete",
   linkCopied: "Link copied",
+  unsupportedMessage: "Paper Plus can't run its PDF reader on this device yet: its JavaScript engine is missing features the reader needs.",
+  unsupportedOpenDefault: "Open in Obsidian's PDF viewer",
   noteCreated: (name: string) => `Created paper note "${name}"`,
   blockNoAnnotations: "No annotations yet.",
   blockNoKey: "This note has no pp-key, so Paper Plus doesn't know which paper it is.",

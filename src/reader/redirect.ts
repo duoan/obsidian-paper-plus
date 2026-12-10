@@ -19,7 +19,9 @@ export function installOpenRedirect(plugin: PaperPlusPlugin): void {
     setViewState(next) {
       return function (this: WorkspaceLeaf, viewState: ViewState, eState?: unknown) {
         const bypassed = viewState.type === "pdf" && bypass.delete(this);
-        if (shouldRedirect(viewState, plugin.settings.openPdfsInPaperPlus, bypassed)) {
+        // On a runtime our pdf.js can't run on, leave PDFs to Obsidian's own viewer.
+        const enabled = plugin.settings.openPdfsInPaperPlus && plugin.missingFeatures.length === 0;
+        if (shouldRedirect(viewState, enabled, bypassed)) {
           viewState = { ...viewState, type: VIEW_TYPE };
         }
         return next.call(this, viewState, eState);

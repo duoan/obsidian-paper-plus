@@ -1,4 +1,4 @@
-import { FileView, Platform, Scope, TFile, type WorkspaceLeaf } from "obsidian";
+import { FileView, Platform, Scope, TFile, type ViewStateResult, type WorkspaceLeaf } from "obsidian";
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from "pdfjs-dist";
 import type { EventBus, PDFFindController, PDFViewer } from "pdfjs-dist/web/pdf_viewer.mjs";
 import { AnnotationController } from "../annotations/controller";
@@ -11,6 +11,7 @@ import { S } from "../strings";
 import { attachDarkRenderer, type DarkRenderer } from "../theme/darkRenderer";
 import { NavigationHistory, type ViewLocation } from "./history";
 import { locateInPages, type PageBox } from "./location";
+import { pageFromState, wheelZoomFactor } from "./viewHelpers";
 import { getPdfjs } from "./pdfjs";
 import { clampPage, parseSubpath } from "./subpath";
 import { Toolbar } from "./toolbar";
@@ -81,12 +82,18 @@ export class PaperView extends FileView {
     this.linkService.setViewer(this.pdfViewer);
     body.appendChild(this.container);
     this.eventBus.on("pagesinit", this.onPagesInit);
+    // Saved with the layout (getState), so a restart or tab history returns to the same page.
+    this.eventBus.on("pagechanging", () => this.app.workspace.requestSaveLayout());
     this.toolbar = new Toolbar(this, toolbarHost, body, outlineEl);
     this.dark = attachDarkRenderer(this, plugin);
     this.toolbar.updateDarkButton();
     this.scope = new Scope(this.app.scope);
     this.scope.register(["Mod"], "z", () => this.undoKey(false));
     this.scope.register(["Mod", "Shift"], "z", () => this.undoKey(true));
+    this.scope.register(["Mod"], "f", () => {
+      this.toolbar.openSearch();
+      return false;
+    });
   }
 
   /** Mod+Z / Mod+Shift+Z: annotation undo/redo, except while typing in a field. */
@@ -113,6 +120,17 @@ export class PaperView extends FileView {
   onload(): void {
     super.onload();
     this.registerEvent(this.app.workspace.on("css-change", () => this.dark.refresh()));
+    // Trackpad pinch arrives as ctrl+wheel on macOS; ctrl/⌘+mouse wheel zooms too, around the pointer.
+    this.registerDomEvent(
+      this.container,
+      "wheel",
+      (e) => {
+        if (!(e.ctrlKey || e.metaKey) || !this.pdfDocument) return;
+        e.preventDefault();
+        this.pdfViewer.updateScale({ scaleFactor: wheelZoomFactor(e), origin: [e.clientX, e.clientY], drawingDelay: 400 });
+      },
+      { passive: false },
+    );
     this.citations = new CitationController(this, this.plugin);
     this.citations.reset(this.pdfDocument);
     this.popover = new CitationPopover(this, this.citations);
@@ -193,6 +211,20 @@ export class PaperView extends FileView {
   async onClose(): Promise<void> {
     this.eventBus.off("pagesinit", this.onPagesInit);
     await super.onClose();
+  }
+
+  getState(): Record<string, unknown> {
+    const state = super.getState();
+    if (this.ready) state.page = this.pdfViewer.currentPageNumber;
+    return state;
+  }
+
+  async setState(state: unknown, result: ViewStateResult): Promise<void> {
+    await super.setState(state, result);
+    const page = pageFromState(state);
+    if (page === undefined) return;
+    if (this.ready) this.goToPage(page);
+    else this.pendingPage = page;
   }
 
   setEphemeralState(state: unknown): void {

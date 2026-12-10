@@ -1,0 +1,37 @@
+import { expect, test } from "vitest";
+import { missingPdfjsFeatures, pageFromState, staleLeaves, wheelZoomFactor } from "../src/reader/viewHelpers";
+
+test("wheelZoomFactor: trackpad pinch deltas zoom smoothly, mouse-wheel notches are capped", () => {
+  expect(wheelZoomFactor({ deltaY: 0, deltaMode: 0 })).toBe(1);
+  expect(wheelZoomFactor({ deltaY: -10, deltaMode: 0 })).toBeCloseTo(Math.exp(0.1));
+  expect(wheelZoomFactor({ deltaY: 10, deltaMode: 0 }) * wheelZoomFactor({ deltaY: -10, deltaMode: 0 })).toBeCloseTo(1);
+  expect(wheelZoomFactor({ deltaY: 300, deltaMode: 0 })).toBe(0.8);
+  expect(wheelZoomFactor({ deltaY: -300, deltaMode: 0 })).toBe(1.25);
+  expect(wheelZoomFactor({ deltaY: -1, deltaMode: 1 })).toBeCloseTo(Math.exp(0.16)); // one line ≈ 16 px
+});
+
+test("staleLeaves: placeholder views need rebuilding, deferred (not yet loaded) tabs and live views don't", () => {
+  const live = { view: { live: true }, isDeferred: false };
+  const placeholder = { view: { live: false }, isDeferred: false };
+  const deferred = { view: { live: false }, isDeferred: true };
+  expect(staleLeaves([live, placeholder, deferred], (v) => (v as { live: boolean }).live)).toEqual([placeholder]);
+});
+
+test("pageFromState reads a saved page number, ignoring junk", () => {
+  expect(pageFromState({ file: "a.pdf", page: 7 })).toBe(7);
+  expect(pageFromState({ file: "a.pdf" })).toBeUndefined();
+  expect(pageFromState({ page: "7" })).toBeUndefined();
+  expect(pageFromState({ page: 0 })).toBeUndefined();
+  expect(pageFromState(null)).toBeUndefined();
+});
+
+test("missingPdfjsFeatures lists the built-ins our pdf.js needs and this runtime lacks", () => {
+  const modern = {
+    Map: { prototype: { getOrInsertComputed() {}, getOrInsert() {} } },
+    Promise: { withResolvers() {}, try() {} },
+    RegExp: { escape() {} },
+  };
+  expect(missingPdfjsFeatures(modern)).toEqual([]);
+  const old = { Map: { prototype: {} }, Promise: { withResolvers() {} }, RegExp: {} };
+  expect(missingPdfjsFeatures(old)).toEqual(["Map.prototype.getOrInsertComputed", "Map.prototype.getOrInsert", "Promise.try", "RegExp.escape"]);
+});
