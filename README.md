@@ -2,6 +2,10 @@
 
 An Obsidian plugin for reading academic papers. It has its own PDF reader built on [pdf.js](https://mozilla.github.io/pdf.js/), and targets Obsidian on macOS and iPadOS.
 
+![Paper Plus demo: hovering a citation and a figure link, highlighting, the pen, the laser pointer, and original page colors](docs/demo.gif)
+
+*Resting on a citation and on a figure link, highlighting a sentence, circling a phrase with the pen, the laser pointer, and showing the page in its original colors and back.*
+
 ## Features
 
 ### Reader
