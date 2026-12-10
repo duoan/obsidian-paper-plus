@@ -16,6 +16,7 @@ import { conceptNames, conceptNote } from "./library/concepts";
 import { managedBlockState, replaceManagedBlock } from "./library/managed";
 import { summaryPending } from "./library/noteTemplate";
 import { cleanName } from "./library/sanitize";
+import { sameTitle } from "./library/titleMatch";
 import { ensurePaperNote } from "./library/paperNote";
 import { referenceLines, type PaperIds } from "./library/references";
 import { buildPaperIndex } from "./library/vaultIndex";
@@ -231,7 +232,9 @@ export default class PaperPlusPlugin extends Plugin {
       if (!ref) {
         const info = (await doc.getMetadata().catch(() => null))?.info as Record<string, unknown> | undefined;
         const title = typeof info?.Title === "string" && info.Title.trim().length > 3 ? info.Title.trim() : null;
-        const match = title ? await matchS2Title(this.http, title, this.s2ApiKey()) : null;
+        const best = title ? await matchS2Title(this.http, title, this.s2ApiKey()) : null;
+        // Semantic Scholar always returns its closest paper; PDF titles are often junk ("Microsoft Word - …").
+        const match = best && title && sameTitle(best.title, title) ? best : null;
         ref = match?.arxiv ? { arxiv: match.arxiv } : match?.doi ? { doi: match.doi } : match?.s2Id ? { s2: match.s2Id } : null;
       }
       if (!ref) throw new ImportError(S.createNoteNoMatch);
