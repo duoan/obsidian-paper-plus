@@ -44,6 +44,44 @@ The toolbar's second group holds four tools. Click one to pick it; click it agai
 - While a tool is on, the mouse belongs to it: text selection, links and annotation clicks come back when you put the tool down. A tap draws a dot.
 - Strokes are stored in PDF coordinates, so they stay sharp and in place at any zoom. In dark pages the highlighter blends so the text stays readable.
 
+### Library
+Paper Plus keeps one note per paper, linked to its PDF, its references and its concepts, so the graph view shows how your papers connect.
+
+- **Import paper** takes an arXiv id or link, a DOI, or a Semantic Scholar paper link. It looks the paper up on Semantic Scholar, arXiv and OpenAlex, saves the PDF to `Papers/pdf/` when a free copy exists (arXiv, or an open-access link), and writes the paper note. If the paper already has a note, the note is filled in instead: only missing fields and sections are added, and your text stays as it is.
+- **Create note for this PDF** does the same for the PDF you have open. It finds the paper from the arXiv id or DOI printed in the PDF, or else by the PDF's title on Semantic Scholar. A note still named after the PDF file is renamed to the paper's title.
+- **Refresh references** fills the note's References section from Semantic Scholar. Papers you already have link to their notes. Others get a link to the note they would have (`[[Paper Title]]`, shown as an unresolved link) plus their arXiv or DOI link. When you import one of them later, the links in other notes start working; where the names differ, Paper Plus updates the matching lines.
+- **Generate summary** asks Claude for an English summary (one line, summary, problem, method, results, limitations) and 3–8 keywords. The summary goes in the AI Summary section and the keywords become links in the note's `keywords` property, like `[[Mixture of Experts]]`. Claude is shown the concept names you already have so it reuses them. You can turn on **Summarize on import** in settings.
+- **Create concept notes** creates a note in `Concepts/` for each keyword that doesn't have one yet. It never overwrites a note.
+
+A paper note looks like this:
+
+```markdown
+---
+pp-key: "1706.03762"
+title: "Attention is All you Need"
+authors: ["Ashish Vaswani", "Noam Shazeer", …]
+year: 2017
+venue: "Neural Information Processing Systems"
+arxiv: "1706.03762"
+url: "https://arxiv.org/abs/1706.03762"
+pdf: "[[Papers/pdf/1706.03762.pdf]]"
+keywords: ["[[Transformer]]", "[[Self-Attention]]"]
+status: to-read
+tags: ["paper"]
+---
+## Abstract
+## AI Summary
+%% pp:begin summary %% … %% pp:end %%
+## Annotations
+(the live annotations block)
+## References
+%% pp:begin references %% … %% pp:end %%
+```
+
+The parts between `%% pp:begin … %%` and `%% pp:end %%` belong to Paper Plus and are rewritten only when you run Import, Create note for this PDF, Refresh references or Generate summary. Everything else is yours: write anywhere outside those markers and it is never touched. Paper Plus only ever changes notes that have a `pp-key`, and never replaces an existing file.
+
+Graph tips: filter with `tag:#paper OR tag:#concept` to see papers and concepts only, and add `-path:Papers/_data` to hide the annotation data files. Unresolved reference links show papers you cite but haven't imported; turn on **Existing files only** to hide them.
+
 ### Sync across devices
 Annotations and ink are stored so that iCloud (or any sync that copies whole files) can't lose them:
 
@@ -57,8 +95,10 @@ The data files are ordinary markdown. Each annotation is a callout with the quot
 
 ## Privacy
 
-- Citation lookups send the reference text, and the open paper's arXiv id or DOI, to Semantic Scholar and Crossref. Nothing else is sent.
-- A Semantic Scholar API key is optional. Keys live in Obsidian's secret storage on each device and never in the plugin's `data.json`, which syncs with your vault.
+- Citation lookups send the reference text, and the open paper's arXiv id or DOI, to Semantic Scholar and Crossref.
+- Import, Create note for this PDF and Refresh references send arXiv ids, DOIs and paper titles to arXiv, Semantic Scholar and OpenAlex, and download PDFs from arXiv or the open-access link. No name, email or other personal information is sent.
+- **Generate summary sends the whole PDF to Anthropic's API**, using your own Claude API key. Only run it on papers you are allowed to share with Anthropic. With the default model (Claude Opus 5.5, $4 / $20 per million input / output tokens) a typical 15–30 page paper costs roughly $0.20–0.40. Summarize on import is off by default.
+- API keys (Semantic Scholar, optional; Claude, for summaries) live in Obsidian's secret storage on each device and never in the plugin's `data.json`, which syncs with your vault. Each device needs the key once.
 
 ## Known limitations
 
@@ -101,7 +141,8 @@ obsidian vault=PaperPlusTest open path=Papers/pdf/1706.03762.pdf
 | `src/store/` | Per-device record logs: merge (newest wins, deletion markers), vault I/O, shared per-kind stores, device id, paper keys |
 | `src/annotations/` | Annotation model, markdown codec, page layer, selection bar, editor, undo history, note block |
 | `src/ink/` | Stroke model and codec, outline geometry (perfect-freehand), page layer, tools and pointer input, laser |
-| `src/library/` | Paper notes: finding, creating, file names |
+| `src/library/` | Paper notes and the knowledge base: import (arXiv, Semantic Scholar, OpenAlex), note template and managed blocks, references and relinking, concept notes |
+| `src/ai/` | Claude summary: request, answer checks, keywords; a `fetch` over `requestUrl` |
 | `tests/` | Unit tests for the logic modules, with fixtures |
 
 ## License
