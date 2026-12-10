@@ -19,6 +19,17 @@ export function drawsWith(pointerType: string, tool: ActiveTool | null): boolean
   return tool !== null && (pointerType === "mouse" || pointerType === "pen");
 }
 
+/**
+ * Whether a touch must not scroll or zoom the page (on iOS only preventDefault on touch events stops
+ * WebKit's panning; pointer events can't). Mid-stroke nothing scrolls, so a resting palm can't move
+ * the page under the Pencil; otherwise only an all-Pencil touch with an ink tool on is held back,
+ * and fingers keep scrolling. touchTypes are WebKit's Touch.touchType ("stylus" or "direct").
+ */
+export function blocksNativePan(touchTypes: string[], toolActive: boolean, drawing: boolean): boolean {
+  if (drawing) return true;
+  return toolActive && touchTypes.length > 0 && touchTypes.every((t) => t === "stylus");
+}
+
 /** Pen pressure as reported, else the neutral 0.5 (mouse, or a pen reporting 0). */
 export function inputPressure(pointerType: string, pressure: number): number {
   if (pointerType !== "pen" || !(pressure > 0)) return 0.5;
@@ -74,6 +85,12 @@ export class InkTools {
     view.registerDomEvent(c, "pointerup", (e) => this.up(e, false), { capture: true });
     view.registerDomEvent(c, "pointercancel", (e) => this.up(e, true), { capture: true });
     view.registerDomEvent(c, "pointerleave", () => this.laser.hover(null));
+    const holdPan = (e: TouchEvent): void => {
+      const types = Array.from(e.touches, (t) => (t as Touch & { touchType?: string }).touchType ?? "direct");
+      if (blocksNativePan(types, this.tool !== null, this.gesture !== null || this.laserPointer !== null)) e.preventDefault();
+    };
+    view.registerDomEvent(c, "touchstart", holdPan, { passive: false });
+    view.registerDomEvent(c, "touchmove", holdPan, { passive: false });
     view.registerDomEvent(activeDocument, "keydown", (e) => {
       if (e.key === "Escape" && this.tool) this.setTool(null);
     });

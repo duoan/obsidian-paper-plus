@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { drawsWith, inkWidth, inputPressure, pointerSamples, WIDTH_PRESETS } from "../src/ink/input";
+import { blocksNativePan, drawsWith, inkWidth, inputPressure, pointerSamples, WIDTH_PRESETS } from "../src/ink/input";
 
 test("drawsWith: mouse and pen draw with an ink tool; fingers never draw; nothing draws without a tool", () => {
   expect(drawsWith("mouse", "pen")).toBe(true);
@@ -36,4 +36,12 @@ test("pointerSamples: coalesced samples when there are any, else the event itsel
   expect(pointerSamples(withSamples)).toEqual([a, b]);
   expect(pointerSamples(empty)).toEqual([empty]);
   expect(pointerSamples(missing)).toEqual([missing]);
+});
+
+test("blocksNativePan: a Pencil touch with an ink tool on doesn't scroll; fingers do; nothing scrolls mid-stroke", () => {
+  expect(blocksNativePan(["stylus"], true, false)).toBe(true);
+  expect(blocksNativePan(["direct"], true, false)).toBe(false);
+  expect(blocksNativePan(["stylus"], false, false)).toBe(false);
+  expect(blocksNativePan(["direct", "direct"], true, true)).toBe(true);
+  expect(blocksNativePan(["stylus", "direct"], true, false)).toBe(false);
 });

@@ -413,6 +413,9 @@
 /* With an ink tool, the pointer belongs to the tool: no text selection, links or annotation clicks. */
 .pp-container.pp-tool-ink {
   user-select: none;
+  -webkit-user-select: none;
+  /* No iOS callout or magnifier when the Pencil rests on the page. */
+  -webkit-touch-callout: none;
   cursor: crosshair;
 }
 
