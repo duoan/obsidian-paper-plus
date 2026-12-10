@@ -8,8 +8,8 @@ import { isPdf, lookupPaper, pdfDownloadUrl } from "./lookup";
 import type { PaperMeta } from "./meta";
 import { paperNote } from "./noteTemplate";
 import { fetchOpenAlex } from "./openalex";
-import { ensureFolder, findPaperNote, freeNotePath, localDate, notePdfPath, upgradePaperNote } from "./paperNote";
-import { sanitizeTitle } from "./sanitize";
+import { ensureFolder, findNoteForPdf, findPaperNote, freeNotePath, localDate, notePdfPath, upgradePaperNote } from "./paperNote";
+import { autoNamedPdf, pdfFileName, sanitizeTitle } from "./sanitize";
 import { buildPaperIndex, relinkVault } from "./vaultIndex";
 
 export interface ImportResult {
@@ -49,7 +49,8 @@ export class PaperImporter {
     const known = use.key ? null : buildPaperIndex(app).entryFor(ids);
     const key = use.key ?? known?.key ?? paperKeyFor(meta, sanitizeTitle(meta.title));
     const existing = findPaperNote(app, key) ?? (known?.path ? app.vault.getFileByPath(known.path) : null);
-    const { pdf, problem } = use.pdf ? { pdf: use.pdf, problem: undefined } : await this.ensurePdf(meta, key, existing);
+    const { pdf: found, problem } = use.pdf ? { pdf: use.pdf, problem: undefined } : await this.ensurePdf(meta, key, existing);
+    const pdf = found ? await this.nameByTitle(found, meta, key) : null;
     const refs = await this.plugin.referenceBlock(ids);
     const references = refs.status === "ok" ? refs.lines : undefined;
     const pdfPath = pdf?.path;
@@ -58,6 +59,13 @@ export class PaperImporter {
     let created = false;
     if (existing) {
       note = await upgradePaperNote(app, existing, meta, { ...(pdfPath ? { pdfPath } : {}), ...(references === undefined ? {} : { references }) });
+      // A renamed PDF: Obsidian updates links only when the user's "update internal links" setting is on.
+      const linked = notePdfPath(app, note);
+      if (pdf && linked !== pdf.path && !(linked && app.vault.getFileByPath(linked))) {
+        await app.fileManager.processFrontMatter(note, (fm: Record<string, unknown>) => {
+          fm.pdf = `[[${pdf.path}]]`;
+        });
+      }
     } else {
       await ensureFolder(app, settings.notesFolder);
       const path = freeNotePath(app, settings.notesFolder, sanitizeTitle(meta.title));
@@ -68,18 +76,25 @@ export class PaperImporter {
     return { note, pdf, created, meta, ...extra };
   }
 
-  /** The PDF the note already links to, else <pdfFolder>/<key>.pdf, downloading it when it's free to. */
+  /**
+   * The PDF the note already links to, else <pdfFolder>/<title>.pdf (or <key>.pdf, the name Paper Plus used to
+   * give), downloading it when it's free to. A PDF of that title that belongs to another paper is left alone.
+   */
   private async ensurePdf(meta: PaperMeta, key: string, note: TFile | null): Promise<{ pdf: TFile | null; problem?: string }> {
     const { app, settings, http } = this.plugin;
     const linked = note ? notePdfPath(app, note) : null;
     const linkedFile = linked ? app.vault.getFileByPath(linked) : null;
     if (linkedFile) return { pdf: linkedFile };
-    const path = normalizePath(`${settings.pdfFolder}/${key}.pdf`);
-    const existing = app.vault.getFileByPath(path);
-    if (existing) return { pdf: existing };
+    const name = pdfFileName(meta.title);
+    for (const candidate of [name, `${key}.pdf`]) {
+      const file = app.vault.getFileByPath(normalizePath(`${settings.pdfFolder}/${candidate}`));
+      const owner = file ? findNoteForPdf(app, file)?.key : undefined;
+      if (file && (!owner || owner === key)) return { pdf: file };
+    }
+    const path = freeNotePath(app, settings.pdfFolder, name.replace(/\.pdf$/, ""), "pdf");
     const url = pdfDownloadUrl(meta);
-    if (!url) return { pdf: null, problem: S.importNoPdfUrl(settings.pdfFolder, `${key}.pdf`) };
-    const failed = (reason: string) => ({ pdf: null, problem: S.importPdfFailed(reason, settings.pdfFolder, `${key}.pdf`, url) });
+    if (!url) return { pdf: null, problem: S.importNoPdfUrl(settings.pdfFolder, name) };
+    const failed = (reason: string) => ({ pdf: null, problem: S.importPdfFailed(reason, settings.pdfFolder, name, url) });
     try {
       const res = await http.getBytes(url);
       if (res.status !== 200) return failed(`HTTP ${res.status}`);
@@ -89,5 +104,21 @@ export class PaperImporter {
     } catch (e) {
       return failed(e instanceof Error ? e.message : String(e));
     }
+  }
+
+  /**
+   * A PDF that still has a made-up name (its key or arXiv id, as Paper Plus used to save PDFs and arXiv names
+   * downloads) is renamed to the paper's title, when that name is free. Its annotations follow it: they are
+   * kept under the paper's key, not the file name.
+   */
+  private async nameByTitle(pdf: TFile, meta: PaperMeta, key: string): Promise<TFile> {
+    const { app } = this.plugin;
+    const name = pdfFileName(meta.title);
+    if (pdf.name === name || !autoNamedPdf(pdf.basename, key, meta.arxiv)) return pdf;
+    const folder = pdf.parent && !pdf.parent.isRoot() ? `${pdf.parent.path}/` : "";
+    const path = normalizePath(`${folder}${name}`);
+    if (app.vault.getAbstractFileByPath(path)) return pdf;
+    await app.fileManager.renameFile(pdf, path);
+    return pdf;
   }
 }

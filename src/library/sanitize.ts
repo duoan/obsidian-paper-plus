@@ -29,3 +29,21 @@ export function autoNamed(noteBasename: string, pdfBasename: string, key: string
   const name = noteBasename.replace(/ \d+$/, "");
   return [pdfBasename, key].some((n) => n && (name === n || name === sanitizeTitle(n)));
 }
+
+/** A paper's PDF file name: the same sanitized title as its note. */
+export function pdfFileName(title: string): string {
+  return `${sanitizeTitle(title)}.pdf`;
+}
+
+/** An arXiv id (new or old style, "/" as "-") or a DOI key: a name nobody would pick for its title. */
+const ID_NAME = /^(\d{4}\.\d{4,5}|[a-z]+(-[a-z]+)*(\.[a-z]{2})?-\d{7}|doi-.+)$/i;
+
+/**
+ * Whether a paper's PDF still has a made-up name: its key or arXiv id, with an arXiv version ("v7") or a
+ * " 2"-style clash suffix. Paper Plus used to save PDFs that way, and arXiv's downloads are named so. Such
+ * PDFs may be renamed to the paper's title; any other name (including a file-name key like "main") is the user's.
+ */
+export function autoNamedPdf(basename: string, key: string, arxiv?: string): boolean {
+  const name = basename.replace(/ \d+$/, "").replace(/v\d+$/, "");
+  return [key, arxiv?.replace(/\//g, "-")].some((id) => !!id && ID_NAME.test(id) && name === id);
+}

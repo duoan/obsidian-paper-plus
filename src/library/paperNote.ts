@@ -32,10 +32,10 @@ export function findPaperNote(app: App, key: string): TFile | null {
   return null;
 }
 
-/** A free path "<folder>/<name>.md", adding " 2", " 3"… so an existing file is never overwritten. */
-export function freeNotePath(app: App, folder: string, name: string): string {
+/** A free path "<folder>/<name>.<ext>", adding " 2", " 3"… so an existing file is never overwritten. */
+export function freeNotePath(app: App, folder: string, name: string, ext = "md"): string {
   for (let n = 1; ; n++) {
-    const path = normalizePath(`${folder}/${name}${n > 1 ? ` ${n}` : ""}.md`);
+    const path = normalizePath(`${folder}/${name}${n > 1 ? ` ${n}` : ""}.${ext}`);
     if (!app.vault.getAbstractFileByPath(path)) return path;
   }
 }
