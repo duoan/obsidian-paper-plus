@@ -1,0 +1,60 @@
+{
+ "note": "Author-year, hanging indent of 10pt, no extra space between entries. Target is the Devlin entry (3 lines).",
+ "pageWidth": 612,
+ "target": {
+  "left": 72,
+  "top": 684
+ },
+ "expected": "Devlin, J., Chang, M.-W., Lee, K., and Toutanova, K. (2019). BERT: Pre-training of deep bidirectional transformers for language understanding. In NAACL-HLT, pages 4171–4186.",
+ "items": [
+  {
+   "str": "Brown, T., Mann, B., Ryder, N., et al. (2020). Language models are few-shot",
+   "x": 72,
+   "y": 700,
+   "w": 375,
+   "h": 10
+  },
+  {
+   "str": "learners. In Advances in Neural Information Processing Systems.",
+   "x": 82,
+   "y": 688,
+   "w": 315,
+   "h": 10
+  },
+  {
+   "str": "Devlin, J., Chang, M.-W., Lee, K., and Toutanova, K. (2019). BERT: Pre-training",
+   "x": 72,
+   "y": 676,
+   "w": 395,
+   "h": 10
+  },
+  {
+   "str": "of deep bidirectional transformers for language understanding. In",
+   "x": 82,
+   "y": 664,
+   "w": 325,
+   "h": 10
+  },
+  {
+   "str": "NAACL-HLT, pages 4171–4186.",
+   "x": 82,
+   "y": 652,
+   "w": 135,
+   "h": 10
+  },
+  {
+   "str": "He, K., Zhang, X., Ren, S., and Sun, J. (2016). Deep residual learning for",
+   "x": 72,
+   "y": 640,
+   "w": 370,
+   "h": 10
+  },
+  {
+   "str": "image recognition. In CVPR.",
+   "x": 82,
+   "y": 628,
+   "w": 135,
+   "h": 10
+  }
+ ]
+}

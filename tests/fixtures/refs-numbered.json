@@ -1,0 +1,74 @@
+{
+ "note": "Single column, numbered. Entry [3] spans 3 lines, its first line is split into two items, line 2 ends with a hyphen.",
+ "pageWidth": 612,
+ "target": {
+  "left": 72,
+  "top": 684
+ },
+ "expected": "[3] K. He, X. Zhang, S. Ren, and J. Sun. Deep residual learning for image recognition. In CVPR, 2016.",
+ "items": [
+  {
+   "str": "References",
+   "x": 72,
+   "y": 730,
+   "w": 60,
+   "h": 12
+  },
+  {
+   "str": "[1] A. Vaswani, N. Shazeer, N. Parmar, et al. Attention is all you need. In NeurIPS, 2017.",
+   "x": 72,
+   "y": 700,
+   "w": 450,
+   "h": 10
+  },
+  {
+   "str": "[2] J. Devlin, M. Chang, K. Lee, and K. Toutanova. BERT: Pre-training of deep bidirectional",
+   "x": 72,
+   "y": 688,
+   "w": 455,
+   "h": 10
+  },
+  {
+   "str": "[3]",
+   "x": 72,
+   "y": 676,
+   "w": 15,
+   "h": 10
+  },
+  {
+   "str": "K. He, X. Zhang, S. Ren, and J. Sun. Deep residual",
+   "x": 90,
+   "y": 676,
+   "w": 250,
+   "h": 10
+  },
+  {
+   "str": "learning for image recog-",
+   "x": 84,
+   "y": 664,
+   "w": 125,
+   "h": 10
+  },
+  {
+   "str": "nition. In CVPR, 2016.",
+   "x": 84,
+   "y": 652,
+   "w": 110,
+   "h": 10
+  },
+  {
+   "str": "[4] D. P. Kingma and J. Ba. Adam: A method for stochastic optimization. In ICLR, 2015.",
+   "x": 72,
+   "y": 640,
+   "w": 430,
+   "h": 10
+  },
+  {
+   "str": "[5] I. Loshchilov and F. Hutter. Decoupled weight decay regularization. In ICLR, 2019.",
+   "x": 72,
+   "y": 628,
+   "w": 430,
+   "h": 10
+  }
+ ]
+}

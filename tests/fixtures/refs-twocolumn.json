@@ -1,0 +1,72 @@
+{
+ "note": "Two columns with entries at the same heights. `target` is in the right column, `leftTarget` in the left one.",
+ "pageWidth": 612,
+ "target": {
+  "left": 316,
+  "top": 508
+ },
+ "expected": "[12] A. Radford, J. Wu, R. Child, et al. Language models are unsupervised multitask learners. OpenAI blog, 2019.",
+ "leftTarget": {
+  "left": 54,
+  "top": 508
+ },
+ "leftExpected": "[5] D. Kingma and J. Ba. Adam: A method for stochastic optimization. In ICLR, 2015.",
+ "items": [
+  {
+   "str": "[5] D. Kingma and J. Ba. Adam: A method for stochastic",
+   "x": 54,
+   "y": 500,
+   "w": 243,
+   "h": 9
+  },
+  {
+   "str": "[12] A. Radford, J. Wu, R. Child, et al. Language models are",
+   "x": 316,
+   "y": 500,
+   "w": 270,
+   "h": 9
+  },
+  {
+   "str": "optimization. In ICLR, 2015.",
+   "x": 68,
+   "y": 489,
+   "w": 126,
+   "h": 9
+  },
+  {
+   "str": "unsupervised multitask learners. OpenAI blog, 2019.",
+   "x": 330,
+   "y": 489,
+   "w": 230,
+   "h": 9
+  },
+  {
+   "str": "[6] I. Loshchilov and F. Hutter. Decoupled weight decay",
+   "x": 54,
+   "y": 478,
+   "w": 248,
+   "h": 9
+  },
+  {
+   "str": "[13] C. Raffel, N. Shazeer, et al. Exploring the limits of transfer",
+   "x": 316,
+   "y": 478,
+   "w": 302,
+   "h": 9
+  },
+  {
+   "str": "regularization. In ICLR, 2019.",
+   "x": 68,
+   "y": 467,
+   "w": 135,
+   "h": 9
+  },
+  {
+   "str": "learning with a unified text-to-text transformer. JMLR, 2020.",
+   "x": 330,
+   "y": 467,
+   "w": 275,
+   "h": 9
+  }
+ ]
+}
