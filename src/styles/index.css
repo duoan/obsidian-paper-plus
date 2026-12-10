@@ -1,1 +1,30 @@
 @import "pdfjs-dist/web/pdf_viewer.css";
+
+/* Our own rules. Every selector here is scoped under .pp-view by scripts/build-css.mjs. */
+.pp-view-content {
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+}
+
+.pp-container {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  background-color: var(--background-secondary);
+}
+
+.pp-message {
+  display: none;
+  padding: var(--size-4-4);
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.pp-message.is-visible {
+  display: block;
+}
+
+.pp-container.is-hidden {
+  display: none;
+}

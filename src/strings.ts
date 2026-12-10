@@ -13,4 +13,8 @@ export const S = {
   citationClickJump: "Jump to the reference list",
   settingS2Key: "Semantic Scholar API key",
   settingS2KeyDesc: "Optional. Stored on this device only. Without a key, lookups share a public rate limit.",
+  fileNotAvailable: "This PDF isn't available on this device yet. If it syncs through iCloud, wait for it to download and reopen it.",
+  pdfLoadFailed: "Couldn't open this PDF. It may be damaged or password-protected.",
+  menuOpenInPaperPlus: "Open in Paper Plus",
+  menuOpenInDefault: "Open in default PDF viewer",
 } as const;
