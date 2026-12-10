@@ -60,6 +60,35 @@ export class PaperPlusSettingTab extends PluginSettingTab {
         }),
       );
 
+    new Setting(containerEl).setName(S.settingAiHeading).setHeading();
+    new Setting(containerEl)
+      .setName(S.settingClaudeKey)
+      .setDesc(S.settingClaudeKeyDesc)
+      .addComponent((el) =>
+        new SecretComponent(this.app, el).setValue(this.plugin.settings.claudeApiKeySecret).onChange(async (v) => {
+          this.plugin.settings.claudeApiKeySecret = v ?? "";
+          await this.plugin.saveSettings();
+        }),
+      );
+    new Setting(containerEl)
+      .setName(S.settingClaudeModel)
+      .setDesc(S.settingClaudeModelDesc)
+      .addText((t) =>
+        t.setValue(this.plugin.settings.claudeModel).onChange(async (v) => {
+          this.plugin.settings.claudeModel = v.trim() || "claude-opus-5-5";
+          await this.plugin.saveSettings();
+        }),
+      );
+    new Setting(containerEl)
+      .setName(S.settingSummarizeOnImport)
+      .setDesc(S.settingSummarizeOnImportDesc)
+      .addToggle((t) =>
+        t.setValue(this.plugin.settings.summarizeOnImport).onChange(async (v) => {
+          this.plugin.settings.summarizeOnImport = v;
+          await this.plugin.saveSettings();
+        }),
+      );
+
     new Setting(containerEl)
       .setName(S.settingNotesFolder)
       .setDesc(S.settingNotesFolderDesc)

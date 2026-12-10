@@ -30,6 +30,9 @@ test("DEFAULT_SETTINGS match the spec defaults", () => {
     notesFolder: "Papers",
     pdfFolder: "Papers/pdf",
     conceptsFolder: "Concepts",
+    claudeApiKeySecret: "",
+    claudeModel: "claude-opus-5-5",
+    summarizeOnImport: false,
     palette: [
       { color: "#ffd400", name: "" },
       { color: "#ff6666", name: "" },
@@ -66,4 +69,10 @@ test("mergeSettings: PDF and concept folders default to Papers/pdf and Concepts 
   expect(mergeSettings({})).toMatchObject({ pdfFolder: "Papers/pdf", conceptsFolder: "Concepts" });
   expect(mergeSettings({ pdfFolder: " /Library/pdfs/ ", conceptsFolder: "Ideas/" })).toMatchObject({ pdfFolder: "Library/pdfs", conceptsFolder: "Ideas" });
   expect(mergeSettings({ pdfFolder: "", conceptsFolder: 7 })).toMatchObject({ pdfFolder: "Papers/pdf", conceptsFolder: "Concepts" });
+});
+
+test("mergeSettings: Claude settings keep the secret's name only, the model id, and summarize-on-import (off)", () => {
+  expect(mergeSettings({})).toMatchObject({ claudeApiKeySecret: "", claudeModel: "claude-opus-5-5", summarizeOnImport: false });
+  expect(mergeSettings({ claudeApiKeySecret: "claude", claudeModel: " claude-sonnet-5-5 ", summarizeOnImport: true })).toMatchObject({ claudeApiKeySecret: "claude", claudeModel: "claude-sonnet-5-5", summarizeOnImport: true });
+  expect(mergeSettings({ claudeApiKeySecret: 1, claudeModel: "", summarizeOnImport: "yes" })).toMatchObject({ claudeApiKeySecret: "", claudeModel: "claude-opus-5-5", summarizeOnImport: false });
 });

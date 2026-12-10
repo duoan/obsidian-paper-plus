@@ -1,9 +1,12 @@
-import { MarkdownView, Notice, Platform, Plugin, TFile } from "obsidian";
+import Anthropic from "@anthropic-ai/sdk";
+import { MarkdownView, Notice, Platform, Plugin, requestUrl, TFile } from "obsidian";
+import { requestUrlFetch } from "./ai/fetch";
+import { canonicalKeywords, summarizePaper, SummaryError, summaryMarkdown, type SummaryFailure } from "./ai/summary";
 import { pdfForKey, pdfLink, registerAnnotationsBlock } from "./annotations/codeBlock";
 import { PaperStores } from "./store/paperStores";
 import { obsidianVaultIO } from "./store/vaultIO";
 import { annotationsToMarkdown } from "./annotations/summary";
-import { paperIds, paperNoteKey } from "./library/frontmatter";
+import { paperIds, paperNoteKey, wikilinkTarget } from "./library/frontmatter";
 import { ArxivClient } from "./library/arxiv";
 import { ImportError, PaperImporter } from "./library/importer";
 import type { ImportRef } from "./library/importInput";
@@ -14,7 +17,7 @@ import { referenceLines, type PaperIds } from "./library/references";
 import { buildPaperIndex } from "./library/vaultIndex";
 import { fetchReferences, matchS2Title } from "./citations/s2";
 import { identifyDocument } from "./reader/identify";
-import { findNoteForPdf } from "./library/paperNote";
+import { findNoteForPdf, notePdfPath } from "./library/paperNote";
 import type { ImportResult } from "./library/importer";
 import { retryWhileNull } from "./util/retry";
 import { obsidianHttp } from "./net/http";
@@ -87,10 +90,20 @@ export default class PaperPlusPlugin extends Plugin {
       },
     });
     this.addCommand({
+      id: "generate-summary",
+      name: S.commandGenerateSummary,
+      checkCallback: (checking) => {
+        const target = this.paperNoteTarget();
+        if (!target) return false;
+        if (!checking) void target.note().then((note) => this.generateSummary(note));
+        return true;
+      },
+    });
+    this.addCommand({
       id: "refresh-references",
       name: S.commandRefreshReferences,
       checkCallback: (checking) => {
-        const target = this.referencesTarget();
+        const target = this.paperNoteTarget();
         if (!target) return false;
         if (!checking) void this.refreshReferences(target);
         return true;
@@ -231,14 +244,15 @@ export default class PaperPlusPlugin extends Plugin {
       const problems = !!result.pdfProblem || !!result.referencesLater;
       finish(message.filter(Boolean).join(" "), problems ? 15000 : 5000);
       await this.app.workspace.getLeaf("tab").openFile(result.note);
+      if (this.settings.summarizeOnImport && result.pdf) await this.generateSummary(result.note);
     } catch (e) {
       const message = e instanceof ImportError ? e.message : S.importFailed(input, e instanceof Error ? e.message : String(e));
       finish(message, 15000);
     }
   }
 
-  /** The paper note "Refresh references" works on: the active paper note, or the open PDF's note. */
-  private referencesTarget(): { key: string; note: () => Promise<TFile> } | null {
+  /** The paper note a command works on: the active paper note, or the open PDF's note. */
+  private paperNoteTarget(): { key: string; note: () => Promise<TFile> } | null {
     const file = this.app.workspace.getActiveFile();
     const key = file?.extension === "md" ? paperNoteKey(this.app.metadataCache.getFileCache(file)?.frontmatter) : null;
     if (file && key) return { key, note: () => Promise.resolve(file) };
@@ -267,6 +281,64 @@ export default class PaperPlusPlugin extends Plugin {
       finish(S.referencesUpdated(block.count));
     } catch (e) {
       finish(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  /** Concept names already in the vault: notes in the concepts folder and paper notes' keyword links. */
+  knownConcepts(): string[] {
+    const names = new Set<string>();
+    const folder = `${this.settings.conceptsFolder}/`;
+    for (const file of this.app.vault.getMarkdownFiles()) {
+      if (file.path.startsWith(folder)) names.add(file.basename);
+      const fm = this.app.metadataCache.getFileCache(file)?.frontmatter;
+      if (!paperNoteKey(fm) || !Array.isArray(fm?.keywords)) continue;
+      for (const k of fm.keywords as unknown[]) {
+        const target = wikilinkTarget(k) ?? (typeof k === "string" ? k.trim() : null);
+        if (target) names.add(target);
+      }
+    }
+    return [...names];
+  }
+
+  /** Write Claude's English summary into the note's AI Summary block and its keywords into frontmatter. */
+  async generateSummary(note: TFile): Promise<void> {
+    const secret = this.settings.claudeApiKeySecret;
+    const apiKey = secret ? this.app.secretStorage.getSecret(secret) : null;
+    if (!apiKey) {
+      new Notice(S.summaryNoKey, 10000);
+      return;
+    }
+    const pdfPath = notePdfPath(this.app, note);
+    const pdf = pdfPath ? this.app.vault.getFileByPath(pdfPath) : null;
+    if (!pdf) {
+      new Notice(S.summaryNoPdf, 10000);
+      return;
+    }
+    const notice = new Notice(S.summarizing(note.basename), 0);
+    const finish = (message: string, ms: number): void => {
+      notice.setMessage(message);
+      window.setTimeout(() => notice.hide(), ms);
+    };
+    try {
+      const open = this.app.workspace.getLeavesOfType(VIEW_TYPE).map((l) => l.view).find((v): v is PaperView => v instanceof PaperView && v.file === pdf);
+      const pages = open?.pdfDocument?.numPages;
+      const known = this.knownConcepts();
+      const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true, fetch: requestUrlFetch(requestUrl), maxRetries: 2 });
+      const summary = await summarizePaper(client, await this.app.vault.readBinary(pdf), {
+        model: this.settings.claudeModel,
+        knownConcepts: known,
+        ...(pages ? { pages } : {}),
+      });
+      const keywords = canonicalKeywords(summary.keywords, known);
+      await this.app.fileManager.processFrontMatter(note, (fm: Record<string, unknown>) => {
+        const current = Array.isArray(fm.keywords) ? (fm.keywords as unknown[]).filter((k): k is string => typeof k === "string") : [];
+        const have = new Set(current.map((k) => (wikilinkTarget(k) ?? k).toLowerCase()));
+        fm.keywords = [...current, ...keywords.filter((k) => !have.has(k.toLowerCase())).map((k) => `[[${k}]]`)];
+      });
+      await this.app.vault.process(note, (text) => replaceManagedBlock(text, "summary", summaryMarkdown(summary, keywords), { heading: "AI Summary" }));
+      finish(S.summaryDone(note.basename, keywords.length), 6000);
+    } catch (e) {
+      finish(S.summaryFailed(summaryErrorText(e)), 15000);
     }
   }
 
@@ -300,4 +372,20 @@ export default class PaperPlusPlugin extends Plugin {
       if (leaf.view instanceof PaperView) leaf.view.citations?.reset(leaf.view.pdfDocument);
     }
   }
+}
+
+const SUMMARY_FAILURES: Record<SummaryFailure, string> = {
+  refusal: S.summaryRefusal,
+  max_tokens: S.summaryMaxTokens,
+  unparsable: S.summaryUnparsable,
+  "too-large": S.summaryTooLarge,
+};
+
+/** A summary failure in words. API errors never carry the key; only their status and message are shown. */
+function summaryErrorText(e: unknown): string {
+  if (e instanceof SummaryError) return SUMMARY_FAILURES[e.reason];
+  if (e instanceof Anthropic.AuthenticationError) return S.summaryBadKey;
+  if (e instanceof Anthropic.RateLimitError) return S.summaryRateLimited;
+  if (e instanceof Anthropic.APIError) return `Claude API error${e.status ? ` ${e.status}` : ""}: ${e.message}`;
+  return e instanceof Error ? e.message : String(e);
 }

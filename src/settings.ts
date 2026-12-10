@@ -31,6 +31,12 @@ export interface PaperPlusSettings {
   pdfFolder: string;
   /** Where "Create concept notes" puts keyword notes. */
   conceptsFolder: string;
+  /** Name of the Claude API key in Obsidian's secret storage (the key itself never enters data.json). */
+  claudeApiKeySecret: string;
+  /** Claude model id used for summaries. */
+  claudeModel: string;
+  /** Generate the AI summary right after importing a paper (costs an API call per import). */
+  summarizeOnImport: boolean;
   palette: PaletteColor[];
   /** Last ink choices per tool: a palette index and a width preset index. */
   ink: Record<"pen" | "highlighter", InkChoice>;
@@ -51,6 +57,9 @@ export const DEFAULT_SETTINGS: PaperPlusSettings = {
   notesFolder: "Papers",
   pdfFolder: "Papers/pdf",
   conceptsFolder: "Concepts",
+  claudeApiKeySecret: "",
+  claudeModel: "claude-opus-5-5",
+  summarizeOnImport: false,
   palette: DEFAULT_PALETTE.map((c) => ({ ...c })),
   ink: { pen: { color: 3, width: 1 }, highlighter: { color: 0, width: 1 } },
 };
@@ -98,6 +107,9 @@ export function mergeSettings(saved: unknown): PaperPlusSettings {
     notesFolder: folder(raw.notesFolder, DEFAULT_SETTINGS.notesFolder),
     pdfFolder: folder(raw.pdfFolder, DEFAULT_SETTINGS.pdfFolder),
     conceptsFolder: folder(raw.conceptsFolder, DEFAULT_SETTINGS.conceptsFolder),
+    claudeApiKeySecret: typeof raw.claudeApiKeySecret === "string" ? raw.claudeApiKeySecret : "",
+    claudeModel: typeof raw.claudeModel === "string" && raw.claudeModel.trim() ? raw.claudeModel.trim() : DEFAULT_SETTINGS.claudeModel,
+    summarizeOnImport: typeof raw.summarizeOnImport === "boolean" ? raw.summarizeOnImport : false,
     palette: palette(raw.palette),
     ink: {
       pen: inkChoice((raw.ink as Record<string, unknown> | undefined)?.pen, DEFAULT_SETTINGS.ink.pen),

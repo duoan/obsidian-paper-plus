@@ -1,0 +1,131 @@
+import type Anthropic from "@anthropic-ai/sdk";
+import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
+import { z } from "zod";
+import { cleanName } from "../library/sanitize";
+
+/** What Claude returns for a paper (all English). */
+export const SummarySchema = z.object({
+  one_line: z.string(),
+  summary: z.string(),
+  problem: z.string(),
+  method: z.string(),
+  results: z.string(),
+  limitations: z.string(),
+  keywords: z.array(z.string()),
+});
+export type PaperSummary = z.infer<typeof SummarySchema>;
+
+/** Claude's limits for a PDF document block. */
+export const MAX_PDF_BYTES = 32 * 1024 * 1024;
+export const MAX_PDF_PAGES = 600;
+export const MAX_KEYWORDS = 8;
+
+export type SummaryFailure = "refusal" | "max_tokens" | "unparsable" | "too-large";
+
+export class SummaryError extends Error {
+  constructor(
+    readonly reason: SummaryFailure,
+    detail?: string,
+  ) {
+    super(detail ? `${reason}: ${detail}` : reason);
+  }
+}
+
+function instruction(knownConcepts: string[]): string {
+  const lines = [
+    "Summarize this paper for a researcher's knowledge base. Write every field in English, whatever language the paper is in.",
+    "- one_line: one sentence (at most 30 words) saying what the paper does.",
+    "- summary: one paragraph of 3–5 sentences.",
+    "- problem: the problem or gap the paper addresses.",
+    "- method: the approach, specific enough to tell it apart from related work.",
+    "- results: the main findings, with the key numbers.",
+    "- limitations: limitations stated by the authors or evident from the paper.",
+    `- keywords: 3–${MAX_KEYWORDS} concepts the paper is about (methods, tasks, model families, datasets), as short noun phrases in Title Case, e.g. "Mixture of Experts".`,
+  ];
+  if (knownConcepts.length) {
+    lines.push(`Where one fits, use these existing concept names exactly as written: ${knownConcepts.map((c) => JSON.stringify(c)).join(", ")}.`);
+  }
+  return lines.join("\n");
+}
+
+function toBase64(bytes: ArrayBuffer): string {
+  const u8 = new Uint8Array(bytes);
+  let binary = "";
+  for (let i = 0; i < u8.length; i += 0x8000) binary += String.fromCharCode(...u8.subarray(i, i + 0x8000));
+  return btoa(binary);
+}
+
+/** The Messages API request for a summary: the PDF first, then the instructions. */
+export function summaryRequest(pdfBase64: string, opts: { model: string; knownConcepts: string[] }) {
+  return {
+    model: opts.model,
+    max_tokens: 16000,
+    betas: ["server-side-fallback-2026-07-01"],
+    fallbacks: "default" as const,
+    output_config: { effort: "medium" as const, format: betaZodOutputFormat(SummarySchema) },
+    messages: [
+      {
+        role: "user" as const,
+        content: [
+          { type: "document" as const, source: { type: "base64" as const, media_type: "application/pdf" as const, data: pdfBase64 } },
+          { type: "text" as const, text: instruction(opts.knownConcepts) },
+        ],
+      },
+    ],
+  };
+}
+
+/**
+ * Ask Claude for the paper's summary. The answer is checked before it is read: a refusal, an answer
+ * cut off at max_tokens, or one that doesn't fit the schema throws a SummaryError.
+ */
+export async function summarizePaper(
+  client: Anthropic,
+  pdf: ArrayBuffer,
+  opts: { model: string; knownConcepts: string[]; pages?: number },
+): Promise<PaperSummary> {
+  if (pdf.byteLength > MAX_PDF_BYTES || (opts.pages ?? 0) > MAX_PDF_PAGES) throw new SummaryError("too-large");
+  const message = await client.beta.messages.create(summaryRequest(toBase64(pdf), opts));
+  if (message.stop_reason === "refusal") throw new SummaryError("refusal", message.stop_details?.explanation ?? undefined);
+  if (message.stop_reason === "max_tokens") throw new SummaryError("max_tokens");
+  const text = message.content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join("");
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    throw new SummaryError("unparsable");
+  }
+  const parsed = SummarySchema.safeParse(json);
+  if (!parsed.success) throw new SummaryError("unparsable");
+  return parsed.data;
+}
+
+/** Keywords as concept-note names: link-safe, deduped ignoring case, the vault's spelling preferred. */
+export function canonicalKeywords(raw: string[], known: string[]): string[] {
+  const knownByLower = new Map(known.map((k) => [k.toLowerCase(), k]));
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const keyword of raw) {
+    const name = cleanName(keyword);
+    const lower = name.toLowerCase();
+    if (!name || seen.has(lower)) continue;
+    seen.add(lower);
+    out.push(knownByLower.get(lower) ?? name);
+    if (out.length === MAX_KEYWORDS) break;
+  }
+  return out;
+}
+
+/** The AI Summary block's content. `%%` is split so model text can never end the managed block. */
+export function summaryMarkdown(s: PaperSummary, keywords: string[]): string {
+  const safe = (text: string): string => text.trim().replace(/%%/g, "% %");
+  return [
+    `*${safe(s.one_line)}*`,
+    safe(s.summary),
+    `**Problem:** ${safe(s.problem)}`,
+    `**Method:** ${safe(s.method)}`,
+    `**Results:** ${safe(s.results)}`,
+    `**Limitations:** ${safe(s.limitations)}`,
+    ...(keywords.length ? [`**Keywords:** ${keywords.map((k) => `[[${k}]]`).join(" · ")}`] : []),
+  ].join("\n\n");
+}

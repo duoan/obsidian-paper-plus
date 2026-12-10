@@ -5,6 +5,11 @@ const MAX_TITLE = 120;
  * links both use it, so an unresolved [[Title]] link starts working once the paper is imported.
  */
 export function sanitizeTitle(title: string): string {
+  return cleanName(title) || "Untitled paper";
+}
+
+/** A name safe as a file name and inside [[links]]; "" when nothing usable is left. */
+export function cleanName(title: string): string {
   const cleaned = title
     .replace(/:/g, " - ")
     .replace(/[|/\\]/g, " - ")
@@ -12,8 +17,7 @@ export function sanitizeTitle(title: string): string {
     .replace(/\s+/g, " ")
     .replace(/(\s-\s*)+/g, " - ")
     .replace(/^[\s.-]+|[\s.-]+$/g, "");
-  const short = cleaned.slice(0, MAX_TITLE).replace(/[\s.-]+$/, "");
-  return short || "Untitled paper";
+  return cleaned.slice(0, MAX_TITLE).replace(/[\s.-]+$/, "");
 }
 
 /**
