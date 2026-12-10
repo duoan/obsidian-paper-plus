@@ -1,7 +1,24 @@
 import esbuild from "esbuild";
 import { builtinModules } from "node:module";
 
-const prod = process.argv[2] === "production";
+const mode = process.argv[2]; // "production" | "development-once" | undefined (watch)
+const prod = mode === "production";
+const once = prod || mode === "development-once";
+
+// `import x from "path?raw"` → the file's text as a string (used for the pdf.js worker).
+const rawPlugin = {
+  name: "raw",
+  setup(build) {
+    build.onResolve({ filter: /\?raw$/ }, async (args) => {
+      const r = await build.resolve(args.path.slice(0, -4), { resolveDir: args.resolveDir, kind: args.kind });
+      return { path: r.path, namespace: "raw" };
+    });
+    build.onLoad({ filter: /.*/, namespace: "raw" }, async (args) => ({
+      contents: await (await import("node:fs/promises")).readFile(args.path, "utf8"),
+      loader: "text",
+    }));
+  },
+};
 
 const context = await esbuild.context({
   entryPoints: ["src/main.ts"],
@@ -11,14 +28,15 @@ const context = await esbuild.context({
   target: "es2022",
   platform: "browser",
   logLevel: "info",
-  sourcemap: prod ? false : "inline",
+  sourcemap: once ? false : "inline",
   treeShaking: true,
   minify: prod,
   define: { "process.env.NODE_ENV": JSON.stringify(prod ? "production" : "development") },
+  plugins: [rawPlugin],
   outfile: "main.js",
 });
 
-if (prod) {
+if (once) {
   await context.rebuild();
   await context.dispose();
 } else {

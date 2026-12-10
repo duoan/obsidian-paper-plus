@@ -8,10 +8,12 @@
   "scripts": {
     "dev": "node esbuild.config.mjs",
     "typecheck": "tsc --noEmit -skipLibCheck",
-    "build": "tsc --noEmit -skipLibCheck && node esbuild.config.mjs production",
+    "build": "tsc --noEmit -skipLibCheck && node esbuild.config.mjs production && node scripts/build-css.mjs",
     "test": "vitest run",
     "lint": "eslint src tests",
-    "deploy": "npm run build && node scripts/deploy.mjs"
+    "deploy": "npm run build && node scripts/deploy.mjs",
+    "build:dev": "tsc --noEmit -skipLibCheck && node esbuild.config.mjs development-once && node scripts/build-css.mjs",
+    "deploy:dev": "npm run build:dev && node scripts/deploy.mjs"
   },
   "license": "MIT",
   "devDependencies": {
@@ -20,6 +22,8 @@
     "eslint": "^9.39.5",
     "eslint-plugin-obsidianmd": "^0.6.0",
     "obsidian": "1.14.4",
+    "postcss": "^8.5.34",
+    "postcss-prefix-selector": "^2.2.1",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.75.0",
     "vitest": "^5.1.2"
