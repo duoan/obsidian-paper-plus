@@ -71,6 +71,26 @@ export class PaperPlusSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
+      .setName(S.settingPdfFolder)
+      .setDesc(S.settingPdfFolderDesc)
+      .addText((t) =>
+        t.setValue(this.plugin.settings.pdfFolder).onChange(async (v) => {
+          this.plugin.settings.pdfFolder = v.trim().replace(/^\/+|\/+$/g, "") || "Papers/pdf";
+          await this.plugin.saveSettings();
+        }),
+      );
+
+    new Setting(containerEl)
+      .setName(S.settingConceptsFolder)
+      .setDesc(S.settingConceptsFolderDesc)
+      .addText((t) =>
+        t.setValue(this.plugin.settings.conceptsFolder).onChange(async (v) => {
+          this.plugin.settings.conceptsFolder = v.trim().replace(/^\/+|\/+$/g, "") || "Concepts";
+          await this.plugin.saveSettings();
+        }),
+      );
+
+    new Setting(containerEl)
       .setName(S.settingDataFolder)
       .setDesc(S.settingDataFolderDesc)
       .addText((t) =>

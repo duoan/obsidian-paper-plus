@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { readManagedBlock } from "../src/library/managed";
 import type { PaperMeta } from "../src/library/meta";
-import { paperFrontmatter, paperNote, shortTitle } from "../src/library/noteTemplate";
+import { fillFrontmatter, paperFrontmatter, paperNote, shortTitle, SUMMARY_PLACEHOLDER, upgradeNoteBody } from "../src/library/noteTemplate";
 
 /** Frontmatter lines are `key: <JSON>` (JSON is YAML) or a plain date/word scalar. */
 function frontmatter(text: string): Array<[string, unknown]> {
@@ -87,4 +87,75 @@ test("shortTitle: the part before the first colon, when it is 3–60 characters"
   expect(shortTitle("A: tiny")).toBeNull();
   expect(shortTitle(`${"x".repeat(61)}: long`)).toBeNull();
   expect(shortTitle("Mixtral of Experts")).toBeNull();
+});
+
+const minimal = [
+  "---",
+  'pp-key: "1706.03762"',
+  'title: "1706.03762"',
+  "---",
+  "",
+  "my own line",
+  "",
+  "## Annotations",
+  "",
+  "```paper-plus",
+  "annotations",
+  "```",
+  "",
+].join("\n");
+
+test("upgradeNoteBody adds Abstract and AI Summary before Annotations and a References block at the end", () => {
+  const out = upgradeNoteBody(minimal, attention, { references: "- [[A]]" });
+  const order = ["my own line", "## Abstract", "The dominant sequence", "## AI Summary", SUMMARY_PLACEHOLDER, "## Annotations", "## References", "- [[A]]"];
+  const at = order.map((s) => out.indexOf(s));
+  expect(at.every((i) => i >= 0)).toBe(true);
+  expect([...at].sort((a, b) => a - b)).toEqual(at);
+  expect(out.startsWith(minimal.slice(0, minimal.indexOf("## Annotations")))).toBe(true);
+});
+
+test("upgradeNoteBody on a full note rewrites only the references block", () => {
+  const full = paperNote(attention, { key: "1706.03762", date: "2026-12-10", summary: "my edited summary", references: "- old" });
+  const edited = full.replace("## Annotations", "user paragraph\n\n## Annotations");
+  const out = upgradeNoteBody(edited, { ...attention, abstract: "changed" }, { references: "- new" });
+  expect(out).toBe(edited.replace("- old", "- new"));
+  expect(upgradeNoteBody(edited, attention, {})).toBe(edited); // no references given: nothing to change
+});
+
+test("upgradeNoteBody without Annotations heading appends the sections; without an abstract skips it", () => {
+  const out = upgradeNoteBody("---\npp-key: k\n---\nhello\n", { title: "T", authors: [] }, {});
+  expect(out).toBe(`---\npp-key: k\n---\nhello\n\n## AI Summary\n\n%% pp:begin summary %%\n${SUMMARY_PLACEHOLDER}\n%% pp:end %%\n`);
+});
+
+test("fillFrontmatter fills only missing fields, keeps status/tags, adds aliases, replaces an auto title", () => {
+  const fm: Record<string, unknown> = { "pp-key": "1706.03762", title: "1706.03762", status: "reading", tags: ["paper", "nlp"], aliases: ["Transformer"], venue: "my venue" };
+  fillFrontmatter(fm, paperFrontmatter(attention, { pdfPath: "Papers/pdf/1706.03762.pdf" }), ["1706.03762"]);
+  expect(fm).toEqual({
+    "pp-key": "1706.03762",
+    title: "Attention Is All You Need",
+    status: "reading",
+    tags: ["paper", "nlp"],
+    aliases: ["Transformer", "1706.03762"],
+    venue: "my venue",
+    authors: ["Ashish Vaswani", "Noam Shazeer"],
+    year: 2017,
+    arxiv: "1706.03762",
+    url: "https://arxiv.org/abs/1706.03762",
+    pdf: "[[Papers/pdf/1706.03762.pdf]]",
+  });
+  const userTitled: Record<string, unknown> = { title: "My reading of the Transformer paper", authors: [] };
+  fillFrontmatter(userTitled, paperFrontmatter(attention, {}), ["1706.03762"]);
+  expect(userTitled.title).toBe("My reading of the Transformer paper");
+  expect(userTitled.authors).toEqual(["Ashish Vaswani", "Noam Shazeer"]); // an empty list counts as missing
+});
+
+test("fillFrontmatter adds no empty aliases list", () => {
+  const fm: Record<string, unknown> = { title: "T" };
+  fillFrontmatter(fm, paperFrontmatter({ title: "T", authors: ["A"] }, {}), []);
+  expect(fm).toEqual({ title: "T", authors: ["A"] });
+});
+
+test("paperNote leaves out aliases when there are none", () => {
+  const text = paperNote({ title: "Long Short-Term Memory", authors: ["S. Hochreiter"], doi: "10.1162/neco.1997.9.8.1735" }, { key: "k", date: "2026-12-10" });
+  expect(frontmatter(text).map(([k]) => k)).not.toContain("aliases");
 });

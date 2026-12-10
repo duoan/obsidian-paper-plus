@@ -4,7 +4,13 @@ import { PaperStores } from "./store/paperStores";
 import { obsidianVaultIO } from "./store/vaultIO";
 import { annotationsToMarkdown } from "./annotations/summary";
 import { paperNoteKey } from "./library/frontmatter";
+import { ArxivClient } from "./library/arxiv";
+import { ImportError, PaperImporter } from "./library/importer";
+import type { ImportRef } from "./library/importInput";
+import { ImportModal } from "./library/importModal";
+import type { PaperMeta } from "./library/meta";
 import { ensurePaperNote } from "./library/paperNote";
+import { obsidianHttp } from "./net/http";
 import { UnsupportedPaperView } from "./reader/UnsupportedView";
 import { missingPdfjsFeatures, staleLeaves } from "./reader/viewHelpers";
 import { PaperView, VIEW_TYPE } from "./reader/PaperView";
@@ -23,6 +29,11 @@ export default class PaperPlusPlugin extends Plugin {
   deviceId = "";
   /** Shared per-paper record stores (annotations, ink) used by PDF views and note blocks. */
   readonly stores = new PaperStores(this, obsidianVaultIO(this.app));
+  /** Network access for metadata lookups and downloads. */
+  readonly http = obsidianHttp();
+  /** arXiv API client shared by every import, so its 3-second spacing holds across them. */
+  readonly arxiv = new ArxivClient(this.http);
+  readonly importer = new PaperImporter(this);
   /** JS built-ins our pdf.js needs that this runtime lacks; non-empty disables the reader. */
   missingFeatures: string[] = [];
 
@@ -53,6 +64,11 @@ export default class PaperPlusPlugin extends Plugin {
     this.stores.watchVault(this);
     this.stores.onWriteError = (e, kind, key) =>
       new Notice(S.saveFailed(kind === "ink" ? "ink" : "annotations", key, e instanceof Error ? e.message : String(e)), 15000);
+    this.addCommand({
+      id: "import-paper",
+      name: S.commandImportPaper,
+      callback: () => new ImportModal(this.app, (ref, input) => void this.importPaper(ref, input)).open(),
+    });
     this.addCommand({
       id: "copy-annotations-markdown",
       name: S.commandCopyAnnotations,
@@ -132,6 +148,34 @@ export default class PaperPlusPlugin extends Plugin {
       new Notice(md ? S.annotationsCopied : S.blockNoAnnotations);
     } finally {
       await this.stores.release("annotations", key);
+    }
+  }
+
+  /** The Semantic Scholar key from secret storage, if one is configured. */
+  s2ApiKey(): string | undefined {
+    const name = this.settings.s2ApiKeySecret;
+    return name ? (this.app.secretStorage.getSecret(name) ?? undefined) : undefined;
+  }
+
+  /** The references block for a paper note; undefined leaves an existing block alone. */
+  referencesFor(_meta: PaperMeta): Promise<string | undefined> {
+    return Promise.resolve(undefined);
+  }
+
+  private async importPaper(ref: ImportRef, input: string): Promise<void> {
+    const notice = new Notice(S.importing(input), 0);
+    const finish = (message: string, ms: number): void => {
+      notice.setMessage(message);
+      window.setTimeout(() => notice.hide(), ms);
+    };
+    try {
+      const result = await this.importer.import(ref, input);
+      const done = S.imported(result.meta.title, result.created);
+      finish(result.pdfProblem ? `${done} ${result.pdfProblem}` : done, result.pdfProblem ? 15000 : 5000);
+      await this.app.workspace.getLeaf("tab").openFile(result.note);
+    } catch (e) {
+      const message = e instanceof ImportError ? e.message : S.importFailed(input, e instanceof Error ? e.message : String(e));
+      finish(message, 15000);
     }
   }
 

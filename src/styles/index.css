@@ -462,3 +462,14 @@
   fill: #ff3b30;
   filter: drop-shadow(0 0 4px #ff3b30);
 }
+
+/* Import paper */
+.pp-import-input {
+  width: 100%;
+}
+
+.pp-import-error {
+  color: var(--text-error);
+  min-height: 1.4em;
+  margin-top: var(--size-4-1);
+}

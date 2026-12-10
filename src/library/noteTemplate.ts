@@ -1,3 +1,4 @@
+import { replaceManagedBlock } from "./managed";
 import type { PaperMeta } from "./meta";
 
 /** YAML double-quoted string (JSON escapes are valid YAML). */
@@ -58,10 +59,53 @@ export function paperNote(
   const { aliases, ...fields } = paperFrontmatter(meta, opts);
   const lines = ["---", `pp-key: ${yamlString(opts.key)}`];
   for (const [k, v] of Object.entries(fields)) lines.push(`${k}: ${JSON.stringify(v)}`);
-  lines.push("status: to-read", `added: ${opts.date}`, `tags: ${JSON.stringify(["paper"])}`, `aliases: ${JSON.stringify(aliases)}`, "---", "");
+  lines.push("status: to-read", `added: ${opts.date}`, `tags: ${JSON.stringify(["paper"])}`);
+  if (Array.isArray(aliases) && aliases.length) lines.push(`aliases: ${JSON.stringify(aliases)}`);
+  lines.push("---", "");
   if (meta.abstract) lines.push("## Abstract", "", meta.abstract, "");
   lines.push("## AI Summary", "", ...managed("summary", opts.summary ?? SUMMARY_PLACEHOLDER), "");
   lines.push("## Annotations", "", "```paper-plus", "annotations", "```", "");
   lines.push("## References", "", ...managed("references", opts.references ?? ""), "");
   return lines.join("\n");
+}
+
+const ANNOTATIONS_HEADING = /^## Annotations[ \t]*$/m;
+
+/**
+ * Bring a paper note's body up to the full template: add the Abstract and AI Summary sections when
+ * missing (before Annotations), and rewrite the references block when references are given. Text the
+ * user wrote, and blocks that already exist, are left as they are.
+ */
+export function upgradeNoteBody(text: string, meta: PaperMeta, opts: { references?: string }): string {
+  const sections: string[] = [];
+  if (meta.abstract && !/^## Abstract[ \t]*$/m.test(text)) sections.push(`## Abstract\n\n${meta.abstract}\n`);
+  if (!text.includes("%% pp:begin summary %%") && !/^## AI Summary[ \t]*$/m.test(text)) {
+    sections.push(`## AI Summary\n\n${managed("summary", SUMMARY_PLACEHOLDER).join("\n")}\n`);
+  }
+  let out = text;
+  if (sections.length) {
+    const at = ANNOTATIONS_HEADING.exec(out)?.index;
+    if (at !== undefined) out = `${out.slice(0, at)}${sections.join("\n")}\n${out.slice(at)}`;
+    else out = `${out}${out.endsWith("\n") ? "" : "\n"}\n${sections.join("\n")}`;
+  }
+  if (opts.references !== undefined) out = replaceManagedBlock(out, "references", opts.references, { heading: "References" });
+  return out;
+}
+
+const isEmpty = (v: unknown): boolean => v === undefined || v === null || v === "" || (Array.isArray(v) && v.length === 0);
+
+/**
+ * Fill a note's frontmatter from `fields` without overriding the user: only missing values are set,
+ * aliases are added to, and the title is replaced only when it is one the plugin made up (`autoTitles`).
+ */
+export function fillFrontmatter(fm: Record<string, unknown>, fields: Record<string, unknown>, autoTitles: string[]): void {
+  for (const [key, value] of Object.entries(fields)) {
+    if (key === "aliases") {
+      const current = Array.isArray(fm.aliases) ? (fm.aliases as unknown[]) : isEmpty(fm.aliases) ? [] : [fm.aliases];
+      const added = (value as string[]).filter((a) => !current.includes(a));
+      if (added.length) fm.aliases = [...current, ...added];
+    } else if (isEmpty(fm[key]) || (key === "title" && typeof fm.title === "string" && autoTitles.includes(fm.title))) {
+      fm[key] = value;
+    }
+  }
 }

@@ -28,6 +28,8 @@ test("DEFAULT_SETTINGS match the spec defaults", () => {
     s2ApiKeySecret: "",
     dataFolder: "Papers/_data",
     notesFolder: "Papers",
+    pdfFolder: "Papers/pdf",
+    conceptsFolder: "Concepts",
     palette: [
       { color: "#ffd400", name: "" },
       { color: "#ff6666", name: "" },
@@ -58,4 +60,10 @@ test("mergeSettings validates folders and the 5-color palette", () => {
   expect(palette[0]).toEqual({ color: "#123456", name: "Key idea" });
   expect(palette[1]).toEqual({ color: "#ff6666", name: "" });
   expect(palette[4]).toEqual({ color: "#a28ae5", name: "" });
+});
+
+test("mergeSettings: PDF and concept folders default to Papers/pdf and Concepts and are trimmed", () => {
+  expect(mergeSettings({})).toMatchObject({ pdfFolder: "Papers/pdf", conceptsFolder: "Concepts" });
+  expect(mergeSettings({ pdfFolder: " /Library/pdfs/ ", conceptsFolder: "Ideas/" })).toMatchObject({ pdfFolder: "Library/pdfs", conceptsFolder: "Ideas" });
+  expect(mergeSettings({ pdfFolder: "", conceptsFolder: 7 })).toMatchObject({ pdfFolder: "Papers/pdf", conceptsFolder: "Concepts" });
 });
