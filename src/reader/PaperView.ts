@@ -19,6 +19,7 @@ import { VIEW_TYPE } from "./viewType";
 import { EditHistory } from "../annotations/undo";
 import { InkController } from "../ink/controller";
 import { InkTools } from "../ink/input";
+import { midpoint, pinchScale, type TouchPair } from "./pinch";
 
 export { VIEW_TYPE };
 
@@ -123,6 +124,38 @@ export class PaperView extends FileView {
     });
   }
 
+  /** Two fingers pinch to zoom around their midpoint (iPad); one finger keeps scrolling natively. */
+  private registerPinch(): void {
+    let pinch: { start: TouchPair; startScale: number } | null = null;
+    const pair = (e: TouchEvent): TouchPair | null => {
+      const [a, b] = [e.touches[0], e.touches[1]];
+      return e.touches.length === 2 && a && b ? [[a.clientX, a.clientY], [b.clientX, b.clientY]] : null;
+    };
+    this.registerDomEvent(this.container, "touchstart", (e) => {
+      const p = pair(e);
+      pinch = p && this.pdfDocument ? { start: p, startScale: this.pdfViewer.currentScale } : null;
+    });
+    this.registerDomEvent(
+      this.container,
+      "touchmove",
+      (e) => {
+        const p = pair(e);
+        if (!pinch || !p) return;
+        e.preventDefault();
+        const target = pinchScale(pinch.startScale, pinch.start, p);
+        const current = this.pdfViewer.currentScale;
+        if (Math.abs(target - current) < 0.01) return; // pdf.js rounds scales to 0.01
+        this.pdfViewer.updateScale({ scaleFactor: target / current, origin: midpoint(p), drawingDelay: 400 });
+      },
+      { passive: false },
+    );
+    const end = (e: TouchEvent): void => {
+      if (e.touches.length < 2) pinch = null;
+    };
+    this.registerDomEvent(this.container, "touchend", end);
+    this.registerDomEvent(this.container, "touchcancel", end);
+  }
+
   onload(): void {
     super.onload();
     this.registerEvent(this.app.workspace.on("css-change", () => this.dark.refresh()));
@@ -137,6 +170,7 @@ export class PaperView extends FileView {
       },
       { passive: false },
     );
+    this.registerPinch();
     this.citations = new CitationController(this, this.plugin);
     this.citations.reset(this.pdfDocument);
     this.popover = new CitationPopover(this, this.citations);
