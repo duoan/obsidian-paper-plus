@@ -11,7 +11,7 @@
 | 名字不含 "Obsidian"、"Plugin"，只用基本拉丁字符 | ✓ |
 | 描述不超过 250 字符，以句号结尾，没有 emoji，PDF/AI 大写 | ✓（185 字符） |
 | 仓库根目录有 `README.md`、`LICENSE`、`manifest.json` | ✓（MIT） |
-| 遵守打包进来的代码的许可证 | ✓：`THIRD_PARTY_NOTICES.md` 列出 15 个包（pdf.js 和 Anthropic SDK 是 Apache-2.0），`main.js` 开头有一行说明，README 的 License 节写了 |
+| 遵守打包进来的代码的许可证 | ✓：`THIRD_PARTY_NOTICES.md` 列出 15 个包（pdf.js 和 Anthropic SDK 是 Apache-2.0）；生产构建把这些许可证全文附在 `main.js` 末尾（用户只装 `main.js`、`manifest.json`、`styles.css` 三个文件，所以许可证必须跟着 `main.js` 走）；README 的 License 节也写了 |
 | README 说明联网：用了哪些服务、为什么 | ✓：README 的 Privacy 节（Semantic Scholar、Crossref、arXiv、OpenAlex、Anthropic） |
 | 不收集数据，不自动更新，没有广告，不读写 vault 外的文件 | ✓ |
 | 不用 Node/Electron API（`isDesktopOnly: false`） | ✓：网络走 `requestUrl`，文件走 Vault API |
@@ -49,7 +49,7 @@ git push origin main --follow-tags
 
 然后到 GitHub 的 Releases 页面，检查草稿里的三个文件，补上更新说明，点 Publish。只有发布后的 release 用户才看得到。
 
-依赖有更新时，跑 `npm run notices` 重新生成 `THIRD_PARTY_NOTICES.md`，一起提交。
+依赖有更新时，`npm run build` 会重新生成 `THIRD_PARTY_NOTICES.md`，记得把它一起提交。
 
 ## 4. 进目录之前先小范围试用（可选）
 
