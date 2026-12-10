@@ -1,6 +1,7 @@
 import { MarkdownView, Notice, Platform, Plugin, TFile } from "obsidian";
 import { pdfForKey, pdfLink, registerAnnotationsBlock } from "./annotations/codeBlock";
 import { PaperStores } from "./store/paperStores";
+import { obsidianVaultIO } from "./store/vaultIO";
 import { annotationsToMarkdown } from "./annotations/summary";
 import { paperNoteKey } from "./library/frontmatter";
 import { ensurePaperNote } from "./library/paperNote";
@@ -21,7 +22,7 @@ export default class PaperPlusPlugin extends Plugin {
   /** This device's id; names the annotation/ink files this device writes. */
   deviceId = "";
   /** Shared per-paper record stores (annotations, ink) used by PDF views and note blocks. */
-  readonly stores = new PaperStores(this);
+  readonly stores = new PaperStores(this, obsidianVaultIO(this.app));
   /** JS built-ins our pdf.js needs that this runtime lacks; non-empty disables the reader. */
   missingFeatures: string[] = [];
 
@@ -49,7 +50,9 @@ export default class PaperPlusPlugin extends Plugin {
     });
 
     registerAnnotationsBlock(this);
-    this.stores.watchVault();
+    this.stores.watchVault(this);
+    this.stores.onWriteError = (e, kind, key) =>
+      new Notice(S.saveFailed(kind === "ink" ? "ink" : "annotations", key, e instanceof Error ? e.message : String(e)), 15000);
     this.addCommand({
       id: "copy-annotations-markdown",
       name: S.commandCopyAnnotations,

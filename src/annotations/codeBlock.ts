@@ -1,5 +1,5 @@
 import { MarkdownRenderChild, MarkdownRenderer, TFile, type MarkdownPostProcessorContext } from "obsidian";
-import { paperNoteKey, wikilinkTarget } from "../library/frontmatter";
+import { blockKey, wikilinkTarget } from "../library/frontmatter";
 import type PaperPlusPlugin from "../main";
 import type { RecordStore } from "../store/recordStore";
 import { S } from "../strings";
@@ -65,6 +65,8 @@ class AnnotationsBlock extends MarkdownRenderChild {
         this.timer = window.setTimeout(() => void this.render(), 200);
       });
       void this.render();
+    }).catch(() => {
+      if (!this.released) this.containerEl.setText(S.blockUnreadable);
     });
   }
 
@@ -96,7 +98,11 @@ export function registerAnnotationsBlock(plugin: PaperPlusPlugin): void {
       el.createDiv({ cls: "pp-annotations-empty", text: S.blockUnknown });
       return;
     }
-    const key = explicit ?? paperNoteKey(ctx.frontmatter as Record<string, unknown> | undefined);
+    const key = blockKey(
+      explicit,
+      ctx.frontmatter as Record<string, unknown> | undefined,
+      plugin.app.metadataCache.getCache(ctx.sourcePath)?.frontmatter,
+    );
     if (!key) {
       el.createDiv({ cls: "pp-annotations-empty", text: S.blockNoKey });
       return;

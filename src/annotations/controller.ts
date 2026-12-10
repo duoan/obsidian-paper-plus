@@ -1,11 +1,11 @@
 import { Notice, type TFile } from "obsidian";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import type PaperPlusPlugin from "../main";
-import { ensurePaperNote, findNoteForPdf, findPaperNote } from "../library/paperNote";
+import { ensurePaperNote, findNoteForPdf, findPaperNote, notePdfPath } from "../library/paperNote";
 import { identifyDocument } from "../reader/identify";
 import type { PaperView } from "../reader/PaperView";
 import { newId } from "../store/log";
-import { paperKeyFor } from "../store/paperKey";
+import { fallbackKey, paperKeyFor } from "../store/paperKey";
 import type { RecordStore } from "../store/recordStore";
 import { S } from "../strings";
 import { AnnotationEditor } from "./editor";
@@ -174,11 +174,23 @@ export class AnnotationController {
     this.editor.show(note, { x: e.clientX, y: e.clientY }, { focus: true });
   }
 
+  /** The paper key: the note's, else from the paper's ids, else from the file name (made unique if taken). */
+  private async keyFor(doc: PDFDocumentProxy, file: TFile): Promise<string> {
+    const app = this.plugin.app;
+    const linked = findNoteForPdf(app, file)?.key;
+    if (linked) return linked;
+    const ids = await identifyDocument(doc, file.name);
+    const key = paperKeyFor(ids, file.name);
+    if (ids) return key;
+    const claimed = findPaperNote(app, key);
+    return fallbackKey(key, file.path, claimed ? notePdfPath(app, claimed) : null);
+  }
+
   /** Load the annotations of a newly opened document. */
   async open(doc: PDFDocumentProxy, file: TFile): Promise<void> {
     await this.close();
     const token = ++this.token;
-    const key = findNoteForPdf(this.plugin.app, file)?.key ?? paperKeyFor(await identifyDocument(doc, file.name), file.name);
+    const key = await this.keyFor(doc, file);
     if (token !== this.token) return;
     const store = await this.plugin.stores.acquire("annotations", key, file.path);
     if (token !== this.token) {

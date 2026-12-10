@@ -1,4 +1,4 @@
-import { isLogFileName, liveRecords, mergeRecords, nextTs, ownLogFileName, type LogKind, type LogRecord } from "./log";
+import { isLogFileName, isOwnConflictCopy, liveRecords, mergeRecords, nextTs, ownLogFileName, type LogKind, type LogRecord } from "./log";
 import type { VaultIO } from "./vaultIO";
 import { windowTimers, type Timers } from "../util/timers";
 
@@ -8,6 +8,9 @@ export interface RecordCodec<T> {
 }
 
 /** Debounce timers; injectable so unit tests (no window) can drive saves with flush(). */
+
+/** How long to wait before retrying a save that failed. */
+const RETRY_MS = 5000;
 
 const basename = (path: string): string => path.slice(path.lastIndexOf("/") + 1);
 const parent = (path: string): string => path.slice(0, Math.max(0, path.lastIndexOf("/")));
@@ -20,6 +23,8 @@ export type { Timers };
 
 export class RecordStore<T extends LogRecord> {
   readonly ownPath: string;
+  /** Told when saving starts failing (once per run of failures); saving keeps retrying on its own. */
+  onWriteError: ((error: unknown) => void) | null = null;
   /** Records read from other files (peers, conflict copies), by path. */
   private readonly files = new Map<string, T[]>();
   /** This device's latest record per id, tombstones included: exactly what our file holds. */
@@ -29,6 +34,7 @@ export class RecordStore<T extends LogRecord> {
   private timer: number | undefined;
   private lastWritten: string | null = null;
   private saving: Promise<void> = Promise.resolve();
+  private failing = false;
 
   constructor(
     private readonly io: VaultIO,
@@ -42,21 +48,33 @@ export class RecordStore<T extends LogRecord> {
     this.ownPath = `${folder}/${ownLogFileName(kind, deviceId)}`;
   }
 
+  /**
+   * Read every log file in the folder. A peer file that can't be read (not downloaded yet, gone
+   * mid-sync) is skipped until its next vault event; our own file failing fails the load, because a
+   * store missing our records would overwrite them on its next save.
+   */
   async load(): Promise<void> {
     this.files.clear();
+    let adopted = false;
     for (const path of await this.io.list(this.folder)) {
-      if (!isLogFileName(basename(path), this.kind)) continue;
-      const text = await this.io.read(path);
+      const name = basename(path);
+      if (!isLogFileName(name, this.kind)) continue;
+      const own = path === this.ownPath;
+      const text = own ? await this.io.read(path) : await this.readPeer(path);
       if (text === null) continue;
       const records = this.safeDecode(text);
-      if (path === this.ownPath) {
+      if (own) {
         this.lastWritten = text;
         for (const r of records) this.adoptOwn(r);
+      } else if (isOwnConflictCopy(name, this.kind, this.deviceId)) {
+        for (const r of records) this.adoptOwn(r);
+        adopted = true;
       } else {
         this.files.set(path, records);
       }
     }
     this.recompute();
+    if (adopted) this.schedule();
   }
 
   all(): T[] {
@@ -91,12 +109,27 @@ export class RecordStore<T extends LogRecord> {
 
   /** Re-read a file that changed, appeared or disappeared. Returns false for files that aren't ours to read. */
   async reloadFrom(path: string): Promise<boolean> {
-    if (parent(path) !== this.folder || !isLogFileName(basename(path), this.kind)) return false;
-    const text = await this.io.read(path);
+    const name = basename(path);
+    if (parent(path) !== this.folder || !isLogFileName(name, this.kind)) return false;
+    let text: string | null;
+    try {
+      text = await this.io.read(path);
+    } catch (e) {
+      console.warn("Paper Plus: could not read", path, e);
+      return true;
+    }
     if (path === this.ownPath) {
-      // Only we write this file; an outside change (link update, restore) can only add older or equal records.
+      // Only we write this file. An outside change (a link update, a restore, a sync that kept an older
+      // copy) can only bring older or equal records: keep ours, and rewrite the file if it lacks any.
       if (text === null || text === this.lastWritten) return true;
       for (const r of this.safeDecode(text)) this.adoptOwn(r);
+      this.lastWritten = text;
+      if (this.codec.encode([...this.own.values()]) !== text) this.schedule();
+    } else if (isOwnConflictCopy(name, this.kind, this.deviceId)) {
+      // A conflict copy of our own file: fold it in, so deleting the copy later loses nothing.
+      if (text === null) return true;
+      for (const r of this.safeDecode(text)) this.adoptOwn(r);
+      this.schedule();
     } else if (text === null) {
       this.files.delete(path);
     } else {
@@ -111,15 +144,43 @@ export class RecordStore<T extends LogRecord> {
   async flush(): Promise<void> {
     this.timers.clear(this.timer);
     this.timer = undefined;
-    this.saving = this.saving.then(() => this.write());
-    return this.saving;
+    // A failed save must not block the ones after it.
+    const run = this.saving.catch(() => undefined).then(() => this.write());
+    this.saving = run;
+    return run;
   }
 
   private async write(): Promise<void> {
     const text = this.codec.encode([...this.own.values()]);
     if (text === this.lastWritten) return;
-    this.lastWritten = text;
-    await this.io.write(this.ownPath, text);
+    const previous = this.lastWritten;
+    this.lastWritten = text; // set before writing, so the vault's echo of this write is recognised
+    try {
+      await this.io.write(this.ownPath, text);
+      this.failing = false;
+    } catch (e) {
+      this.lastWritten = previous;
+      if (!this.failing) {
+        this.failing = true;
+        this.onWriteError?.(e);
+      }
+      this.schedule(RETRY_MS);
+      throw e;
+    }
+  }
+
+  private async readPeer(path: string): Promise<string | null> {
+    try {
+      return await this.io.read(path);
+    } catch (e) {
+      console.warn("Paper Plus: skipped a file that could not be read", path, e);
+      return null;
+    }
+  }
+
+  private schedule(delayMs = this.saveDelayMs): void {
+    this.timers.clear(this.timer);
+    this.timer = this.timers.set(() => void this.flush().catch(() => undefined), delayMs);
   }
 
   private adoptOwn(r: T): void {
@@ -138,8 +199,7 @@ export class RecordStore<T extends LogRecord> {
   private changed(): void {
     this.recompute();
     this.notify();
-    this.timers.clear(this.timer);
-    this.timer = this.timers.set(() => void this.flush(), this.saveDelayMs);
+    this.schedule();
   }
 
   private recompute(): void {

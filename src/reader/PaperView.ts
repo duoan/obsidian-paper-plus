@@ -1,4 +1,4 @@
-import { FileView, Platform, Scope, TFile, type ViewStateResult, type WorkspaceLeaf } from "obsidian";
+import { FileView, Notice, Platform, Scope, TFile, type ViewStateResult, type WorkspaceLeaf } from "obsidian";
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from "pdfjs-dist";
 import type { EventBus, PDFFindController, PDFViewer } from "pdfjs-dist/web/pdf_viewer.mjs";
 import { AnnotationController } from "../annotations/controller";
@@ -11,7 +11,7 @@ import { S } from "../strings";
 import { attachDarkRenderer, type DarkRenderer } from "../theme/darkRenderer";
 import { NavigationHistory, type ViewLocation } from "./history";
 import { locateInPages, type PageBox } from "./location";
-import { pageFromState, wheelZoomFactor } from "./viewHelpers";
+import { pageFromState, resizeAction, wheelZoomFactor } from "./viewHelpers";
 import { getPdfjs } from "./pdfjs";
 import { clampPage, parseSubpath } from "./subpath";
 import { Toolbar } from "./toolbar";
@@ -22,7 +22,6 @@ import { InkTools } from "../ink/input";
 
 export { VIEW_TYPE };
 
-const PRESET_SCALES = new Set(["auto", "page-fit", "page-width", "page-actual"]);
 
 export class PaperView extends FileView {
   pdfDocument: PDFDocumentProxy | null = null;
@@ -167,9 +166,13 @@ export class PaperView extends FileView {
 
   /** Annotations first (they settle the paper key), then ink under the same key. */
   private async openPaperData(doc: PDFDocumentProxy, file: TFile): Promise<void> {
-    await this.annotations?.open(doc, file);
-    const key = this.annotations?.paperKey;
-    if (key && this.file === file) await this.ink?.open(key, file.path);
+    try {
+      await this.annotations?.open(doc, file);
+      const key = this.annotations?.paperKey;
+      if (key && this.file === file) await this.ink?.open(key, file.path);
+    } catch (e) {
+      if (this.file === file) new Notice(S.dataUnreadable(e instanceof Error ? e.message : String(e)), 10000);
+    }
   }
 
   async onLoadFile(file: TFile): Promise<void> {
@@ -258,9 +261,10 @@ export class PaperView extends FileView {
   onResize(): void {
     if (!this.pdfDocument) return;
     const scale = this.pdfViewer.currentScaleValue;
-    // Re-apply preset scales so "fit width" tracks the pane width.
-    if (PRESET_SCALES.has(scale)) this.pdfViewer.currentScaleValue = scale;
-    else this.pdfViewer.update();
+    const action = resizeAction(scale, this.container.clientWidth, this.container.clientHeight);
+    // Re-apply fit modes so "fit width" tracks the pane width.
+    if (action === "refit") this.pdfViewer.currentScaleValue = scale;
+    else if (action === "update") this.pdfViewer.update();
   }
 
   goToPage(page: number): void {

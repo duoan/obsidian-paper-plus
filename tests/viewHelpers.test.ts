@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { missingPdfjsFeatures, pageFromState, staleLeaves, wheelZoomFactor } from "../src/reader/viewHelpers";
+import { missingPdfjsFeatures, pageFromState, staleLeaves, wheelZoomFactor, resizeAction } from "../src/reader/viewHelpers";
 
 test("wheelZoomFactor: trackpad pinch deltas zoom smoothly, mouse-wheel notches are capped", () => {
   expect(wheelZoomFactor({ deltaY: 0, deltaMode: 0 })).toBe(1);
@@ -34,4 +34,12 @@ test("missingPdfjsFeatures lists the built-ins our pdf.js needs and this runtime
   expect(missingPdfjsFeatures(modern)).toEqual([]);
   const old = { Map: { prototype: {} }, Promise: { withResolvers() {} }, RegExp: {} };
   expect(missingPdfjsFeatures(old)).toEqual(["Map.prototype.getOrInsertComputed", "Map.prototype.getOrInsert", "Promise.try", "RegExp.escape"]);
+});
+
+test("resizeAction: a hidden view (no size) is left alone; fit modes re-fit, other scales just update", () => {
+  expect(resizeAction("page-width", 0, 600)).toBe("skip");
+  expect(resizeAction("page-width", 800, 0)).toBe("skip");
+  expect(resizeAction("page-width", 800, 600)).toBe("refit");
+  expect(resizeAction("page-fit", 800, 600)).toBe("refit");
+  expect(resizeAction("1.25", 800, 600)).toBe("update");
 });

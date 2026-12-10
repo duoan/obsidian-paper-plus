@@ -41,6 +41,14 @@ export function ownLogFileName(kind: LogKind, deviceId: string): string {
   return `${kind}.${deviceId}.md`;
 }
 
+/** An iCloud conflict copy of this device's own file, like `<kind>.<device> 2.md`. */
+export function isOwnConflictCopy(name: string, kind: LogKind, deviceId: string): boolean {
+  const prefix = `${kind}.${deviceId}`;
+  if (!name.startsWith(prefix) || !name.endsWith(".md")) return false;
+  const rest = name.slice(prefix.length, -3);
+  return /^[ (]/.test(rest);
+}
+
 /** `<kind>.<device>.md`, including iCloud conflict copies like `<kind>.<device> 2.md`. */
 export function isLogFileName(name: string, kind: LogKind): boolean {
   return name.startsWith(`${kind}.`) && name.endsWith(".md") && name.length > kind.length + 4;

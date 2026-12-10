@@ -16,6 +16,13 @@ export function findNoteForPdf(app: App, pdf: TFile): { note: TFile; key: string
   return null;
 }
 
+/** The path of the PDF a paper note's `pdf` property links to (the raw target when it doesn't resolve). */
+export function notePdfPath(app: App, note: TFile): string | null {
+  const target = wikilinkTarget(app.metadataCache.getFileCache(note)?.frontmatter?.pdf);
+  if (!target) return null;
+  return app.metadataCache.getFirstLinkpathDest(target, note.path)?.path ?? target;
+}
+
 /** The first note whose frontmatter pp-key is `key`. */
 export function findPaperNote(app: App, key: string): TFile | null {
   for (const note of app.vault.getMarkdownFiles()) {

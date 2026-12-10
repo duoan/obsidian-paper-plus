@@ -18,3 +18,17 @@ export function paperNoteKey(frontmatter: Record<string, unknown> | undefined): 
   if (!frontmatter || frontmatter["pp-data"] !== undefined) return null;
   return frontmatterKey(frontmatter["pp-key"]);
 }
+
+/**
+ * The paper a `paper-plus` block shows: its own `key:` line, else its note's pp-key. Reading view
+ * passes the note's frontmatter in the render context; Live Preview doesn't, so the metadata cache's
+ * copy is the fallback.
+ */
+export function blockKey(explicit: string | null, ...frontmatters: Array<Record<string, unknown> | undefined>): string | null {
+  if (explicit) return explicit;
+  for (const fm of frontmatters) {
+    const key = paperNoteKey(fm);
+    if (key) return key;
+  }
+  return null;
+}

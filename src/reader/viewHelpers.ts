@@ -41,3 +41,14 @@ export function missingPdfjsFeatures(g: object): string[] {
     return typeof value !== "function";
   }).map(([name]) => name);
 }
+
+const FIT_SCALES = new Set(["auto", "page-fit", "page-width", "page-actual"]);
+
+/**
+ * What a resize means for the viewer. A hidden tab resizes to nothing: re-fitting then would compute a
+ * scale from a zero-width pane and scroll a hidden page, so it is skipped.
+ */
+export function resizeAction(scaleValue: string, width: number, height: number): "skip" | "refit" | "update" {
+  if (width <= 0 || height <= 0) return "skip";
+  return FIT_SCALES.has(scaleValue) ? "refit" : "update";
+}

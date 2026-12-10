@@ -183,3 +183,88 @@ test("erasing another device's ink stroke sticks after sync; the older copy can'
   await b.reloadFrom(`${FOLDER}/ink.mac-aaaa.md`);
   expect(b.all()).toEqual([]);
 });
+
+const ids = (io: { files: Map<string, string> }, device = "mac-aaaa") =>
+  codec.decode(io.files.get(`${FOLDER}/annotations.${device}.md`) ?? "[]").map((r) => r.id).sort();
+
+test("a failed write doesn't stop saving: the same text is retried and later changes are written", async () => {
+  const io = memoryVault();
+  let failures = 1;
+  const retries: Array<() => void> = [];
+  const timers = { set: (cb: () => void) => (retries.push(cb), retries.length), clear: () => undefined };
+  const flaky: VaultIO = { ...io, write: (p, d) => (failures-- > 0 ? Promise.reject(new Error("disk full")) : io.write(p, d)) };
+  const errors: unknown[] = [];
+  const a = new RecordStore<Rec>(flaky, FOLDER, "annotations", "mac-aaaa", codec, 400, timers);
+  a.onWriteError = (e) => errors.push(e);
+  await a.load();
+  a.put({ id: "h1", ts: 0 });
+  retries.length = 0; // the debounce timer; we flush by hand
+  await expect(a.flush()).rejects.toThrow("disk full");
+  expect(errors).toHaveLength(1);
+  expect(retries).toHaveLength(1); // a retry is scheduled on its own
+  retries[0]?.();
+  await a.flush();
+  expect(ids(io)).toEqual(["h1"]);
+  a.put({ id: "h2", ts: 0 });
+  await a.flush();
+  expect(ids(io)).toEqual(["h1", "h2"]);
+});
+
+test("our own file overwritten from outside with an older version is rewritten with our records", async () => {
+  const io = memoryVault();
+  const a = store(io, "mac-aaaa");
+  await a.load();
+  const h1 = a.put({ id: "h1", ts: 0 });
+  a.put({ id: "h2", ts: 0 });
+  await a.flush();
+  io.files.set(a.ownPath, codec.encode([h1])); // a restore, or a sync that kept an older copy
+  await a.reloadFrom(a.ownPath);
+  expect(a.all().map((r) => r.id).sort()).toEqual(["h1", "h2"]);
+  await a.flush();
+  const again = store(io, "mac-aaaa");
+  await again.load();
+  expect(again.all().map((r) => r.id).sort()).toEqual(["h1", "h2"]);
+});
+
+test("a conflict copy of our own file is folded into it, so deleting the copy loses nothing", async () => {
+  const io = memoryVault();
+  const copy = `${FOLDER}/annotations.mac-aaaa 2.md`;
+  io.files.set(`${FOLDER}/annotations.mac-aaaa.md`, codec.encode([{ id: "h1", ts: 1 }]));
+  io.files.set(copy, codec.encode([{ id: "h2", ts: 2 }]));
+  const a = store(io, "mac-aaaa");
+  await a.load();
+  await a.flush();
+  expect(ids(io)).toEqual(["h1", "h2"]);
+  io.files.delete(copy);
+  await a.reloadFrom(copy);
+  expect(a.all().map((r) => r.id).sort()).toEqual(["h1", "h2"]);
+  const again = store(io, "mac-aaaa");
+  await again.load();
+  expect(again.all().map((r) => r.id).sort()).toEqual(["h1", "h2"]);
+});
+
+test("a conflict copy that arrives later is folded in too; another device's copies stay theirs", async () => {
+  const io = memoryVault();
+  const a = store(io, "mac-aaaa");
+  await a.load();
+  io.files.set(`${FOLDER}/annotations.mac-aaaa 3.md`, codec.encode([{ id: "late", ts: 5 }]));
+  io.files.set(`${FOLDER}/annotations.ipad-bbbb 2.md`, codec.encode([{ id: "peer", ts: 5 }]));
+  await a.reloadFrom(`${FOLDER}/annotations.mac-aaaa 3.md`);
+  await a.reloadFrom(`${FOLDER}/annotations.ipad-bbbb 2.md`);
+  await a.flush();
+  expect(ids(io)).toEqual(["late"]);
+  expect(a.all().map((r) => r.id).sort()).toEqual(["late", "peer"]);
+});
+
+test("an unreadable peer file is skipped; an unreadable own file fails the load", async () => {
+  const io = memoryVault();
+  io.files.set(`${FOLDER}/annotations.mac-aaaa.md`, codec.encode([{ id: "h1", ts: 1 }]));
+  io.files.set(`${FOLDER}/annotations.ipad-bbbb.md`, codec.encode([{ id: "h2", ts: 2 }]));
+  const evicted = (match: string): VaultIO => ({ ...io, read: (p) => (p.includes(match) ? Promise.reject(new Error("not downloaded")) : io.read(p)) });
+  const a = store(evicted("ipad-bbbb"), "mac-aaaa");
+  await a.load();
+  expect(a.all().map((r) => r.id)).toEqual(["h1"]);
+  await expect(a.reloadFrom(`${FOLDER}/annotations.ipad-bbbb.md`)).resolves.toBe(true);
+  const b = store(evicted("mac-aaaa"), "mac-aaaa");
+  await expect(b.load()).rejects.toThrow("not downloaded");
+});

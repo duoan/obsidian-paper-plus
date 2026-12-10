@@ -4,9 +4,16 @@ import type { Annotation } from "../annotations/model";
 import { decodeInk, encodeInk } from "../ink/codec";
 import type { Stroke } from "../ink/model";
 import type PaperPlusPlugin from "../main";
+import type { PaperPlusSettings } from "../settings";
 import type { LogKind, LogRecord } from "./log";
 import { RecordStore, type RecordCodec } from "./recordStore";
-import { obsidianVaultIO } from "./vaultIO";
+import type { VaultIO } from "./vaultIO";
+
+/** What the registry needs from the plugin (read live: settings and device id can change). */
+export interface StoreHost {
+  readonly settings: PaperPlusSettings;
+  readonly deviceId: string;
+}
 
 /** Record type stored under each log kind. */
 export interface KindRecord {
@@ -29,19 +36,33 @@ export class PaperStores {
   /** The PDF each paper key belongs to, as views report it (annotation files link to it). */
   private readonly pdfPaths = new Map<string, string>();
 
-  constructor(private readonly plugin: PaperPlusPlugin) {}
+  /** Told when a paper's records stop saving (they keep retrying). */
+  onWriteError: ((error: unknown, kind: LogKind, key: string) => void) | null = null;
 
+  constructor(
+    private readonly host: StoreHost,
+    private readonly io: VaultIO,
+  ) {}
+
+  /** The shared store for a paper's records; rejects (and keeps nothing) when its files can't be read. */
   async acquire<K extends LogKind>(kind: K, key: string, pdfPath?: string): Promise<RecordStore<KindRecord[K]>> {
     if (pdfPath) this.pdfPaths.set(key, pdfPath);
     const id = `${kind}:${key}`;
     let entry = this.entries.get(id);
     if (!entry) {
-      const store = new RecordStore<LogRecord>(obsidianVaultIO(this.plugin.app), `${this.plugin.settings.dataFolder}/${key}`, kind, this.plugin.deviceId, this.codec(kind, key));
+      const store = new RecordStore<LogRecord>(this.io, `${this.host.settings.dataFolder}/${key}`, kind, this.host.deviceId, this.codec(kind, key));
+      store.onWriteError = (e) => this.onWriteError?.(e, kind, key);
       entry = { store, loaded: store.load(), refs: 0 };
       this.entries.set(id, entry);
     }
     entry.refs++;
-    await entry.loaded;
+    try {
+      await entry.loaded;
+    } catch (e) {
+      // Don't keep a store that never loaded: the next acquire reads the files again.
+      if (this.entries.get(id) === entry) this.entries.delete(id);
+      throw e;
+    }
     return entry.store as unknown as RecordStore<KindRecord[K]>;
   }
 
@@ -52,7 +73,12 @@ export class PaperStores {
     entry.refs--;
     if (entry.refs > 0) return;
     this.entries.delete(id);
-    await entry.store.flush();
+    await entry.store.flush().catch(() => undefined); // reported through onWriteError; the store keeps retrying
+  }
+
+  /** A PDF was renamed or moved: annotation links written from now on point at its new path. */
+  pdfRenamed(oldPath: string, newPath: string): void {
+    for (const [key, path] of this.pdfPaths) if (path === oldPath) this.pdfPaths.set(key, newPath);
   }
 
   /** The PDF a key's records belong to, if a view has told us. */
@@ -61,7 +87,7 @@ export class PaperStores {
   }
 
   private codec(kind: LogKind, key: string): RecordCodec<LogRecord> {
-    const deviceId = this.plugin.deviceId;
+    const deviceId = this.host.deviceId;
     if (kind === "ink") {
       return { encode: (records) => encodeInk(records as Stroke[], { paperKey: key, deviceId }), decode: decodeInk };
     }
@@ -71,7 +97,7 @@ export class PaperStores {
           pdfPath: this.pdfPath(key),
           paperKey: key,
           deviceId,
-          colorName: (hex) => colorName(hex, this.plugin.settings.palette),
+          colorName: (hex) => colorName(hex, this.host.settings.palette),
         }),
       decode: decodeAnnotations,
     };
@@ -88,8 +114,7 @@ export class PaperStores {
    * initial "create" burst isn't replayed. Our own writes come back as "modify" and are skipped by
    * the store (same text as last written).
    */
-  watchVault(): void {
-    const { plugin } = this;
+  watchVault(plugin: PaperPlusPlugin): void {
     const changed = (path: string) => {
       if (!path.startsWith(plugin.settings.dataFolder + "/")) return;
       this.fileChanged(path).catch((e) => console.error("Paper Plus: could not reload", path, e));
@@ -100,6 +125,7 @@ export class PaperStores {
       plugin.registerEvent(plugin.app.vault.on("delete", (file) => changed(file.path)));
       plugin.registerEvent(
         plugin.app.vault.on("rename", (file, oldPath) => {
+          this.pdfRenamed(oldPath, file.path);
           changed(oldPath);
           changed(file.path);
         }),
@@ -108,6 +134,6 @@ export class PaperStores {
   }
 
   async flushAll(): Promise<void> {
-    await Promise.all([...this.entries.values()].map((e) => e.store.flush()));
+    await Promise.all([...this.entries.values()].map((e) => e.store.flush().catch(() => undefined)));
   }
 }
