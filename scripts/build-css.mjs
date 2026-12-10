@@ -24,6 +24,8 @@ const scoped = await postcss([
     prefix: SCOPE,
     transform(prefix, selector, prefixedSelector) {
       if (/^\.pp-view(?![\w-])/.test(selector)) return selector;
+      // Our modals live outside any view; their rules start with .pp-modal and stay global.
+      if (/^\.pp-modal(?![\w-])/.test(selector)) return selector;
       if (selector === ":root" || selector === "html" || selector === "body") return prefix;
       if (/^(:root|html|body)\b/.test(selector)) return prefix + selector.replace(/^(:root|html|body)/, "");
       return prefixedSelector;

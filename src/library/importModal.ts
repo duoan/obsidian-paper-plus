@@ -12,6 +12,7 @@ export class ImportModal extends Modal {
   }
 
   onOpen(): void {
+    this.modalEl.addClass("pp-modal");
     this.setTitle(S.importTitle);
     this.contentEl.createEl("p", { text: S.importDesc, cls: "setting-item-description" });
     const text = new TextComponent(this.contentEl).setPlaceholder(S.importPlaceholder);

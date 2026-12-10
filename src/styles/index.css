@@ -464,11 +464,11 @@
 }
 
 /* Import paper */
-.pp-import-input {
+.pp-modal .pp-import-input {
   width: 100%;
 }
 
-.pp-import-error {
+.pp-modal .pp-import-error {
   color: var(--text-error);
   min-height: 1.4em;
   margin-top: var(--size-4-1);
