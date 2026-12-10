@@ -125,3 +125,15 @@ test("a PDF that needs a password to open, or isn't a PDF, fails with a reason",
   expect(err).toBeInstanceOf(ExportError);
   expect(err).toMatchObject({ reason: "unreadable" });
 });
+
+test("pages that share one /Annots array each get only their own annotations", async () => {
+  const pdf = await samplePdf((doc) => {
+    doc.addPage([612, 792]);
+    const shared = doc.context.register(doc.context.obj([]));
+    for (const page of doc.getPages()) page.node.set(PDFName.of("Annots"), shared);
+  });
+  const { bytes, written } = await exportAnnotatedPdf(pdf, [annotations[0]!], []);
+  expect(written).toBe(1);
+  const out = await PDFDocument.load(bytes);
+  expect([0, 1, 2].map((i) => annots(out, i).map((d) => name(d, "Subtype")))).toEqual([["Highlight"], [], []]);
+});

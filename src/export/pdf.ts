@@ -76,6 +76,7 @@ export async function exportAnnotatedPdf(
       return;
     }
     const dict = build(page);
+    ownAnnots(doc, page);
     page.node.addAnnot(doc.context.register(dict));
     written++;
   };
@@ -90,6 +91,16 @@ export async function exportAnnotatedPdf(
   }
   dropStaleXrefs(doc);
   return { bytes: await doc.save(), written, skipped };
+}
+
+/**
+ * Gives the page an /Annots array of its own when it refers to one by reference, which other pages
+ * may share (pdf-lib's addAnnot appends to the referenced array, so every sharing page would get
+ * the annotation).
+ */
+function ownAnnots(doc: PDFDocument, page: PDFPage): void {
+  if (!(page.node.get(PDFName.of("Annots")) instanceof PDFRef)) return;
+  page.node.set(PDFName.of("Annots"), doc.context.obj(page.node.Annots()?.asArray() ?? []));
 }
 
 /** What a source cross-reference stream says about the trailer, or null for any other object. */
