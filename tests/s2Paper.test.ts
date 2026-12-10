@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { fetchS2Paper, matchS2Title } from "../src/citations/s2";
 import type { Http } from "../src/net/http";
@@ -77,4 +78,20 @@ test("matchS2Title asks the title-match endpoint and reads its first hit", async
   expect(m?.arxiv).toBe("1706.03762");
   expect(await matchS2Title(http(404, { error: "Title match not found" }), "nothing")).toBeNull();
   expect(await matchS2Title(http(200, { data: [] }), "nothing")).toBeNull();
+});
+
+test("fetchS2Paper reads a response captured from the live API", async () => {
+  const live: unknown = JSON.parse(readFileSync("tests/fixtures/s2-paper.json", "utf8"));
+  const m = await fetchS2Paper(http(200, live), { arxiv: "1706.03762" });
+  expect(m).toMatchObject({
+    title: "Attention is All you Need",
+    venue: "Neural Information Processing Systems",
+    year: 2017,
+    arxiv: "1706.03762",
+    doi: "10.48550/arxiv.1706.03762",
+    pdfUrl: "https://arxiv.org/pdf/1706.03762",
+    s2Id: "204e3073870fae3d05bcbc2f6a8e263d9b72e776",
+  });
+  expect(m?.authors[0]).toBe("Ashish Vaswani");
+  expect(m?.abstract?.startsWith("The dominant sequence transduction models")).toBe(true);
 });
