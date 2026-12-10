@@ -30,6 +30,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.19.0",
+    "@cantoo/pdf-lib": "2.11.1",
     "monkey-around": "^3.0.0",
     "pdfjs-dist": "6.5.438",
     "perfect-freehand": "^1.2.3",
