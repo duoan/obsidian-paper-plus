@@ -2,9 +2,107 @@
 
 /* Our own rules. Every selector here is scoped under .pp-view by scripts/build-css.mjs. */
 .pp-view-content {
+  display: flex;
+  flex-direction: column;
   position: relative;
   padding: 0;
   overflow: hidden;
+}
+
+.pp-toolbar-host {
+  flex: 0 0 auto;
+  border-bottom: 1px solid var(--background-modifier-border);
+  background-color: var(--background-primary);
+}
+
+.pp-toolbar,
+.pp-searchbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-4-2);
+  padding: var(--size-2-2) var(--size-4-2);
+}
+
+.pp-searchbar {
+  display: none;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.pp-searchbar.is-open {
+  display: flex;
+}
+
+.pp-searchbar input {
+  flex: 1 1 12em;
+  min-width: 8em;
+}
+
+.pp-toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: var(--size-2-1);
+}
+
+.pp-toolbar-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.pp-toolbar-button.is-active {
+  color: var(--interactive-accent);
+}
+
+.pp-page-input {
+  width: 3.5em;
+  text-align: right;
+}
+
+.pp-page-count,
+.pp-search-count {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  white-space: nowrap;
+}
+
+.pp-body {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.pp-outline {
+  display: none;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--pp-outline-width, 260px);
+  overflow: auto;
+  padding: var(--size-4-2) 0;
+  border-right: 1px solid var(--background-modifier-border);
+  background-color: var(--background-primary);
+}
+
+.pp-body.has-outline .pp-outline {
+  display: block;
+}
+
+.pp-body.has-outline .pp-container {
+  left: var(--pp-outline-width, 260px);
+}
+
+.pp-outline-row {
+  padding: var(--size-2-1) var(--size-4-2);
+  padding-left: calc(var(--size-4-2) + var(--pp-depth, 0) * var(--size-4-3));
+  font-size: var(--font-ui-small);
+  cursor: pointer;
+}
+
+.pp-outline-empty {
+  padding: var(--size-4-2);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
 }
 
 .pp-container {

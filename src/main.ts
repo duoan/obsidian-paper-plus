@@ -18,6 +18,15 @@ export default class PaperPlusPlugin extends Plugin {
 
     this.registerView(VIEW_TYPE, (leaf) => new PaperView(leaf, this));
     installOpenRedirect(this);
+    // After the plugin is disabled and re-enabled, its tabs keep a placeholder view; rebuild them.
+    this.app.workspace.onLayoutReady(() => {
+      for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
+        if (leaf.view instanceof PaperView) continue;
+        // Same-type setViewState only updates state, so go through "empty" to recreate the view.
+        const state = leaf.getViewState();
+        void leaf.setViewState({ type: "empty" }).then(() => leaf.setViewState(state));
+      }
+    });
 
     this.registerEvent(
       this.app.workspace.on("file-menu", (menu, file, _source, leaf) => {

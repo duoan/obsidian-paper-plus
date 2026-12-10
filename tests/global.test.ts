@@ -19,3 +19,18 @@ test("restores even if load throws", () => {
   expect(() => withGlobalRestored("pdfjsLib", () => { g.pdfjsLib = 2; throw new Error("x"); }, g)).toThrow("x");
   expect(g.pdfjsLib).toBe(1);
 });
+
+test("bypasses and restores an accessor whose setter ignores writes", () => {
+  // Obsidian's built-in viewer pins window.pdfjsLib as { get() { return lib }, set() {} }.
+  const g: Record<string, unknown> = {};
+  const theirs = { version: "5.3.34" };
+  Object.defineProperty(g, "pdfjsLib", { get: () => theirs, set: () => {}, configurable: true, enumerable: true });
+  let seen: unknown;
+  withGlobalRestored("pdfjsLib", () => {
+    g.pdfjsLib = "ours";
+    seen = g.pdfjsLib;
+  }, g);
+  expect(seen).toBe("ours");
+  expect(g.pdfjsLib).toBe(theirs);
+  expect(typeof Object.getOwnPropertyDescriptor(g, "pdfjsLib")?.get).toBe("function");
+});
