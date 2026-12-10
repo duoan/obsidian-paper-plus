@@ -52,3 +52,12 @@ export function resizeAction(scaleValue: string, width: number, height: number):
   if (width <= 0 || height <= 0) return "skip";
   return FIT_SCALES.has(scaleValue) ? "refit" : "update";
 }
+
+/**
+ * A client point in the frame pdf.js's updateScale anchors zoom on: it subtracts the container's
+ * containerTopLeft ([offsetTop, offsetLeft]), not its position on screen.
+ */
+export function zoomOrigin([x, y]: [number, number], containerRect: { left: number; top: number }, containerTopLeft: number[]): [number, number] {
+  const [top = 0, left = 0] = containerTopLeft;
+  return [x - containerRect.left + left, y - containerRect.top + top];
+}

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { missingPdfjsFeatures, pageFromState, staleLeaves, wheelZoomFactor, resizeAction } from "../src/reader/viewHelpers";
+import { missingPdfjsFeatures, pageFromState, staleLeaves, wheelZoomFactor, resizeAction, zoomOrigin } from "../src/reader/viewHelpers";
 
 test("wheelZoomFactor: trackpad pinch deltas zoom smoothly, mouse-wheel notches are capped", () => {
   expect(wheelZoomFactor({ deltaY: 0, deltaMode: 0 })).toBe(1);
@@ -42,4 +42,9 @@ test("resizeAction: a hidden view (no size) is left alone; fit modes re-fit, oth
   expect(resizeAction("page-width", 800, 600)).toBe("refit");
   expect(resizeAction("page-fit", 800, 600)).toBe("refit");
   expect(resizeAction("1.25", 800, 600)).toBe("update");
+});
+
+test("zoomOrigin: a client point in the frame pdf.js anchors zoom in (container offset by its offsetTop/offsetLeft)", () => {
+  expect(zoomOrigin([350, 250], { left: 300, top: 150 }, [0, 0])).toEqual([50, 100]);
+  expect(zoomOrigin([350, 250], { left: 300, top: 150 }, [40, 10])).toEqual([60, 140]);
 });

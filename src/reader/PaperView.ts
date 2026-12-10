@@ -11,7 +11,7 @@ import { S } from "../strings";
 import { attachDarkRenderer, type DarkRenderer } from "../theme/darkRenderer";
 import { NavigationHistory, type ViewLocation } from "./history";
 import { locateInPages, type PageBox } from "./location";
-import { pageFromState, resizeAction, wheelZoomFactor } from "./viewHelpers";
+import { pageFromState, resizeAction, wheelZoomFactor, zoomOrigin } from "./viewHelpers";
 import { getPdfjs } from "./pdfjs";
 import { clampPage, parseSubpath } from "./subpath";
 import { Toolbar } from "./toolbar";
@@ -124,6 +124,11 @@ export class PaperView extends FileView {
     });
   }
 
+  /** The point under the pointer or fingers, as pdf.js's updateScale wants it, so zoom stays anchored there. */
+  private zoomOrigin(client: [number, number]): [number, number] {
+    return zoomOrigin(client, this.container.getBoundingClientRect(), this.pdfViewer.containerTopLeft);
+  }
+
   /** Two fingers pinch to zoom around their midpoint (iPad); one finger keeps scrolling natively. */
   private registerPinch(): void {
     let pinch: { start: TouchPair; startScale: number } | null = null;
@@ -155,7 +160,7 @@ export class PaperView extends FileView {
         const target = pinchScale(pinch.startScale, pinch.start, p);
         const current = this.pdfViewer.currentScale;
         if (Math.abs(target - current) < 0.01) return; // pdf.js rounds scales to 0.01
-        this.pdfViewer.updateScale({ scaleFactor: target / current, origin: midpoint(p), drawingDelay: 400 });
+        this.pdfViewer.updateScale({ scaleFactor: target / current, origin: this.zoomOrigin(midpoint(p)), drawingDelay: 400 });
       },
       { passive: false },
     );
@@ -176,7 +181,7 @@ export class PaperView extends FileView {
       (e) => {
         if (!(e.ctrlKey || e.metaKey) || !this.pdfDocument) return;
         e.preventDefault();
-        this.pdfViewer.updateScale({ scaleFactor: wheelZoomFactor(e), origin: [e.clientX, e.clientY], drawingDelay: 400 });
+        this.pdfViewer.updateScale({ scaleFactor: wheelZoomFactor(e), origin: this.zoomOrigin([e.clientX, e.clientY]), drawingDelay: 400 });
       },
       { passive: false },
     );
