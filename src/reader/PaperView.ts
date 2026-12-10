@@ -18,6 +18,7 @@ import { Toolbar } from "./toolbar";
 import { VIEW_TYPE } from "./viewType";
 import { EditHistory } from "../annotations/undo";
 import { InkController } from "../ink/controller";
+import { InkTools } from "../ink/input";
 
 export { VIEW_TYPE };
 
@@ -42,6 +43,7 @@ export class PaperView extends FileView {
   popover: CitationPopover | null = null;
   annotations: AnnotationController | null = null;
   ink: InkController | null = null;
+  inkTools: InkTools | null = null;
 
   private readonly messageEl: HTMLDivElement;
   private loadingTask: PDFDocumentLoadingTask | null = null;
@@ -141,6 +143,7 @@ export class PaperView extends FileView {
     this.popover = new CitationPopover(this, this.citations);
     this.annotations = new AnnotationController(this, this.plugin);
     this.ink = new InkController(this, this.plugin);
+    this.inkTools = new InkTools(this, this.plugin);
     if (this.pdfDocument && this.file) void this.openPaperData(this.pdfDocument, this.file);
   }
 

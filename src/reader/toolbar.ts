@@ -1,5 +1,7 @@
 import { setIcon } from "obsidian";
 import type { PDFDocumentProxy } from "pdfjs-dist";
+import type { ActiveTool } from "../ink/input";
+import type { InkTool } from "../ink/model";
 import { S } from "../strings";
 import { flattenOutline } from "./outline";
 import type { PaperView } from "./PaperView";
@@ -14,6 +16,8 @@ export class Toolbar {
   readonly el: HTMLDivElement;
   readonly darkButton: HTMLButtonElement;
   readonly noteButton: HTMLButtonElement;
+  readonly inkButtons: Record<ActiveTool, HTMLButtonElement>;
+  private readonly inkBar: HTMLDivElement;
 
   private readonly backButton: HTMLButtonElement;
   private readonly forwardButton: HTMLButtonElement;
@@ -65,6 +69,16 @@ export class Toolbar {
     this.darkButton = this.button(tools, "contrast", S.pageColorsTheme, () => void view.toggleOriginalColors());
     this.noteButton = this.button(tools, "sticky-note", S.toolbarNote, () => view.annotations?.setNoteTool(!view.annotations.noteTool));
 
+    const ink = this.el.createDiv({ cls: "pp-toolbar-group" });
+    const inkButton = (tool: ActiveTool, icon: string, label: string) => this.button(ink, icon, label, () => view.inkTools?.toggle(tool));
+    this.inkButtons = {
+      pen: inkButton("pen", "pen-line", S.toolbarPen),
+      highlighter: inkButton("highlighter", "highlighter", S.toolbarHighlighter),
+      eraser: inkButton("eraser", "eraser", S.toolbarEraser),
+      laser: inkButton("laser", "pointer", S.toolbarLaser),
+    };
+    this.inkBar = parent.createDiv({ cls: "pp-inkbar" });
+
     this.searchBar = parent.createDiv({ cls: "pp-searchbar" });
     this.searchInput = this.searchBar.createEl("input", { type: "search", attr: { "aria-label": S.toolbarSearch, placeholder: S.toolbarSearchPlaceholder } });
     this.button(this.searchBar, "chevron-up", S.toolbarFindPrevious, () => this.find(true, "again"));
@@ -106,6 +120,38 @@ export class Toolbar {
 
   updateNoteTool(active: boolean): void {
     this.noteButton.toggleClass("is-active", active);
+  }
+
+  /** Highlight the active ink tool; show colors and widths for the pen and highlighter. */
+  updateInkTool(tool: ActiveTool | null): void {
+    for (const [name, button] of Object.entries(this.inkButtons)) button.toggleClass("is-active", name === tool);
+    this.renderInkBar(tool === "pen" || tool === "highlighter" ? tool : null);
+  }
+
+  private renderInkBar(tool: InkTool | null): void {
+    this.inkBar.empty();
+    this.inkBar.toggleClass("is-open", tool !== null);
+    if (!tool) return;
+    const plugin = this.view.plugin;
+    const choice = plugin.settings.ink[tool];
+    const choose = (patch: Partial<typeof choice>) => {
+      plugin.settings.ink[tool] = { ...choice, ...patch };
+      void plugin.saveSettings();
+      this.renderInkBar(tool);
+    };
+    plugin.settings.palette.forEach((c, i) => {
+      const swatch = this.inkBar.createEl("button", { cls: "pp-bar-button pp-swatch", attr: { "aria-label": c.name || c.color } });
+      swatch.setCssProps({ "--pp-c": c.color });
+      swatch.toggleClass("is-active", i === choice.color);
+      swatch.addEventListener("click", () => choose({ color: i }));
+    });
+    this.inkBar.createDiv({ cls: "pp-editor-sep" });
+    [S.inkThin, S.inkMedium, S.inkThick].forEach((label, i) => {
+      const b = this.inkBar.createEl("button", { cls: "pp-bar-button pp-ink-width", attr: { "aria-label": label } });
+      b.createDiv({ cls: "pp-ink-width-dot" }).setCssProps({ "--pp-dot": `${4 + i * 4}px` });
+      b.toggleClass("is-active", i === choice.width);
+      b.addEventListener("click", () => choose({ width: i }));
+    });
   }
 
   /** Sync button states with the navigation history. */

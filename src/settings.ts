@@ -28,6 +28,13 @@ export interface PaperPlusSettings {
   /** Where paper notes are created. */
   notesFolder: string;
   palette: PaletteColor[];
+  /** Last ink choices per tool: a palette index and a width preset index. */
+  ink: Record<"pen" | "highlighter", InkChoice>;
+}
+
+export interface InkChoice {
+  color: number;
+  width: number;
 }
 
 export const DEFAULT_SETTINGS: PaperPlusSettings = {
@@ -39,7 +46,14 @@ export const DEFAULT_SETTINGS: PaperPlusSettings = {
   dataFolder: "Papers/_data",
   notesFolder: "Papers",
   palette: DEFAULT_PALETTE.map((c) => ({ ...c })),
+  ink: { pen: { color: 3, width: 1 }, highlighter: { color: 0, width: 1 } },
 };
+
+function inkChoice(value: unknown, fallback: InkChoice): InkChoice {
+  const v = value as Partial<InkChoice> | null | undefined;
+  const ok = (n: unknown, max: number): n is number => typeof n === "number" && Number.isInteger(n) && n >= 0 && n < max;
+  return { color: ok(v?.color, DEFAULT_PALETTE.length) ? v.color : fallback.color, width: ok(v?.width, 3) ? v.width : fallback.width };
+}
 
 const DARK_MODES: readonly DarkMode[] = ["auto", "light", "dark"];
 const CITATION_CLICKS: readonly CitationClick[] = ["browser", "jump"];
@@ -77,5 +91,9 @@ export function mergeSettings(saved: unknown): PaperPlusSettings {
     dataFolder: folder(raw.dataFolder, DEFAULT_SETTINGS.dataFolder),
     notesFolder: folder(raw.notesFolder, DEFAULT_SETTINGS.notesFolder),
     palette: palette(raw.palette),
+    ink: {
+      pen: inkChoice((raw.ink as Record<string, unknown> | undefined)?.pen, DEFAULT_SETTINGS.ink.pen),
+      highlighter: inkChoice((raw.ink as Record<string, unknown> | undefined)?.highlighter, DEFAULT_SETTINGS.ink.highlighter),
+    },
   };
 }

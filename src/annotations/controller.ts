@@ -110,6 +110,7 @@ export class AnnotationController {
   }
 
   setNoteTool(on: boolean): void {
+    if (on && this.view.inkTools?.tool) this.view.inkTools.setTool(null);
     this.noteTool = on;
     this.view.container.toggleClass("pp-tool-note", on);
     this.view.toolbar.updateNoteTool(on);
@@ -130,6 +131,7 @@ export class AnnotationController {
 
   /** A plain click on a page: place a note (note tool) or open the annotation under the pointer. */
   private onClick(e: MouseEvent): void {
+    if (this.view.inkTools?.tool) return; // ink tools own the pointer
     const target = e.target as Element | null;
     if (!target || target.closest("a, .pp-annot-note, .pp-selection-bar, .pp-annot-editor")) return;
     if (this.down && Math.hypot(e.clientX - this.down.x, e.clientY - this.down.y) > 4) return;

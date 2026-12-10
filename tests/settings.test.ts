@@ -35,7 +35,13 @@ test("DEFAULT_SETTINGS match the spec defaults", () => {
       { color: "#2ea8e5", name: "" },
       { color: "#a28ae5", name: "" },
     ],
+    ink: { pen: { color: 3, width: 1 }, highlighter: { color: 0, width: 1 } },
   });
+});
+
+test("mergeSettings keeps valid ink choices (palette index, width preset index) and repairs others", () => {
+  expect(mergeSettings({ ink: { pen: { color: 1, width: 2 }, highlighter: { color: 4, width: 0 } } }).ink).toEqual({ pen: { color: 1, width: 2 }, highlighter: { color: 4, width: 0 } });
+  expect(mergeSettings({ ink: { pen: { color: 9, width: -1 }, highlighter: "x" } }).ink).toEqual({ pen: { color: 3, width: 1 }, highlighter: { color: 0, width: 1 } });
 });
 
 test("mergeSettings keeps the S2 secret reference (a name, never the key)", () => {

@@ -381,3 +381,84 @@
 .pp-container.pp-dark .pp-ink-highlighter {
   mix-blend-mode: screen;
 }
+
+/* Ink tools */
+.pp-inkbar {
+  display: none;
+  align-items: center;
+  gap: var(--size-2-1);
+  padding: var(--size-2-2) var(--size-4-2);
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.pp-inkbar.is-open {
+  display: flex;
+}
+
+.pp-ink-width-dot {
+  width: var(--pp-dot);
+  height: var(--pp-dot);
+  border-radius: 50%;
+  background-color: currentColor;
+}
+
+.pp-ink-width.is-active {
+  color: var(--interactive-accent);
+}
+
+.pp-toolbar-button.is-active {
+  color: var(--interactive-accent);
+}
+
+/* With an ink tool, the pointer belongs to the tool: no text selection, links or annotation clicks. */
+.pp-container.pp-tool-ink {
+  user-select: none;
+  cursor: crosshair;
+}
+
+.pp-container.pp-tool-ink .textLayer,
+.pp-container.pp-tool-ink .annotationLayer,
+.pp-container.pp-tool-ink .pp-annot-note {
+  pointer-events: none;
+}
+
+.pp-container.pp-tool-eraser {
+  cursor: cell;
+}
+
+.pp-container.pp-tool-laser {
+  cursor: none;
+}
+
+.pp-ink.is-erasing {
+  opacity: 0.25;
+}
+
+.pp-ink-live {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.pp-laser {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.pp-laser line {
+  stroke: #ff3b30;
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.pp-laser circle {
+  fill: #ff3b30;
+  filter: drop-shadow(0 0 4px #ff3b30);
+}
