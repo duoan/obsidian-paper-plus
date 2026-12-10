@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { boundsOf, highlightStream, hexToRgb, inkStream, pdfDate, quadPoints, underlineStream } from "../src/export/appearance";
+import { boundsOf, highlightStream, hexToRgb, inkStream, pdfDate, quadPoints, tint, underlineStream } from "../src/export/appearance";
 import { strokeOutline, strokeOutlinePath } from "../src/ink/geometry";
 import type { Stroke } from "../src/ink/model";
 
@@ -52,4 +52,11 @@ test("strokeOutline: the same outline the SVG path is drawn from (output unchang
   // A single point is a small round outline around it.
   for (const [x = 0, y = 0] of strokeOutline(dot)) expect(Math.hypot(x - 5, y - 5)).toBeLessThanOrEqual(dot.width);
   expect(strokeOutline(pen).length).toBeGreaterThan(3);
+});
+
+test("tint: the color that, multiplied at full opacity, looks like the color multiplied at opacity alpha", () => {
+  // Over white that is 1 - a(1 - c); over any backdrop B, B·(1 - a(1 - c)) equals (1 - a)B + a·B·c.
+  expect(tint([1, 0.831, 0], 0.45)).toEqual([1, 0.924, 0.55]);
+  expect(tint([1, 0.831, 0], 0.4)).toEqual([1, 0.932, 0.6]);
+  expect(tint([0.2, 0.4, 0.6], 1)).toEqual([0.2, 0.4, 0.6]);
 });

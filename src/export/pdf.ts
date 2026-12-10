@@ -13,7 +13,7 @@ import {
 import type { Annotation, PdfRect } from "../annotations/model";
 import { strokeOutline } from "../ink/geometry";
 import type { Stroke } from "../ink/model";
-import { boundsOf, hexToRgb, highlightStream, inkStream, pdfDate, quadPoints, underlineStream } from "./appearance";
+import { boundsOf, hexToRgb, highlightStream, inkStream, pdfDate, quadPoints, tint, underlineStream } from "./appearance";
 
 export type ExportFailure = "password" | "unreadable";
 
@@ -171,8 +171,9 @@ function annotationDict(doc: PDFDocument, page: PDFPage, a: Annotation, author: 
     return doc.context.obj({ ...base, ...contents, Subtype: "Text", Name: "Comment", Open: false, F: FLAG_NOTE, Rect: a.rects[0] });
   }
   const rect = boundsOf(a.rects, 1);
-  const rgb = hexToRgb(a.color);
   const highlight = a.kind === "highlight";
+  // The reader draws highlights multiplied at HIGHLIGHT_ALPHA; a tinted color multiplied at full opacity is the same.
+  const rgb = highlight ? tint(hexToRgb(a.color), HIGHLIGHT_ALPHA) : hexToRgb(a.color);
   const content = highlight ? highlightStream(a.rects, rgb) : underlineStream(a.rects, rgb);
   return doc.context.obj({
     ...base,
@@ -181,7 +182,7 @@ function annotationDict(doc: PDFDocument, page: PDFPage, a: Annotation, author: 
     F: FLAG_PRINT,
     Rect: rect,
     QuadPoints: quadPoints(a.rects),
-    ...(highlight ? { CA: HIGHLIGHT_ALPHA } : {}),
+    C: rgb,
     AP: { N: appearance(doc, rect, content, highlight) },
   });
 }
@@ -192,6 +193,8 @@ function inkDict(doc: PDFDocument, page: PDFPage, s: Stroke, author: string): PD
     s.width,
   );
   const highlighter = s.tool === "highlighter";
+  // Highlighter strokes are multiplied, so their opacity goes into the color; a see-through pen keeps /CA.
+  const rgb = highlighter ? tint(hexToRgb(s.color), s.opacity) : hexToRgb(s.color);
   return doc.context.obj({
     ...common(page, s, author),
     Subtype: "Ink",
@@ -199,7 +202,8 @@ function inkDict(doc: PDFDocument, page: PDFPage, s: Stroke, author: string): PD
     Rect: rect,
     InkList: [s.points.flatMap(([x, y]) => [x, y])],
     BS: { W: s.width },
-    ...(s.opacity < 1 ? { CA: s.opacity } : {}),
-    AP: { N: appearance(doc, rect, inkStream(strokeOutline(s), hexToRgb(s.color)), highlighter) },
+    C: rgb,
+    ...(!highlighter && s.opacity < 1 ? { CA: s.opacity } : {}),
+    AP: { N: appearance(doc, rect, inkStream(strokeOutline(s), rgb), highlighter) },
   });
 }

@@ -18,6 +18,15 @@ export function hexToRgb(hex: string): Rgb {
   return [0, 2, 4].map((i) => n3(parseInt(h.slice(i, i + 2), 16) / 255)) as Rgb;
 }
 
+/**
+ * The color that, multiplied at full opacity, looks the same as `rgb` multiplied at opacity `alpha` over any
+ * backdrop B: B·(1 − a(1 − c)) = (1 − a)·B + a·B·c. Lets a highlight carry its opacity without /CA, which some
+ * readers (Preview) ignore.
+ */
+export function tint(rgb: Rgb, alpha: number): Rgb {
+  return rgb.map((c) => n3(1 - alpha * (1 - c))) as Rgb;
+}
+
 /** /QuadPoints for line boxes: upper-left, upper-right, lower-left, lower-right of each (the order readers expect). */
 export function quadPoints(rects: PdfRect[]): number[] {
   return rects.flatMap(([x1, y1, x2, y2]) => [x1, y2, x2, y2, x1, y1, x2, y1]);

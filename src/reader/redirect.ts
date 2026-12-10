@@ -1,12 +1,16 @@
 import { around } from "monkey-around";
 import { TFile, WorkspaceLeaf, type ViewState } from "obsidian";
+import { isAnnotatedCopy } from "../export/name";
 import type PaperPlusPlugin from "../main";
 import { VIEW_TYPE } from "./viewType";
 
 /** Leaves allowed to open the next PDF in Obsidian's built-in viewer (one-shot). */
 const bypass = new WeakSet<WorkspaceLeaf>();
 
-export function shouldRedirect(viewState: { type: string }, enabled: boolean, bypassed: boolean): boolean {
+export function shouldRedirect(viewState: { type: string; state?: Record<string, unknown> }, enabled: boolean, bypassed: boolean): boolean {
+  // An exported copy has our annotations built in; Paper Plus would draw them a second time from the same paper key.
+  const file = viewState.state?.file;
+  if (typeof file === "string" && isAnnotatedCopy(file)) return false;
   return viewState.type === "pdf" && enabled && !bypassed;
 }
 

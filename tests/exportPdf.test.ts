@@ -69,7 +69,10 @@ test("writes highlight, underline, note and ink annotations next to the PDF's ow
   expect(text(ul, "Contents")).toBeUndefined();
   for (const d of [hl, ul, pen, marker]) expect(d.lookup(PDFName.of("AP"), PDFDict).has(PDFName.of("N"))).toBe(true);
   expect(numbers(pen, "C")).toEqual([0, 0, 0]);
-  expect(marker.lookup(PDFName.of("CA"), PDFNumber).asNumber()).toBe(0.4);
+  // Highlights and highlighter ink carry their opacity in a pre-blended color, not /CA: Preview (PDFKit) ignores /CA.
+  expect(numbers(hl, "C")).toEqual([1, 0.924, 0.55]);
+  expect(numbers(marker, "C")).toEqual([1, 0.932, 0.6]);
+  for (const d of [hl, marker]) expect(d.has(PDFName.of("CA"))).toBe(false);
   expect(annots(doc, 1)).toEqual([]);
   expect(doc.getTitle()).toBe("Attention Is All You Need");
 });

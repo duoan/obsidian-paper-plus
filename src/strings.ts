@@ -18,6 +18,15 @@ export const S = {
   pdfLoadFailed: "Couldn't open this PDF. It may be damaged or password-protected.",
   menuOpenInPaperPlus: "Open in Paper Plus",
   menuOpenInDefault: "Open in default PDF viewer",
+  commandExportAnnotatedPdf: "Export annotated PDF",
+  exportNothing: "This paper has no annotations or ink to export yet.",
+  exportNoPdf: "Can't find this paper's PDF.",
+  exporting: (name: string) => `Writing annotations into a copy of ${name}…`,
+  exported: (n: number, path: string, skipped: number) =>
+    `Exported ${n} annotation${n === 1 ? "" : "s"} to ${path}.` +
+    (skipped ? ` ${skipped} on pages this PDF doesn't have were left out.` : ""),
+  exportPassword: "This PDF needs a password to open, so Paper Plus can't write a copy of it.",
+  exportUnreadable: (why: string) => `Paper Plus couldn't read this PDF: ${why}`,
   toolbarBack: "Back",
   toolbarForward: "Forward",
   toolbarPage: "Page number",

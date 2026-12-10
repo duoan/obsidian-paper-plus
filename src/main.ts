@@ -2,6 +2,8 @@ import Anthropic from "@anthropic-ai/sdk";
 import { claudeClient } from "./ai/client";
 import { MarkdownView, Notice, Platform, Plugin, requestUrl, TFile } from "obsidian";
 import { requestUrlFetch } from "./ai/fetch";
+import { annotatedPath, isAnnotatedCopy } from "./export/name";
+import { ExportError, exportAnnotatedPdf } from "./export/pdf";
 import { canonicalKeywords, mergeKeywordLinks, summarizePaper, SummaryError, summaryMarkdown, type SummaryFailure } from "./ai/summary";
 import { pdfForKey, pdfLink, registerAnnotationsBlock } from "./annotations/codeBlock";
 import { PaperStores } from "./store/paperStores";
@@ -105,6 +107,16 @@ export default class PaperPlusPlugin extends Plugin {
       },
     });
     this.addCommand({
+      id: "export-annotated-pdf",
+      name: S.commandExportAnnotatedPdf,
+      checkCallback: (checking) => {
+        const paper = this.exportTarget();
+        if (!paper) return false;
+        if (!checking) void this.exportAnnotated(paper);
+        return true;
+      },
+    });
+    this.addCommand({
       id: "create-concept-notes",
       name: S.commandCreateConceptNotes,
       callback: () => void this.createConceptNotes(),
@@ -171,6 +183,14 @@ export default class PaperPlusPlugin extends Plugin {
               void openWithDefaultViewer(target(), file);
             }),
         );
+        const paper = this.exportTarget(file);
+        if (paper)
+          menu.addItem((item) =>
+            item
+              .setTitle(S.commandExportAnnotatedPdf)
+              .setIcon("file-down")
+              .onClick(() => void this.exportAnnotated(paper)),
+          );
       }),
     );
   }
@@ -315,6 +335,61 @@ export default class PaperPlusPlugin extends Plugin {
       }
     }
     return [...names];
+  }
+
+  /**
+   * The paper an export works on: for a given PDF, its open view's paper or its paper note's; otherwise the active
+   * PDF view's paper, or the active paper note's (with the PDF its note links to).
+   */
+  private exportTarget(file?: TFile): { key: string; pdf: TFile } | null {
+    const paper = this.exportSource(file);
+    // A copy already has the annotations built in; exporting it again would write them twice.
+    return paper && !isAnnotatedCopy(paper.pdf.path) ? paper : null;
+  }
+
+  private exportSource(file?: TFile): { key: string; pdf: TFile } | null {
+    if (file) {
+      const view = this.app.workspace.getLeavesOfType(VIEW_TYPE).map((l) => l.view).find((v): v is PaperView => v instanceof PaperView && v.file === file);
+      const key = view?.annotations?.paperKey ?? findNoteForPdf(this.app, file)?.key;
+      return key ? { key, pdf: file } : null;
+    }
+    const view = this.app.workspace.getActiveViewOfType(PaperView);
+    if (view?.file && view.annotations?.paperKey) return { key: view.annotations.paperKey, pdf: view.file };
+    const note = this.app.workspace.getActiveViewOfType(MarkdownView)?.file;
+    const key = note ? paperNoteKey(this.app.metadataCache.getFileCache(note)?.frontmatter) : null;
+    const pdf = note && key ? pdfForKey(this, key, note.path) : null;
+    return key && pdf ? { key, pdf } : null;
+  }
+
+  /** Write the paper's annotations and ink into `<pdf>.annotated.pdf`, replacing an earlier export. */
+  async exportAnnotated({ key, pdf }: { key: string; pdf: TFile }): Promise<void> {
+    const annotationStore = await this.stores.acquire("annotations", key);
+    const inkStore = await this.stores.acquire("ink", key);
+    const annotations = annotationStore.all();
+    const strokes = inkStore.all();
+    await this.stores.release("annotations", key);
+    await this.stores.release("ink", key);
+    if (annotations.length === 0 && strokes.length === 0) {
+      new Notice(S.exportNothing);
+      return;
+    }
+    const notice = new Notice(S.exporting(pdf.name), 0);
+    const finish = (message: string, ms: number): void => {
+      notice.setMessage(message);
+      window.setTimeout(() => notice.hide(), ms);
+    };
+    try {
+      const result = await exportAnnotatedPdf(await this.app.vault.readBinary(pdf), annotations, strokes);
+      const bytes = result.bytes.buffer.slice(result.bytes.byteOffset, result.bytes.byteOffset + result.bytes.byteLength) as ArrayBuffer;
+      const path = annotatedPath(pdf.path);
+      const existing = this.app.vault.getFileByPath(path);
+      if (existing) await this.app.vault.modifyBinary(existing, bytes);
+      else await this.app.vault.createBinary(path, bytes);
+      finish(S.exported(result.written, path, result.skipped), 8000);
+    } catch (e) {
+      if (e instanceof ExportError) finish(e.reason === "password" ? S.exportPassword : S.exportUnreadable(e.message), 15000);
+      else finish(S.exportUnreadable(e instanceof Error ? e.message : String(e)), 15000);
+    }
   }
 
   /** A note in the concepts folder for every keyword link that doesn't resolve yet; never overwrites. */
