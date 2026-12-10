@@ -23,7 +23,7 @@ An Obsidian plugin for reading academic papers. It has its own PDF reader built 
   4. A Google Scholar search, if nothing else matches.
 - Cmd/Ctrl-click jumps to the reference list instead. You can swap the two in settings.
 - Hovering a citation (or long-pressing it on iPad) shows a card with the reference, title, authors, year and abstract. The card has **Open in browser** and **Go to reference** buttons.
-- Figure, section and equation links jump as usual.
+- Figure, section, equation and appendix links jump as usual, including ones that come after the reference list.
 
 ## Privacy
 

@@ -6,7 +6,7 @@ import { identifyDocument } from "../reader/identify";
 import type { PaperView } from "../reader/PaperView";
 import { S } from "../strings";
 import { decideCitationClick, destPoint, type Dest } from "./click";
-import { findReferencesHeading, isCitationDestName, isInReferences } from "./detect";
+import { classifyNamedDest, destNames, findReferencesRegion, isCitationDestName, isInReferencesRegion, type RefRegion } from "./detect";
 import { extractEntry } from "./extract";
 import { CitationResolver, type ResolvedCitation } from "./resolve";
 import { toItems, type TextItemLite } from "./types";
@@ -33,7 +33,8 @@ export class CitationController {
 
   private mods = { meta: false, ctrl: false, t: 0 };
   private doc: PDFDocumentProxy | null = null;
-  private heading: Promise<{ page: number; y: number } | null> | null = null;
+  private region: Promise<RefRegion | null> | null = null;
+  private citeNames: Promise<boolean> | null = null;
   private readonly pageItems = new Map<number, Promise<TextItemLite[]>>();
   private readonly entries = new Map<string, Promise<string | null>>();
   private readonly resolved = new Map<string, Promise<ResolvedCitation | null>>();
@@ -54,7 +55,8 @@ export class CitationController {
   /** Forget everything about the previous document. */
   reset(doc: PDFDocumentProxy | null = null): void {
     this.doc = doc;
-    this.heading = null;
+    this.region = null;
+    this.citeNames = null;
     this.pageItems.clear();
     this.entries.clear();
     this.resolved.clear();
@@ -63,12 +65,23 @@ export class CitationController {
 
   /** Whether a destination points into the reference list. */
   async isCitation(dest: Dest): Promise<boolean> {
-    if (typeof dest === "string" && isCitationDestName(dest)) return true;
+    if (typeof dest === "string") {
+      const kind = classifyNamedDest(dest, await this.hasCiteNames());
+      if (kind !== "unknown") return kind === "citation";
+    }
     const target = await this.target(dest);
     if (!target) return false;
-    const heading = await this.referencesHeading();
-    const page = await this.pageSize(target.page);
-    return isInReferences({ page: target.page, y: target.top ?? page.height }, heading);
+    const [region, size] = await Promise.all([this.referencesRegion(), this.pageSize(target.page)]);
+    return isInReferencesRegion({ page: target.page, y: target.top ?? size.height, x: target.left }, region, size.width);
+  }
+
+  /** Whether the document names its citation destinations cite.* (hyperref/natbib). */
+  private hasCiteNames(): Promise<boolean> {
+    this.citeNames ??= this.requireDoc()
+      .getDestinations()
+      .then((dests) => destNames(dests).some(isCitationDestName))
+      .catch(() => false);
+    return this.citeNames;
   }
 
   /** The reference entry text a citation destination points at. */
@@ -170,15 +183,15 @@ export class CitationController {
     return { page, ...destPoint(explicit) };
   }
 
-  private referencesHeading(): Promise<{ page: number; y: number } | null> {
-    this.heading ??= (async () => {
+  private referencesRegion(): Promise<RefRegion | null> {
+    this.region ??= (async () => {
       const doc = this.requireDoc();
       const first = Math.max(1, doc.numPages - HEADING_SEARCH_PAGES + 1);
       const pages: TextItemLite[][] = Array.from({ length: doc.numPages }, () => []);
       for (let p = first; p <= doc.numPages; p++) pages[p - 1] = await this.itemsOf(p);
-      return findReferencesHeading(pages);
+      return findReferencesRegion(pages);
     })().catch(() => null);
-    return this.heading;
+    return this.region;
   }
 
   private itemsOf(page: number): Promise<TextItemLite[]> {
