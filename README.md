@@ -102,7 +102,9 @@ The data files are ordinary markdown. Each annotation is a callout with the quot
 
 ## Privacy
 
-- Citation lookups send the reference text, and the open paper's arXiv id or DOI, to Semantic Scholar and Crossref.
+Paper Plus works offline for reading, annotating, ink and export. It goes online only for the features below, only when you use them, and has no telemetry or background requests. It doesn't read or write files outside your vault.
+
+- Citation lookups (clicking or hovering a citation) send the reference text, and the open paper's arXiv id or DOI, to Semantic Scholar and Crossref.
 - Import, Create note for this PDF and Refresh references send arXiv ids, DOIs and paper titles to arXiv, Semantic Scholar and OpenAlex, and download PDFs from arXiv or the open-access link. No name, email or other personal information is sent.
 - **Generate summary sends the whole PDF to Anthropic's API**, using your own Claude API key. Only run it on papers you are allowed to share with Anthropic. With the default model (Claude Opus 5.5, $4 / $20 per million input / output tokens) a typical 15–30 page paper costs roughly $0.20–0.40. Summarize on import is off by default.
 - API keys (Semantic Scholar, optional; Claude, for summaries) live in Obsidian's secret storage on each device and never in the plugin's `data.json`, which syncs with your vault. Each device needs the key once.
