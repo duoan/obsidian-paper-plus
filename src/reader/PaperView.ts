@@ -17,6 +17,7 @@ import { clampPage, parseSubpath } from "./subpath";
 import { Toolbar } from "./toolbar";
 import { VIEW_TYPE } from "./viewType";
 import { EditHistory } from "../annotations/undo";
+import { InkController } from "../ink/controller";
 
 export { VIEW_TYPE };
 
@@ -40,6 +41,7 @@ export class PaperView extends FileView {
   citations: CitationController | null = null;
   popover: CitationPopover | null = null;
   annotations: AnnotationController | null = null;
+  ink: InkController | null = null;
 
   private readonly messageEl: HTMLDivElement;
   private loadingTask: PDFDocumentLoadingTask | null = null;
@@ -138,7 +140,8 @@ export class PaperView extends FileView {
     this.citations.reset(this.pdfDocument);
     this.popover = new CitationPopover(this, this.citations);
     this.annotations = new AnnotationController(this, this.plugin);
-    if (this.pdfDocument && this.file) void this.annotations.open(this.pdfDocument, this.file);
+    this.ink = new InkController(this, this.plugin);
+    if (this.pdfDocument && this.file) void this.openPaperData(this.pdfDocument, this.file);
   }
 
   private onLinkDestination(dest: Dest): boolean {
@@ -157,6 +160,13 @@ export class PaperView extends FileView {
 
   canAcceptExtension(extension: string): boolean {
     return extension === "pdf";
+  }
+
+  /** Annotations first (they settle the paper key), then ink under the same key. */
+  private async openPaperData(doc: PDFDocumentProxy, file: TFile): Promise<void> {
+    await this.annotations?.open(doc, file);
+    const key = this.annotations?.paperKey;
+    if (key && this.file === file) await this.ink?.open(key, file.path);
   }
 
   async onLoadFile(file: TFile): Promise<void> {
@@ -191,7 +201,7 @@ export class PaperView extends FileView {
     this.pdfViewer.setDocument(doc);
     this.linkService.setDocument(doc, null);
     this.citations?.reset(doc);
-    void this.annotations?.open(doc, file);
+    void this.openPaperData(doc, file);
   }
 
   async onUnloadFile(_file: TFile): Promise<void> {
@@ -203,7 +213,7 @@ export class PaperView extends FileView {
     this.pdfDocument = null;
     this.citations?.reset(null);
     this.popover?.hide();
-    await this.annotations?.close();
+    await Promise.all([this.annotations?.close(), this.ink?.close()]);
     this.history.clear();
     this.edits.clear();
     this.toolbar.documentChanged(null);
