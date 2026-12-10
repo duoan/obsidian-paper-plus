@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { claudeClient } from "./ai/client";
 import { MarkdownView, Notice, Platform, Plugin, requestUrl, TFile } from "obsidian";
 import { requestUrlFetch } from "./ai/fetch";
 import { canonicalKeywords, mergeKeywordLinks, summarizePaper, SummaryError, summaryMarkdown, type SummaryFailure } from "./ai/summary";
@@ -365,7 +366,7 @@ export default class PaperPlusPlugin extends Plugin {
       const open = this.app.workspace.getLeavesOfType(VIEW_TYPE).map((l) => l.view).find((v): v is PaperView => v instanceof PaperView && v.file === pdf);
       const pages = open?.pdfDocument?.numPages;
       const known = this.knownConcepts();
-      const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true, fetch: requestUrlFetch(requestUrl), maxRetries: 2 });
+      const client = claudeClient(apiKey, requestUrlFetch(requestUrl));
       const summary = await summarizePaper(client, await this.app.vault.readBinary(pdf), {
         model: this.settings.claudeModel,
         knownConcepts: known,
