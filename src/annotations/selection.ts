@@ -68,12 +68,18 @@ export interface SelectionActions {
 /** Floating bar over a text selection: palette swatches, underline, and highlight-with-comment. */
 export class SelectionBar {
   private el: HTMLDivElement | null = null;
+  /** A pointer is pressed on the reader: a mouse or finger selection still in progress. */
+  private pointerDown = false;
+  private settle = 0;
 
   constructor(
     private readonly view: PaperView,
     private readonly plugin: PaperPlusPlugin,
     private readonly actions: SelectionActions,
   ) {
+    view.registerDomEvent(view.container, "pointerdown", () => (this.pointerDown = true), { capture: true });
+    view.registerDomEvent(activeDocument, "pointerup", () => (this.pointerDown = false), { capture: true });
+    view.registerDomEvent(activeDocument, "pointercancel", () => (this.pointerDown = false), { capture: true });
     view.registerDomEvent(view.container, "pointerup", () => window.setTimeout(() => this.update(), 0));
     view.registerDomEvent(view.container, "keyup", (e) => {
       if (e.shiftKey) this.update();
@@ -81,6 +87,10 @@ export class SelectionBar {
     view.registerDomEvent(view.container, "scroll", () => this.hide());
     view.registerDomEvent(activeDocument, "selectionchange", () => {
       if (this.el && !currentRange(this.view)) this.hide();
+      // iOS selection handles move the selection without sending pointer events to the page, so the
+      // toolbar follows the selection once it settles. A mouse drag is left to pointerup.
+      window.clearTimeout(this.settle);
+      if (!this.pointerDown) this.settle = window.setTimeout(() => this.update(), 250);
     });
     view.registerDomEvent(activeDocument, "keydown", (e) => {
       if (e.key === "Escape") this.hide();
