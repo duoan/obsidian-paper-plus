@@ -85,7 +85,8 @@ export const S = {
   importFailed: (what: string, message: string) => `Couldn't import ${what}: ${message}`,
   imported: (title: string, created: boolean) => `${created ? "Imported" : "Updated"} "${title}".`,
   importNoPdfUrl: (folder: string, name: string) => `No open-access PDF was found. Put the PDF in ${folder} as ${name} and the note will link to it on the next import.`,
-  importPdfFailed: (reason: string) => `The PDF couldn't be downloaded (${reason}).`,
+  importPdfFailed: (reason: string, folder: string, name: string, url: string) =>
+    `The PDF couldn't be downloaded (${reason}). Download it in your browser from ${url}, put it in ${folder} as ${name}, and run Import again to link it.`,
   importNotPdf: "the link returned a web page, not a PDF",
   commandRefreshReferences: "Refresh references",
   commandGenerateSummary: "Generate summary",

@@ -79,14 +79,15 @@ export class PaperImporter {
     if (existing) return { pdf: existing };
     const url = pdfDownloadUrl(meta);
     if (!url) return { pdf: null, problem: S.importNoPdfUrl(settings.pdfFolder, `${key}.pdf`) };
+    const failed = (reason: string) => ({ pdf: null, problem: S.importPdfFailed(reason, settings.pdfFolder, `${key}.pdf`, url) });
     try {
       const res = await http.getBytes(url);
-      if (res.status !== 200) return { pdf: null, problem: S.importPdfFailed(`HTTP ${res.status}`) };
-      if (!isPdf(res.bytes)) return { pdf: null, problem: S.importPdfFailed(S.importNotPdf) };
+      if (res.status !== 200) return failed(`HTTP ${res.status}`);
+      if (!isPdf(res.bytes)) return failed(S.importNotPdf);
       await ensureFolder(app, settings.pdfFolder);
       return { pdf: await app.vault.createBinary(path, res.bytes) };
     } catch (e) {
-      return { pdf: null, problem: S.importPdfFailed(e instanceof Error ? e.message : String(e)) };
+      return failed(e instanceof Error ? e.message : String(e));
     }
   }
 }
