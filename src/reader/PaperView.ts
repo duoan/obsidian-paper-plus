@@ -19,6 +19,7 @@ import { EditHistory } from "../annotations/undo";
 import { InkController } from "../ink/controller";
 import { InkTools } from "../ink/input";
 import { midpoint, pinchPair, pinchScale, type TouchPair } from "./pinch";
+import { isAnnotatedCopy } from "../export/name";
 
 export { VIEW_TYPE };
 
@@ -213,8 +214,13 @@ export class PaperView extends FileView {
     return extension === "pdf";
   }
 
-  /** Annotations first (they settle the paper key), then ink under the same key. */
+  /**
+   * Annotations first (they settle the paper key), then ink under the same key. An exported copy (x.annotated.pdf)
+   * already has them drawn into the PDF, and shares the paper's arXiv id: it opens as a plain PDF, without the
+   * paper's live annotations, so they're neither shown twice nor relinked to the copy.
+   */
   private async openPaperData(doc: PDFDocumentProxy, file: TFile): Promise<void> {
+    if (isAnnotatedCopy(file.path)) return;
     try {
       await this.annotations?.open(doc, file);
       const key = this.annotations?.paperKey;

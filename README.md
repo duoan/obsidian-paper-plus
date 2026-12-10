@@ -94,7 +94,7 @@ Graph tips: filter with `tag:#paper OR tag:#concept` to see papers and concepts 
 ### Export
 **Export annotated PDF** (in the command palette, and in a PDF's file menu) writes a copy next to the PDF, `paper.annotated.pdf`, with your highlights, underlines, notes and ink saved as standard PDF annotations. Preview, Acrobat, Chrome, Firefox and Obsidian's own viewer show them, and comments appear as the annotations' notes. The original PDF is never changed; exporting again replaces the copy.
 
-- The copy opens in Obsidian's built-in viewer, since its annotations are part of the file.
+- The copy opens in Obsidian's built-in viewer, since its annotations are part of the file. Opened in a Paper Plus tab, it shows as a plain PDF: your live annotations and ink stay with the original, so they aren't drawn twice and keep linking to the original.
 - PDFs that are encrypted only against editing (common for publisher PDFs) export to an unencrypted copy. PDFs that need a password to open can't be exported.
 - Ink keeps its exact shape and width in other readers.
 
