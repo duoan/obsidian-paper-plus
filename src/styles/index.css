@@ -154,6 +154,17 @@
   visibility: hidden;
 }
 
+/* pdf.js labels each page "Page N" for screen readers, and Obsidian shows an aria-label as a tooltip, so "Page 3"
+   popped up at a page's bottom edge whenever the pointer came onto it. The label stays; the tooltip goes, using the
+   variable Obsidian's own styles use for this. What's inside a page gets tooltips back, so a note shows its comment. */
+.pdfViewer .page {
+  --no-tooltip: true;
+}
+
+.pdfViewer .page > * {
+  --no-tooltip: false;
+}
+
 /* Citation preview card */
 .pp-popover {
   position: absolute;
