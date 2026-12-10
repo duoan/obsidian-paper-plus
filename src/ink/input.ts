@@ -86,14 +86,20 @@ export class InkTools {
     view.registerDomEvent(c, "pointercancel", (e) => this.up(e, true), { capture: true });
     view.registerDomEvent(c, "pointerleave", () => this.laser.hover(null));
     const holdPan = (e: TouchEvent): void => {
-      const types = Array.from(e.touches, (t) => (t as Touch & { touchType?: string }).touchType ?? "direct");
-      if (blocksNativePan(types, this.tool !== null, this.gesture !== null || this.laserPointer !== null)) e.preventDefault();
+      const mine = Array.from(e.touches).filter((t) => c.contains(t.target as Node | null));
+      const types = mine.map((t) => (t as Touch & { touchType?: string }).touchType ?? "direct");
+      if (blocksNativePan(types, this.tool !== null, this.busy)) e.preventDefault();
     };
     view.registerDomEvent(c, "touchstart", holdPan, { passive: false });
     view.registerDomEvent(c, "touchmove", holdPan, { passive: false });
     view.registerDomEvent(activeDocument, "keydown", (e) => {
       if (e.key === "Escape" && this.tool) this.setTool(null);
     });
+  }
+
+  /** A stroke, an erase or the laser is in progress. */
+  get busy(): boolean {
+    return this.gesture !== null || this.laserPointer !== null;
   }
 
   setTool(tool: ActiveTool | null): void {

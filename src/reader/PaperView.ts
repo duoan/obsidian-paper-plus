@@ -19,7 +19,7 @@ import { VIEW_TYPE } from "./viewType";
 import { EditHistory } from "../annotations/undo";
 import { InkController } from "../ink/controller";
 import { InkTools } from "../ink/input";
-import { midpoint, pinchScale, type TouchPair } from "./pinch";
+import { midpoint, pinchPair, pinchScale, type TouchPair } from "./pinch";
 
 export { VIEW_TYPE };
 
@@ -127,10 +127,16 @@ export class PaperView extends FileView {
   /** Two fingers pinch to zoom around their midpoint (iPad); one finger keeps scrolling natively. */
   private registerPinch(): void {
     let pinch: { start: TouchPair; startScale: number } | null = null;
-    const pair = (e: TouchEvent): TouchPair | null => {
-      const [a, b] = [e.touches[0], e.touches[1]];
-      return e.touches.length === 2 && a && b ? [[a.clientX, a.clientY], [b.clientX, b.clientY]] : null;
-    };
+    const pair = (e: TouchEvent): TouchPair | null =>
+      pinchPair(
+        Array.from(e.touches, (t) => ({
+          clientX: t.clientX,
+          clientY: t.clientY,
+          touchType: (t as Touch & { touchType?: string }).touchType,
+          inside: this.container.contains(t.target as Node | null), // a touch target is always a DOM node
+        })),
+        this.inkTools?.busy ?? false,
+      );
     this.registerDomEvent(this.container, "touchstart", (e) => {
       const p = pair(e);
       pinch = p && this.pdfDocument ? { start: p, startScale: this.pdfViewer.currentScale } : null;
@@ -140,7 +146,11 @@ export class PaperView extends FileView {
       "touchmove",
       (e) => {
         const p = pair(e);
-        if (!pinch || !p) return;
+        if (!pinch) return;
+        if (!p) {
+          pinch = null; // the Pencil came down or a finger lifted: no longer a pinch
+          return;
+        }
         e.preventDefault();
         const target = pinchScale(pinch.startScale, pinch.start, p);
         const current = this.pdfViewer.currentScale;
