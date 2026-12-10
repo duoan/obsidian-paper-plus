@@ -25,7 +25,7 @@
 按顺序：
 
 1. **iPad 适配（P6）并在真机上按清单验证。** manifest 写的是 `isDesktopOnly: false`，也就是对外承诺手机和 iPad 能用。如果想先发桌面版，就临时把它改成 `true`，iPad 适配完再改回来。
-2. **真实调用一次 AI 总结。** 测试里的 Claude 请求都是模拟的。电脑上的 Claude Code 路线已经在 Obsidian 里跑通到账户这一步：本机 Claude Code 登录的账户余额不足（"Credit balance is too low"），所以还没拿到过真实的总结。给这个账户充值，或者让 Claude Code 换个账户登录之后，再跑一次（大约 $0.2–0.4 一篇，按 API 计费时）。
+2. **真实调用一次 Claude 总结。** 2026-12-10 已经在测试 vault 里用 Codex（1706.03762，16 秒）和 Antigravity（2401.04088，37 秒）各生成了一次真实总结，结果正确，关键词也写进了笔记。Claude 这条路（Claude Code 或 API key）还没拿到过真实结果：本机 Claude Code 登录的 Console 账户余额不足（"Credit balance is too low"）。给账户充值，或者让 Claude Code 换个账户登录之后，再跑一次（按 API 计费时大约 $0.2–0.4 一篇）。
 3. **设置页接入 Obsidian 1.13 的声明式设置 API（`getSettingDefinitions()`）。** 不接的话，Obsidian 1.13 及以后的设置搜索里搜不到 Paper Plus 的设置项。lint 里剩下的那条警告就是这个，目录的自动审核很可能也会提示。
 4. **确定 `minAppVersion`。** 现在是 1.11.4，因为 API key 用的 secret storage（`secretStorage.getSecret`）是 1.11.4 才有的。但插件只在 1.15.1 上测过。二选一：在 1.11.4 上测一遍；或者把它提到你实际测过的最低版本。官方的建议是：拿不准就填最新的稳定版。
 5. **README 加截图或 GIF。** 目录页面会展示 README 的开头部分。截图放在仓库里（例如 `images/reader-dark.png`），用相对路径引用，目录会自动改写链接。建议放这几张：暗色阅读、高亮加批注、手写、引用悬停卡片、论文笔记和 graph view。
@@ -76,7 +76,8 @@ git push origin main --follow-tags
 
 - **体积**：`main.js` 约 3.5 MB，主要是 pdf.js。iPad 上第一次加载会慢一点。
 - **Claude 模型**：默认模型 id 写在设置里。Anthropic 下线这个模型后，用户要手动改，或者等插件更新默认值。
-- **Claude Code 路线**：在电脑上，插件会运行本机的 `claude` 程序（用 Node 的 `child_process`，只在桌面版、只在点 Generate summary 时）。README 的隐私部分已经写明。上架前要确认两件事：
+- **本地 agent 路线（Claude Code / Codex / Antigravity）**：在电脑上，插件会运行本机的 `claude`、`codex` 或 `agy`（用 Node 的 `child_process`，只在桌面版、只在生成总结时）。README 的隐私部分已经写明。上架前要确认：
   - Obsidian 的开发者政策对运行外部程序有没有额外要求，自动审核会看到 `child_process`。
-  - 用户的 Claude Code 如果登录的是 Claude 订阅（Pro/Max），这个插件就是让第三方工具使用订阅额度。Anthropic 对第三方产品使用 claude.ai 登录有限制（Agent SDK 文档里写过：未经批准，第三方开发者不能在自己的产品里提供 claude.ai 登录或其额度）。要确认这条是否适用于"运行用户自己装的 Claude Code"。不确定的话，公开版本可以只保留 API key 路线，或者只在 Claude Code 用 API key 登录时才走这条路。
+  - 订阅额度：用户的 agent 如果登录的是订阅（Claude Pro/Max、ChatGPT、Google），这个插件就是让第三方工具使用订阅额度。Anthropic 对第三方产品使用 claude.ai 登录有限制（Agent SDK 文档里写过：未经批准，第三方开发者不能在自己的产品里提供 claude.ai 登录或其额度），OpenAI 和 Google 的条款也要各查一遍，确认是否适用于"运行用户自己装的 agent"。不确定的话，公开版本可以只保留 API key 路线，或者只在 agent 用 API key 登录时才走这条路。
+  - 命令行参数会随 agent 版本变：Codex 的 `--disable <功能名>`、agy 的 stream-json 输入格式（文档没写，是从程序里查出来的）都可能在新版本里改。改了以后，总结会显示 agent 自己的报错，不会写坏笔记；但需要跟着更新插件。
 - **外部 API**：Semantic Scholar 不带 key 时限流比较严。arXiv 要求每 3 秒最多 1 个请求（导入时已经遵守）。这些服务改接口时，引用解析和导入会受影响；失败时插件会提示，不会写坏笔记。

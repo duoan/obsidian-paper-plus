@@ -57,7 +57,9 @@ Paper Plus keeps one note per paper, linked to its PDF, its references and its c
 - **Create note for this PDF** does the same for the PDF you have open. It finds the paper from the arXiv id or DOI printed in the PDF, or else by the PDF's title on Semantic Scholar. A note still named after the PDF file is renamed to the paper's title.
 - **Refresh references** fills the note's References section from Semantic Scholar. Papers you already have link to their notes. Others get a link to the note they would have (`[[Paper Title]]`, shown as an unresolved link) plus their arXiv or DOI link. When you import one of them later, the links in other notes start working; where the names differ, Paper Plus updates the matching lines.
 - **Generate summary** asks Claude for an English summary (one line, summary, problem, method, results, limitations) and 3–8 keywords. The summary goes in the AI Summary section and the keywords become links in the note's `keywords` property, like `[[Mixture of Experts]]`. Claude is shown the concept names you already have so it reuses them. You can turn on **Summarize on import** in settings.
-  - On a computer with [Claude Code](https://claude.com/claude-code) installed and signed in, Paper Plus runs Claude Code for this, so you don't need an API key in Obsidian. On iPad, or if you choose it in settings, it uses your Claude API key.
+  - On a computer, Paper Plus can do this with a coding agent you already have and are signed in to: [Claude Code](https://claude.com/claude-code), Codex (also the copy inside the ChatGPT app) or Antigravity's `agy`. Then you don't need an API key in Obsidian. By default it uses the first of these it finds; you can pick one in settings.
+  - Claude Code reads the PDF itself. Codex and Antigravity can't take PDFs, so they get the text Paper Plus extracts from it: figures are left out, and a scanned PDF without a text layer can't be summarized that way.
+  - On iPad, or if you choose it in settings, Paper Plus uses your Claude API key.
 - **Create concept notes** creates a note in `Concepts/` for each keyword that doesn't have one yet. It never overwrites a note.
 
 A paper note looks like this:
@@ -113,8 +115,12 @@ Paper Plus works offline for reading, annotating, ink and export. It goes online
 
 - Citation lookups (clicking or hovering a citation) send the reference text, and the open paper's arXiv id or DOI, to Semantic Scholar and Crossref. Clicking a citation opens the cited paper in your browser; when it can't be matched to an arXiv id, DOI or Semantic Scholar paper, that's a Google Scholar search for the reference text.
 - Import, Create note for this PDF and Refresh references send arXiv ids, DOIs and paper titles to arXiv, Semantic Scholar and OpenAlex, and download PDFs from arXiv or the open-access link. No name, email or other personal information is sent.
-- **Generate summary sends the whole PDF to Anthropic**, either through Claude Code or to Anthropic's API with your own Claude API key. Only run it on papers you are allowed to share with Anthropic.
-- **On a computer, Generate summary runs the `claude` program (Claude Code)** if it is installed, and only then. Paper Plus starts it from the system's temp folder with no tools, MCP servers, settings files or hooks, and without saving the session, so it can only read the paper it is sent. It uses the account Claude Code is signed in to: a pay-as-you-go API account is billed per summary, and a Claude plan counts it against that plan's usage. With the default model (Claude Opus 5.5, $4 / $20 per million input / output tokens) a typical 15–30 page paper costs roughly $0.20–0.40 on API billing. Summarize on import is off by default.
+- **Generate summary sends the paper to the company whose model writes the summary**: the whole PDF to Anthropic (through Claude Code, or to Anthropic's API with your own Claude API key), or its text to OpenAI (Codex) or Google (Antigravity). Only run it on papers you are allowed to share with them.
+- **On a computer, Generate summary runs an agent's program** (`claude`, `codex` or `agy`), and only then. Each run starts in a new empty folder under the system's temp folder, which is deleted afterwards, and the paper is marked as data, not instructions:
+  - Claude Code gets no tools, MCP servers, settings files or hooks, and doesn't save the session.
+  - Codex runs read-only, with its shell, browser, computer-use, apps and plugin tools and web search switched off, without your `config.toml` (so without its MCP servers), and doesn't save the session.
+  - Antigravity runs with its terminal sandboxed and slash commands off. `agy` always saves the conversation, so Paper Plus deletes it afterwards.
+- Each agent uses the account it is signed in to: pay-as-you-go API billing is charged per summary, and a subscription (Claude, ChatGPT, Google) counts it against that plan's usage. With the default model (Claude Opus 5.5, $4 / $20 per million input / output tokens) a typical 15–30 page paper costs roughly $0.20–0.40 on API billing. Summarize on import is off by default.
 - API keys (Semantic Scholar, optional; Claude, for summaries) live in Obsidian's secret storage on each device and never in the plugin's `data.json`, which syncs with your vault. Each device needs the key once.
 
 ## Installing
@@ -126,7 +132,7 @@ Paper Plus isn't in the community plugin list yet. To install it by hand, downlo
 - **Open PDFs in Paper Plus** and **Dark pages** (follow the theme, always light, always dark).
 - **Citations**: what clicking a citation does (open the cited paper in the browser, or jump to the reference list), and an optional Semantic Scholar API key, which makes lookups faster and more reliable.
 - **Library**: the folders for paper notes, PDFs, concept notes and annotation data.
-- **AI summary**: whether to summarize with Claude Code or the API key (and where Claude Code is, if it isn't found on its own), the Claude API key, the model, and whether to summarize on import.
+- **AI summary**: what to summarize with (the first agent found, Claude Code, Codex, Antigravity, or the Claude API key), where each agent is if it isn't found on its own, the model for Codex and Antigravity, the Claude API key and model, and whether to summarize on import.
 - **Colors**: the five-color palette and a name for each color.
 
 ## Known limitations
@@ -174,7 +180,7 @@ obsidian vault=PaperPlusTest open path=Papers/pdf/1706.03762.pdf
 | `src/ink/` | Stroke model and codec, outline geometry (perfect-freehand), page layer, tools and pointer input, laser |
 | `src/library/` | Paper notes and the knowledge base: import (arXiv, Semantic Scholar, OpenAlex), note template and managed blocks, references and relinking, concept notes |
 | `src/export/` | Annotated PDF export: annotation dictionaries and appearance streams (`@cantoo/pdf-lib`), copy naming |
-| `src/ai/` | Claude summary: request, answer checks, keywords; the Claude Code route (arguments, output, finding the program, running it); a `fetch` over `requestUrl` |
+| `src/ai/` | Summaries: the Claude API request, answer checks, keywords; local agents (Claude Code, Codex, Antigravity): finding them, their arguments and output, running them; the PDF's text for agents that read text; a `fetch` over `requestUrl` |
 | `tests/` | Unit tests for the logic modules, with fixtures |
 
 ## License
