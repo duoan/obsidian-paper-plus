@@ -13,7 +13,8 @@
     "lint": "eslint src tests",
     "deploy": "npm run build && node scripts/deploy.mjs",
     "build:dev": "tsc --noEmit -skipLibCheck && node esbuild.config.mjs development-once && node scripts/build-css.mjs",
-    "deploy:dev": "npm run build:dev && node scripts/deploy.mjs"
+    "deploy:dev": "npm run build:dev && node scripts/deploy.mjs",
+    "version": "node scripts/version-bump.ts && git add manifest.json versions.json"
   },
   "license": "MIT",
   "devDependencies": {
