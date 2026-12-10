@@ -9,6 +9,7 @@ An Obsidian plugin for reading academic papers. It has its own PDF reader built 
 - Scrolling, zoom (trackpad pinch or Cmd/Ctrl-scroll), fit width, page numbers, search (Cmd/Ctrl-F), outline, and text selection.
 - Each tab reopens on the page you were reading.
 - Back and forward buttons move between places you jumped to with links or the outline.
+- Links look plain, as in a browser's PDF viewer: no box over a hovered link, and no coloured boxes around links, which some LaTeX papers add (red for sections and figures, green for citations).
 - Deep links like `[[paper.pdf#page=5]]` open on that page; `[[paper.pdf#page=5&ann=<id>]]` scrolls to an annotation and flashes it.
 
 ### Dark pages

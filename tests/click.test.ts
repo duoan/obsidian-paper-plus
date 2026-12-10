@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { decideCitationClick, destFromHref, destPoint, dropInternalLinkTitles } from "../src/citations/click";
+import { decideCitationClick, destFromHref, destPoint, dropInternalLinkTitles, hideLinkBorders } from "../src/citations/click";
 
 const none = { meta: false, ctrl: false };
 const mod = { meta: true, ctrl: false };
@@ -59,4 +59,12 @@ test("links that leave the PDF keep their URL tooltip", () => {
   const untitled = anchor({ href: "#cite.x" });
   expect(dropInternalLinkTitles([web, untitled])).toBe(0);
   expect(web.map.get("title")).toBe("https://github.com/mistralai/mistral-src");
+});
+
+test("the coloured boxes LaTeX's hyperref draws around links (red, green, cyan) are not shown", () => {
+  const cite = { style: { borderWidth: "1px" } };
+  const figure = { style: { borderWidth: "1px" } };
+  const plain = { style: { borderWidth: "" } };
+  hideLinkBorders([cite, figure, plain]);
+  expect([cite, figure, plain].map((s) => s.style.borderWidth)).toEqual(["0px", "0px", "0px"]);
 });
