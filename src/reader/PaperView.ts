@@ -80,6 +80,9 @@ export class PaperView extends FileView {
       findController: this.findController,
       textLayerMode: 1,
       annotationMode: lib.AnnotationMode.ENABLE,
+      // Paper Plus draws its own annotations. pdf.js's editor would listen for drags and drops on the whole Obsidian
+      // window, throwing on each drag and pasting images dropped anywhere (a note, the ribbon) onto this PDF.
+      annotationEditorMode: lib.AnnotationEditorType.DISABLE,
       // Record image positions for the dark-mode pass without adding right-click image elements.
       imagesRightClickMinSize: Number.MAX_SAFE_INTEGER,
       enableDetailCanvas: false,
