@@ -6,15 +6,11 @@ import { annotatedPath, isAnnotatedCopy } from "./export/name";
 import { exportFailureMessage, exportOutcome } from "./export/outcome";
 import { exportAnnotatedPdf } from "./export/pdf";
 import { canonicalKeywords, mergeKeywordLinks, summarizePaper, SummaryError, summaryMarkdown, type SummaryFailure } from "./ai/summary";
-import {
-  chooseSummaryBackend,
-  CLAUDE_CODE_TIMEOUT_MS,
-  claudeCodeEnv,
-  claudeCodePath,
-  summarizeWithClaudeCode,
-  type RunClaudeCode,
-} from "./ai/claudeCode";
+import { AGENT_IDS, AGENT_TIMEOUT_MS, agentEnv, chooseSummaryBackend, findAgent, summarizeWithAgent, type AgentHost, type AgentId, type AgentSpec } from "./ai/agent";
+import { extractPaperText } from "./ai/paperText";
 import { runProcess } from "./ai/process";
+import { AGENTS } from "./ai/registry";
+import type { PaperSummary } from "./ai/summary";
 import { pdfForKey, pdfLink, registerAnnotationsBlock } from "./annotations/codeBlock";
 import { PaperStores } from "./store/paperStores";
 import { obsidianVaultIO } from "./store/vaultIO";
@@ -457,20 +453,21 @@ export default class PaperPlusPlugin extends Plugin {
     const apiKey = secret ? this.app.secretStorage.getSecret(secret) : null;
     const backend = chooseSummaryBackend(this.settings.summaryBackend, {
       desktop: Platform.isDesktopApp,
-      claudeCode: this.settings.summaryBackend === "api" ? null : this.findClaudeCode(),
+      found: this.settings.summaryBackend === "api" ? {} : this.findAgents(),
       apiKey: !!apiKey,
     });
     if (backend.kind === "missing") {
-      new Notice(backend.what === "key" ? S.summaryNoKey : backend.what === "claude-code" ? S.summaryNoClaudeCode : S.summaryNoBackend, 10000);
+      new Notice(backend.what === "key" ? S.summaryNoKey : backend.what === "either" ? S.summaryNoBackend : S.summaryAgentMissing(AGENTS[backend.what].name), 10000);
       return;
     }
+    const agent = backend.kind === "agent" ? AGENTS[backend.agent] : null;
     const pdfPath = notePdfPath(this.app, note);
     const pdf = pdfPath ? this.app.vault.getFileByPath(pdfPath) : null;
     if (!pdf) {
       new Notice(S.summaryNoPdf, 10000);
       return;
     }
-    const notice = new Notice(S.summarizing(note.basename), 0);
+    const notice = new Notice(S.summarizing(note.basename, agent?.name ?? "Claude"), 0);
     const finish = (message: string, ms: number): void => {
       notice.setMessage(message);
       window.setTimeout(() => notice.hide(), ms);
@@ -479,12 +476,15 @@ export default class PaperPlusPlugin extends Plugin {
       const open = this.app.workspace.getLeavesOfType(VIEW_TYPE).map((l) => l.view).find((v): v is PaperView => v instanceof PaperView && v.file === pdf);
       const pages = open?.pdfDocument?.numPages;
       const known = this.knownConcepts();
-      const opts = { model: this.settings.claudeModel, knownConcepts: known, ...(pages ? { pages } : {}) };
       const bytes = await this.app.vault.readBinary(pdf);
       const summary =
-        backend.kind === "claude-code"
-          ? await summarizeWithClaudeCode(bytes, opts, this.claudeCodeRunner(backend.path))
-          : await summarizePaper(claudeClient(apiKey ?? "", requestUrlFetch(requestUrl)), bytes, opts);
+        backend.kind === "agent" && agent
+          ? await this.summarizeWithAgent(agent, backend.path, { pdf: bytes, ...(pages ? { pages } : {}), text: () => this.pdfText(bytes, open) }, known)
+          : await summarizePaper(claudeClient(apiKey ?? "", requestUrlFetch(requestUrl)), bytes, {
+              model: this.settings.claudeModel,
+              knownConcepts: known,
+              ...(pages ? { pages } : {}),
+            });
       const keywords = canonicalKeywords(summary.keywords, known);
       // The block first: if its markers broke while Claude was working, nothing is written, keywords included.
       let wrote = false;
@@ -502,29 +502,72 @@ export default class PaperPlusPlugin extends Plugin {
       });
       finish(S.summaryDone(note.basename, keywords.length), 6000);
     } catch (e) {
-      finish(S.summaryFailed(summaryErrorText(e)), 15000);
+      finish(S.summaryFailed(summaryErrorText(e, agent?.name ?? "Claude")), 15000);
     }
   }
 
-  /** The claude program on this computer (settings path, else the usual install places); null on iPad or when absent. */
-  findClaudeCode(): string | null {
+  /** An agent's program on this computer (its settings path, else the usual install places); null on iPad or when absent. */
+  findAgent(id: AgentId): string | null {
     if (!Platform.isDesktopApp) return null;
     // Node modules exist only in the desktop app; required here, after the check, so iPad never loads them.
     const fs = require("fs") as typeof import("fs");
     const os = require("os") as typeof import("os");
-    return claudeCodePath(this.settings.claudeCodePath, os.homedir(), (p) => fs.existsSync(p), process.platform);
+    return findAgent(AGENTS[id], this.settings.agentPaths[id], os.homedir(), (p) => fs.existsSync(p), process.platform);
   }
 
-  /** Runs Claude Code from the temp folder (no project files or CLAUDE.md there), with a PATH that can find it. */
-  private claudeCodeRunner(bin: string): RunClaudeCode {
-    if (!Platform.isDesktopApp) throw new SummaryError("claude-code", S.summaryNoKey);
-    const { spawn } = require("child_process") as typeof import("child_process");
+  private findAgents(): Partial<Record<AgentId, string>> {
+    const found: Partial<Record<AgentId, string>> = {};
+    for (const id of AGENT_IDS) {
+      const path = this.findAgent(id);
+      if (path) found[id] = path;
+    }
+    return found;
+  }
+
+  /**
+   * One summary through a local agent, run in a fresh empty folder under the system temp folder (no project
+   * files, CLAUDE.md or AGENTS.md there) with a PATH that can find it; the folder is removed afterwards.
+   */
+  private async summarizeWithAgent(
+    agent: AgentSpec,
+    bin: string,
+    paper: { pdf: ArrayBuffer; pages?: number; text: () => Promise<string> },
+    knownConcepts: string[],
+  ): Promise<PaperSummary> {
+    if (!Platform.isDesktopApp) throw new SummaryError("agent", S.summaryNoKey);
+    const fs = require("fs") as typeof import("fs");
     const os = require("os") as typeof import("os");
-    const env = claudeCodeEnv(process.env, bin, process.platform);
-    return (args, input) =>
-      runProcess(spawn, bin, args, input, { cwd: os.tmpdir(), env, timeoutMs: CLAUDE_CODE_TIMEOUT_MS }).catch((e: unknown) => {
-        throw new SummaryError("claude-code", S.summaryClaudeCodeStart(bin, e instanceof Error ? e.message : String(e)));
-      });
+    const path = require("path") as typeof import("path");
+    const { spawn } = require("child_process") as typeof import("child_process");
+    const env = agentEnv(process.env, bin, process.platform);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "paper-plus-"));
+    const host: AgentHost = {
+      dir,
+      run: (args, stdin, files) => {
+        for (const [name, content] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), content);
+        return runProcess(spawn, bin, args, stdin, { cwd: dir, env, timeoutMs: AGENT_TIMEOUT_MS }).catch((e: unknown) => {
+          throw new SummaryError("agent-start", S.summaryAgentStart(agent.name, bin, e instanceof Error ? e.message : String(e)));
+        });
+      },
+    };
+    const model = agent.id === "claude-code" ? this.settings.claudeModel : this.settings.agentModels[agent.id];
+    try {
+      return await summarizeWithAgent(agent, host, paper, { model, knownConcepts });
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  /** The PDF's text for agents that read text: from the open reader's document, else a copy loaded just for this. */
+  private async pdfText(bytes: ArrayBuffer, open: PaperView | undefined): Promise<string> {
+    const shown = open?.pdfDocument;
+    if (shown) return extractPaperText(shown);
+    const task = getPdfjs().lib.getDocument({ data: new Uint8Array(bytes.slice(0)), enableHWA: false });
+    try {
+      return await extractPaperText(await task.promise);
+    } finally {
+      void task.destroy();
+    }
   }
 
   private async openPaperNote(key: string, pdf: TFile): Promise<void> {
@@ -564,16 +607,21 @@ const SUMMARY_FAILURES: Record<SummaryFailure, string> = {
   max_tokens: S.summaryMaxTokens,
   unparsable: S.summaryUnparsable,
   "too-large": S.summaryTooLarge,
-  "claude-code": S.summaryClaudeCode("it stopped without an answer."),
-  timeout: S.summaryTimeout,
+  agent: S.summaryAgentSaid("The agent", "it stopped without an answer."),
+  "agent-start": S.summaryAgentSaid("The agent", "it didn't start."),
+  timeout: S.summaryTimeout("The agent"),
+  "no-text": S.summaryNoText("this agent"),
 };
 
 /** A summary failure in words. API errors never carry the key; only their status and message are shown. */
-function summaryErrorText(e: unknown): string {
-  if (e instanceof SummaryError && e.reason === "claude-code" && e.detail) {
-    return e.detail.startsWith("Claude Code didn't start") ? e.detail : S.summaryClaudeCode(e.detail);
+function summaryErrorText(e: unknown, via: string): string {
+  if (e instanceof SummaryError) {
+    if (e.reason === "agent" && e.detail) return S.summaryAgentSaid(via, e.detail);
+    if (e.reason === "agent-start" && e.detail) return e.detail;
+    if (e.reason === "timeout") return S.summaryTimeout(via);
+    if (e.reason === "no-text") return S.summaryNoText(via);
+    return SUMMARY_FAILURES[e.reason];
   }
-  if (e instanceof SummaryError) return SUMMARY_FAILURES[e.reason];
   if (e instanceof Anthropic.AuthenticationError) return S.summaryBadKey;
   if (e instanceof Anthropic.RateLimitError) return S.summaryRateLimited;
   if (e instanceof Anthropic.APIError) return `Claude API error${e.status ? ` ${e.status}` : ""}: ${e.message}`;

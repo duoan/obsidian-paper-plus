@@ -1,5 +1,6 @@
 import { App, Platform, PluginSettingTab, SecretComponent, Setting } from "obsidian";
-import type { SummaryBackendSetting } from "./ai/claudeCode";
+import { AGENT_IDS, type AgentId, type SummaryBackendSetting } from "./ai/agent";
+import { AGENTS } from "./ai/registry";
 import type PaperPlusPlugin from "./main";
 import type { CitationClick, DarkMode } from "./settings";
 import { S } from "./strings";
@@ -104,38 +105,7 @@ export class PaperPlusSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl).setName(S.settingAiHeading).setHeading();
-    if (Platform.isDesktopApp) {
-      new Setting(containerEl)
-        .setName(S.settingSummaryBackend)
-        .setDesc(S.settingSummaryBackendDesc)
-        .addDropdown((d) =>
-          d
-            .addOptions({ auto: S.summaryBackendAuto, "claude-code": S.summaryBackendClaudeCode, api: S.summaryBackendApi })
-            .setValue(this.plugin.settings.summaryBackend)
-            .onChange(async (v) => {
-              this.plugin.settings.summaryBackend = v as SummaryBackendSetting;
-              await this.plugin.saveSettings();
-              this.display();
-            }),
-        );
-      if (this.plugin.settings.summaryBackend !== "api") {
-        const path = new Setting(containerEl).setName(S.settingClaudeCodePath).addText((t) =>
-          t
-            .setPlaceholder("~/.local/bin/claude")
-            .setValue(this.plugin.settings.claudeCodePath)
-            .onChange(async (v) => {
-              this.plugin.settings.claudeCodePath = v.trim();
-              await this.plugin.saveSettings();
-              showFound();
-            }),
-        );
-        const showFound = (): void => {
-          const found = this.plugin.findClaudeCode();
-          path.setDesc(found ? S.settingClaudeCodeFound(found) : S.settingClaudeCodeMissing);
-        };
-        showFound();
-      }
-    }
+    if (Platform.isDesktopApp) this.agentSettings(containerEl);
     new Setting(containerEl)
       .setName(S.settingClaudeKey)
       .setDesc(S.settingClaudeKeyDesc)
@@ -184,5 +154,58 @@ export class PaperPlusSettingTab extends PluginSettingTab {
             }),
         );
     });
+  }
+
+  /** Which way summaries go, and for each agent that may be used: where it is, and (Codex, Antigravity) its model. */
+  private agentSettings(containerEl: HTMLElement): void {
+    const backend = this.plugin.settings.summaryBackend;
+    new Setting(containerEl)
+      .setName(S.settingSummaryBackend)
+      .setDesc(S.settingSummaryBackendDesc)
+      .addDropdown((d) =>
+        d
+          .addOptions({
+            auto: S.summaryBackendAuto,
+            ...Object.fromEntries(AGENT_IDS.map((id) => [id, AGENTS[id].name])),
+            api: S.summaryBackendApi,
+          })
+          .setValue(backend)
+          .onChange(async (v) => {
+            this.plugin.settings.summaryBackend = v as SummaryBackendSetting;
+            await this.plugin.saveSettings();
+            this.display();
+          }),
+      );
+    const shown: AgentId[] = backend === "auto" ? [...AGENT_IDS] : backend === "api" ? [] : [backend];
+    for (const id of shown) {
+      const agent = AGENTS[id];
+      const row = new Setting(containerEl).setName(S.settingAgentPath(agent.name));
+      const showFound = (): void => {
+        const found = this.plugin.findAgent(id);
+        row.setDesc(found ? S.settingAgentFound(found) : S.settingAgentMissing(agent.command));
+      };
+      row.addText((t) =>
+        t
+          .setPlaceholder(agent.command)
+          .setValue(this.plugin.settings.agentPaths[id])
+          .onChange(async (v) => {
+            this.plugin.settings.agentPaths[id] = v.trim();
+            await this.plugin.saveSettings();
+            showFound();
+          }),
+      );
+      showFound();
+      if ((id === "codex" || id === "antigravity") && backend === id) {
+        new Setting(containerEl)
+          .setName(S.settingAgentModel(agent.name))
+          .setDesc(S.settingAgentModelDesc(agent.name, id === "codex" ? S.settingCodexModelHint : S.settingAntigravityModelHint))
+          .addText((t) =>
+            t.setValue(this.plugin.settings.agentModels[id]).onChange(async (v) => {
+              this.plugin.settings.agentModels[id] = v.trim();
+              await this.plugin.saveSettings();
+            }),
+          );
+      }
+    }
   }
 }

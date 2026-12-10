@@ -1,13 +1,5 @@
 import { describe, expect, test } from "vitest";
-import {
-  chooseSummaryBackend,
-  claudeCodeArgs,
-  claudeCodeEnv,
-  claudeCodeInput,
-  claudeCodePath,
-  parseClaudeCodeOutput,
-  summarizeWithClaudeCode,
-} from "../src/ai/claudeCode";
+import { claudeCodeAgent, claudeCodeArgs, claudeCodeInput, parseClaudeCodeOutput } from "../src/ai/claudeCode";
 import { SummaryError, type PaperSummary } from "../src/ai/summary";
 
 const SUMMARY: PaperSummary = {
@@ -87,7 +79,7 @@ describe("parseClaudeCodeOutput", () => {
     try {
       parseClaudeCodeOutput(out, "");
     } catch (e) {
-      expect((e as SummaryError).reason).toBe("claude-code");
+      expect((e as SummaryError).reason).toBe("agent");
       expect((e as SummaryError).detail).toBe("Credit balance is too low");
     }
   });
@@ -104,7 +96,7 @@ describe("parseClaudeCodeOutput", () => {
 
   test("no result message: the last line Claude Code wrote to stderr explains why", () => {
     expect(() => parseClaudeCodeOutput(init, "starting\nError: Invalid API key · Please run /login\n")).toThrow(
-      expect.objectContaining({ reason: "claude-code", detail: "Error: Invalid API key · Please run /login" }) as Error,
+      expect.objectContaining({ reason: "agent", detail: "Error: Invalid API key · Please run /login" }) as Error,
     );
   });
 
@@ -115,73 +107,9 @@ describe("parseClaudeCodeOutput", () => {
   });
 });
 
-describe("claudeCodePath", () => {
-  const home = "/Users/me";
-  const existing = (...paths: string[]) => (p: string) => paths.includes(p);
-
-  test("finds Claude Code in the usual install places, the native installer's first", () => {
-    expect(claudeCodePath("", home, existing("/opt/homebrew/bin/claude", "/Users/me/.local/bin/claude"), "darwin")).toBe("/Users/me/.local/bin/claude");
-    expect(claudeCodePath("", home, existing("/opt/homebrew/bin/claude"), "darwin")).toBe("/opt/homebrew/bin/claude");
-    expect(claudeCodePath("", home, existing("/usr/local/bin/claude"), "linux")).toBe("/usr/local/bin/claude");
-    expect(claudeCodePath("", home, existing(), "darwin")).toBeNull();
-  });
-
-  test("a path set in settings wins, with ~ expanded; a set path that doesn't exist finds nothing", () => {
-    expect(claudeCodePath("~/bin/claude", home, existing("/Users/me/bin/claude", "/Users/me/.local/bin/claude"), "darwin")).toBe("/Users/me/bin/claude");
-    expect(claudeCodePath(" /opt/claude ", home, existing("/opt/claude"), "darwin")).toBe("/opt/claude");
-    expect(claudeCodePath("/nope/claude", home, existing("/Users/me/.local/bin/claude"), "darwin")).toBeNull();
-  });
-
-  test("on Windows only the native claude.exe is looked for", () => {
-    expect(claudeCodePath("", "C:\\Users\\me", existing("C:\\Users\\me\\.local\\bin\\claude.exe"), "win32")).toBe("C:\\Users\\me\\.local\\bin\\claude.exe");
-  });
-});
-
-test("claudeCodeEnv: PATH leads with the program's folder and common bin folders (Obsidian started from the Dock has a bare PATH); nesting markers are dropped", () => {
-  const env = claudeCodeEnv({ PATH: "/usr/bin:/bin", HOME: "/Users/me", CLAUDECODE: "1" }, "/Users/me/.npm/bin/claude", "darwin");
-  expect(env.PATH?.split(":")).toEqual(["/Users/me/.npm/bin", "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"]);
-  expect(env.HOME).toBe("/Users/me");
-  expect(env.CLAUDECODE).toBeUndefined();
-});
-
-describe("chooseSummaryBackend", () => {
-  const cli = "/Users/me/.local/bin/claude";
-  test("automatic: Claude Code on a computer that has it, else the API key", () => {
-    expect(chooseSummaryBackend("auto", { desktop: true, claudeCode: cli, apiKey: true })).toEqual({ kind: "claude-code", path: cli });
-    expect(chooseSummaryBackend("auto", { desktop: true, claudeCode: null, apiKey: true })).toEqual({ kind: "api" });
-    expect(chooseSummaryBackend("auto", { desktop: true, claudeCode: null, apiKey: false })).toEqual({ kind: "missing", what: "either" });
-    expect(chooseSummaryBackend("auto", { desktop: false, claudeCode: null, apiKey: true })).toEqual({ kind: "api" });
-    expect(chooseSummaryBackend("auto", { desktop: false, claudeCode: null, apiKey: false })).toEqual({ kind: "missing", what: "key" });
-  });
-
-  test("an explicit choice is kept on the computer; on iPad (settings synced from the Mac) Claude Code falls back to the key", () => {
-    expect(chooseSummaryBackend("claude-code", { desktop: true, claudeCode: null, apiKey: true })).toEqual({ kind: "missing", what: "claude-code" });
-    expect(chooseSummaryBackend("claude-code", { desktop: false, claudeCode: null, apiKey: true })).toEqual({ kind: "api" });
-    expect(chooseSummaryBackend("api", { desktop: true, claudeCode: cli, apiKey: false })).toEqual({ kind: "missing", what: "key" });
-  });
-});
-
-describe("summarizeWithClaudeCode", () => {
-  const pdf = new TextEncoder().encode("%PDF-1.7 tiny").buffer;
-
-  test("sends the PDF on stdin and returns the parsed summary", async () => {
-    let sent = "";
-    const summary = await summarizeWithClaudeCode(pdf, { model: "claude-opus-5-5", knownConcepts: [] }, async (_args, input) => {
-      sent = input;
-      return { code: 0, stdout: [init, result({ structured_output: SUMMARY })].join("\n"), stderr: "", timedOut: false };
-    });
-    expect(summary).toEqual(SUMMARY);
-    expect(sent).toContain(btoa("%PDF-1.7 tiny"));
-  });
-
-  test("a PDF over the limit is refused before Claude Code runs; a run that times out says so", async () => {
-    let ran = false;
-    const run = async () => {
-      ran = true;
-      return { code: null, stdout: "", stderr: "", timedOut: true };
-    };
-    await expect(summarizeWithClaudeCode(pdf, { model: "m", knownConcepts: [], pages: 601 }, run)).rejects.toMatchObject({ reason: "too-large" });
-    expect(ran).toBe(false);
-    await expect(summarizeWithClaudeCode(pdf, { model: "m", knownConcepts: [] }, run)).rejects.toMatchObject({ reason: "timeout" });
-  });
+test("claudeCodeAgent: reads the PDF itself, with Claude's model; the job is the stream-json line on stdin", () => {
+  expect(claudeCodeAgent.input).toBe("pdf");
+  const job = claudeCodeAgent.job({ pdfBase64: "JVBERi0=", knownConcepts: [], model: "claude-opus-5-5", dir: "/tmp/pp-1" });
+  expect(job.args).toEqual(claudeCodeArgs({ model: "claude-opus-5-5" }));
+  expect(job.stdin).toBe(claudeCodeInput("JVBERi0=", []));
 });

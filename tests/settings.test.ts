@@ -33,7 +33,8 @@ test("DEFAULT_SETTINGS match the spec defaults", () => {
     claudeApiKeySecret: "",
     claudeModel: "claude-opus-5-5",
     summaryBackend: "auto",
-    claudeCodePath: "",
+    agentPaths: { "claude-code": "", codex: "", antigravity: "" },
+    agentModels: { codex: "", antigravity: "" },
     summarizeOnImport: false,
     palette: [
       { color: "#ffd400", name: "" },
@@ -79,10 +80,17 @@ test("mergeSettings: Claude settings keep the secret's name only, the model id, 
   expect(mergeSettings({ claudeApiKeySecret: 1, claudeModel: "", summarizeOnImport: "yes" })).toMatchObject({ claudeApiKeySecret: "", claudeModel: "claude-opus-5-5", summarizeOnImport: false });
 });
 
-test("mergeSettings: summaries go through Claude Code when installed by default; the route and the Claude Code path are kept", () => {
+test("mergeSettings: summaries go through the first installed agent by default; the route, agent paths and models are kept", () => {
   expect(mergeSettings({}).summaryBackend).toBe("auto");
-  expect(mergeSettings({}).claudeCodePath).toBe("");
-  expect(mergeSettings({ summaryBackend: "claude-code", claudeCodePath: " ~/bin/claude " })).toMatchObject({ summaryBackend: "claude-code", claudeCodePath: "~/bin/claude" });
-  expect(mergeSettings({ summaryBackend: "api" }).summaryBackend).toBe("api");
-  expect(mergeSettings({ summaryBackend: "cli", claudeCodePath: 7 })).toMatchObject({ summaryBackend: "auto", claudeCodePath: "" });
+  expect(mergeSettings({ summaryBackend: "antigravity" }).summaryBackend).toBe("antigravity");
+  expect(mergeSettings({ summaryBackend: "codex" }).summaryBackend).toBe("codex");
+  expect(mergeSettings({ summaryBackend: "cli" }).summaryBackend).toBe("auto");
+  const s = mergeSettings({ agentPaths: { codex: " ~/bin/codex ", antigravity: 3, other: "x" }, agentModels: { antigravity: " gemini-4-neon-medium " } });
+  expect(s.agentPaths).toEqual({ "claude-code": "", codex: "~/bin/codex", antigravity: "" });
+  expect(s.agentModels).toEqual({ codex: "", antigravity: "gemini-4-neon-medium" });
+});
+
+test("mergeSettings: a Claude Code path saved by the previous version carries over", () => {
+  expect(mergeSettings({ claudeCodePath: "/opt/claude" }).agentPaths["claude-code"]).toBe("/opt/claude");
+  expect(mergeSettings({ claudeCodePath: "/opt/claude", agentPaths: { "claude-code": "/new/claude" } }).agentPaths["claude-code"]).toBe("/new/claude");
 });

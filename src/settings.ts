@@ -1,4 +1,4 @@
-import { SUMMARY_BACKENDS, type SummaryBackendSetting } from "./ai/claudeCode";
+import { AGENT_IDS, SUMMARY_BACKENDS, type AgentId, type SummaryBackendSetting } from "./ai/agent";
 
 export type DarkMode = "auto" | "light" | "dark";
 export type CitationClick = "browser" | "jump";
@@ -37,10 +37,12 @@ export interface PaperPlusSettings {
   claudeApiKeySecret: string;
   /** Claude model id used for summaries. */
   claudeModel: string;
-  /** How summaries reach Claude: Claude Code on this computer, the API key, or Claude Code when installed (auto). */
+  /** How summaries reach a model: a local agent (Claude Code, Codex, Antigravity), the Claude API key, or the first installed agent (auto). */
   summaryBackend: SummaryBackendSetting;
-  /** Full path to the claude program; empty means look in the usual install places. */
-  claudeCodePath: string;
+  /** Full path to each agent's program; empty means look in the usual install places. */
+  agentPaths: Record<AgentId, string>;
+  /** Model for Codex and Antigravity; empty means the agent's own default. Claude Code uses claudeModel. */
+  agentModels: { codex: string; antigravity: string };
   /** Generate the AI summary right after importing a paper (costs an API call per import). */
   summarizeOnImport: boolean;
   palette: PaletteColor[];
@@ -66,7 +68,8 @@ export const DEFAULT_SETTINGS: PaperPlusSettings = {
   claudeApiKeySecret: "",
   claudeModel: "claude-opus-5-5",
   summaryBackend: "auto",
-  claudeCodePath: "",
+  agentPaths: { "claude-code": "", codex: "", antigravity: "" },
+  agentModels: { codex: "", antigravity: "" },
   summarizeOnImport: false,
   palette: DEFAULT_PALETTE.map((c) => ({ ...c })),
   ink: { pen: { color: 3, width: 1 }, highlighter: { color: 0, width: 1 } },
@@ -96,6 +99,18 @@ function palette(value: unknown): PaletteColor[] {
   });
 }
 
+function text(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+/** Each agent's path; `claudeCodePath` was where the previous version kept Claude Code's. */
+function agentPaths(raw: unknown, legacyClaudeCode: unknown): Record<AgentId, string> {
+  const saved = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const out = Object.fromEntries(AGENT_IDS.map((id) => [id, text(saved[id])])) as Record<AgentId, string>;
+  if (!out["claude-code"]) out["claude-code"] = text(legacyClaudeCode);
+  return out;
+}
+
 function pick<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
   return typeof value === "string" && (allowed as readonly string[]).includes(value) ? (value as T) : fallback;
 }
@@ -118,7 +133,8 @@ export function mergeSettings(saved: unknown): PaperPlusSettings {
     claudeApiKeySecret: typeof raw.claudeApiKeySecret === "string" ? raw.claudeApiKeySecret : "",
     claudeModel: typeof raw.claudeModel === "string" && raw.claudeModel.trim() ? raw.claudeModel.trim() : DEFAULT_SETTINGS.claudeModel,
     summaryBackend: pick(raw.summaryBackend, SUMMARY_BACKENDS, DEFAULT_SETTINGS.summaryBackend),
-    claudeCodePath: typeof raw.claudeCodePath === "string" ? raw.claudeCodePath.trim() : "",
+    agentPaths: agentPaths(raw.agentPaths, raw.claudeCodePath),
+    agentModels: { codex: text((raw.agentModels as Record<string, unknown> | undefined)?.codex), antigravity: text((raw.agentModels as Record<string, unknown> | undefined)?.antigravity) },
     summarizeOnImport: typeof raw.summarizeOnImport === "boolean" ? raw.summarizeOnImport : false,
     palette: palette(raw.palette),
     ink: {
