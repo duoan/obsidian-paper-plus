@@ -68,7 +68,7 @@ export interface SelectionActions {
 /** Floating bar over a text selection: palette swatches, underline, and highlight-with-comment. */
 export class SelectionBar {
   private el: HTMLDivElement | null = null;
-  /** A pointer is pressed on the reader: a mouse or finger selection still in progress. */
+  /** The mouse button is down on the reader: a drag selection still in progress. */
   private pointerDown = false;
   private settle = 0;
 
@@ -77,7 +77,9 @@ export class SelectionBar {
     private readonly plugin: PaperPlusPlugin,
     private readonly actions: SelectionActions,
   ) {
-    view.registerDomEvent(view.container, "pointerdown", () => (this.pointerDown = true), { capture: true });
+    // Mouse only: on iOS a long-press selection may report its selectionchange before the touch ends,
+    // and the bar must still appear for a word selected that way.
+    view.registerDomEvent(view.container, "pointerdown", (e) => (this.pointerDown = e.pointerType === "mouse"), { capture: true });
     view.registerDomEvent(activeDocument, "pointerup", () => (this.pointerDown = false), { capture: true });
     view.registerDomEvent(activeDocument, "pointercancel", () => (this.pointerDown = false), { capture: true });
     view.registerDomEvent(view.container, "pointerup", () => window.setTimeout(() => this.update(), 0));
