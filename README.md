@@ -82,6 +82,13 @@ The parts between `%% pp:begin … %%` and `%% pp:end %%` belong to Paper Plus a
 
 Graph tips: filter with `tag:#paper OR tag:#concept` to see papers and concepts only, and add `-path:Papers/_data` to hide the annotation data files. Unresolved reference links show papers you cite but haven't imported; turn on **Existing files only** to hide them.
 
+### Export
+**Export annotated PDF** (in the command palette, and in a PDF's file menu) writes a copy next to the PDF, `paper.annotated.pdf`, with your highlights, underlines, notes and ink saved as standard PDF annotations. Preview, Acrobat, Chrome, Firefox and Obsidian's own viewer show them, and comments appear as the annotations' notes. The original PDF is never changed; exporting again replaces the copy.
+
+- The copy opens in Obsidian's built-in viewer, since its annotations are part of the file.
+- PDFs that are encrypted only against editing (common for publisher PDFs) export to an unencrypted copy. PDFs that need a password to open can't be exported.
+- Ink keeps its exact shape and width in other readers.
+
 ### Sync across devices
 Annotations and ink are stored so that iCloud (or any sync that copies whole files) can't lose them:
 
@@ -99,6 +106,18 @@ The data files are ordinary markdown. Each annotation is a callout with the quot
 - Import, Create note for this PDF and Refresh references send arXiv ids, DOIs and paper titles to arXiv, Semantic Scholar and OpenAlex, and download PDFs from arXiv or the open-access link. No name, email or other personal information is sent.
 - **Generate summary sends the whole PDF to Anthropic's API**, using your own Claude API key. Only run it on papers you are allowed to share with Anthropic. With the default model (Claude Opus 5.5, $4 / $20 per million input / output tokens) a typical 15–30 page paper costs roughly $0.20–0.40. Summarize on import is off by default.
 - API keys (Semantic Scholar, optional; Claude, for summaries) live in Obsidian's secret storage on each device and never in the plugin's `data.json`, which syncs with your vault. Each device needs the key once.
+
+## Installing
+
+Paper Plus isn't in the community plugin list yet. To install it by hand, download `main.js`, `manifest.json` and `styles.css` from a release and put them in `<vault>/.obsidian/plugins/paper-plus/`, then turn on Paper Plus under Settings → Community plugins. With the [BRAT](https://github.com/TfTHacker/obsidian42-brat) plugin you can instead add the repository and get updates automatically.
+
+## Settings
+
+- **Open PDFs in Paper Plus** and **Dark pages** (follow the theme, always light, always dark).
+- **Citations**: what clicking a citation does (open the cited paper in the browser, or jump to the reference list), and an optional Semantic Scholar API key, which makes lookups faster and more reliable.
+- **Library**: the folders for paper notes, PDFs, concept notes and annotation data.
+- **AI summary**: the Claude API key, the model, and whether to summarize on import.
+- **Colors**: the five-color palette and a name for each color.
 
 ## Known limitations
 
@@ -130,6 +149,8 @@ obsidian vault=PaperPlusTest open path=Papers/pdf/1706.03762.pdf
 
 `node scripts/make-sample-pdf.mjs <out.pdf>` writes a small synthetic paper for tests. It has citation links, an outline, a raster image and a References page.
 
+`swift scripts/pdfkit-check.swift <file.pdf> [page out.png]` lists a PDF's annotations as macOS Preview (PDFKit) sees them and can render a page with them, which is how exported copies are checked.
+
 ### Layout
 
 | Path | What |
@@ -142,9 +163,10 @@ obsidian vault=PaperPlusTest open path=Papers/pdf/1706.03762.pdf
 | `src/annotations/` | Annotation model, markdown codec, page layer, selection bar, editor, undo history, note block |
 | `src/ink/` | Stroke model and codec, outline geometry (perfect-freehand), page layer, tools and pointer input, laser |
 | `src/library/` | Paper notes and the knowledge base: import (arXiv, Semantic Scholar, OpenAlex), note template and managed blocks, references and relinking, concept notes |
+| `src/export/` | Annotated PDF export: annotation dictionaries and appearance streams (`@cantoo/pdf-lib`), copy naming |
 | `src/ai/` | Claude summary: request, answer checks, keywords; a `fetch` over `requestUrl` |
 | `tests/` | Unit tests for the logic modules, with fixtures |
 
 ## License
 
-MIT
+MIT, see [LICENSE](LICENSE). `main.js` bundles third-party packages, including [pdf.js](https://github.com/mozilla/pdf.js) (Apache-2.0) and the Anthropic SDK (Apache-2.0); [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists them with their licenses (`npm run notices` regenerates it).

@@ -1,0 +1,32 @@
+import { expect, test } from "vitest";
+import { collectNotices, packageDir, renderNotices } from "../scripts/notices";
+
+test("packageDir: the package an esbuild input belongs to, scoped and nested included", () => {
+  expect(packageDir("node_modules/pdfjs-dist/build/pdf.mjs")).toBe("node_modules/pdfjs-dist");
+  expect(packageDir("node_modules/@cantoo/pdf-lib/es/api/PDFDocument.js")).toBe("node_modules/@cantoo/pdf-lib");
+  expect(packageDir("raw:/Users/x/proj/node_modules/pdfjs-dist/build/pdf.worker.min.mjs")).toBe("/Users/x/proj/node_modules/pdfjs-dist");
+  expect(packageDir("node_modules/a/node_modules/b/index.js")).toBe("node_modules/a/node_modules/b");
+  expect(packageDir("src/main.ts")).toBeNull();
+});
+
+test("collectNotices: each bundled package once, with its license and license text; our own sources ignored", () => {
+  const notices = collectNotices([
+    "src/main.ts",
+    "node_modules/pdfjs-dist/build/pdf.mjs",
+    "node_modules/pdfjs-dist/web/pdf_viewer.mjs",
+    "node_modules/@cantoo/pdf-lib/es/index.js",
+  ]);
+  expect(notices.map((n) => n.name)).toEqual(["@cantoo/pdf-lib", "pdfjs-dist"]);
+  const pdfjs = notices.find((n) => n.name === "pdfjs-dist");
+  expect(pdfjs?.license).toBe("Apache-2.0");
+  expect(pdfjs?.text).toContain("Apache License");
+  expect(notices.find((n) => n.name === "@cantoo/pdf-lib")?.license).toBe("MIT");
+  const md = renderNotices(notices);
+  expect(md).toContain("## pdfjs-dist");
+  expect(md).toContain("Apache-2.0");
+});
+
+test("renderNotices: a package without a license file points to its declared license's text", () => {
+  const md = renderNotices([{ name: "monkey-around", version: "3.0.0", license: "ISC", text: "" }]);
+  expect(md).toContain("https://spdx.org/licenses/ISC.html");
+});

@@ -34,11 +34,19 @@ const context = await esbuild.context({
   define: { "process.env.NODE_ENV": JSON.stringify(prod ? "production" : "development") },
   plugins: [rawPlugin],
   outfile: "main.js",
+  banner: { js: "/*! Paper Plus (MIT). Bundles third-party code, including pdf.js (Apache-2.0); see THIRD_PARTY_NOTICES.md in the plugin's repository. */" },
+  metafile: prod,
 });
 
 if (once) {
-  await context.rebuild();
+  const result = await context.rebuild();
   await context.dispose();
+  // The production build records its inputs, from which scripts/notices.ts lists the bundled packages.
+  if (prod && result.metafile) {
+    const { mkdir, writeFile } = await import("node:fs/promises");
+    await mkdir("build", { recursive: true });
+    await writeFile("build/meta.json", JSON.stringify(result.metafile));
+  }
 } else {
   await context.watch();
 }
