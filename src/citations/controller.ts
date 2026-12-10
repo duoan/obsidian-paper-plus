@@ -95,13 +95,17 @@ export class CitationController {
     return entry;
   }
 
-  /** Resolve a citation destination to a URL (and metadata when available). */
+  /** Resolve a citation destination to a URL (and metadata when available). Degraded answers aren't kept. */
   resolve(dest: Dest): Promise<ResolvedCitation | null> {
     const key = JSON.stringify(dest);
     let result = this.resolved.get(key);
     if (!result) {
-      result = this.loadResolved(dest).catch(() => null);
-      this.resolved.set(key, result);
+      const pending = this.loadResolved(dest).catch(() => null);
+      this.resolved.set(key, pending);
+      void pending.then((resolved) => {
+        if ((!resolved || resolved.degraded) && this.resolved.get(key) === pending) this.resolved.delete(key);
+      });
+      result = pending;
     }
     return result;
   }
@@ -117,12 +121,17 @@ export class CitationController {
 
   /** Open the cited paper in the system browser; falls back to jumping if nothing resolves. */
   async openInBrowser(dest: Dest): Promise<void> {
-    const slow = window.setTimeout(() => new Notice(S.citationResolving, 2000), 600);
+    // Shown only if the lookup is slow, and kept until it finishes (up to the resolver's deadline).
+    let notice: Notice | null = null;
+    const slow = window.setTimeout(() => {
+      notice = new Notice(S.citationResolving, 0);
+    }, 600);
     let resolved: ResolvedCitation | null = null;
     try {
       resolved = await this.resolve(dest);
     } finally {
       window.clearTimeout(slow);
+      (notice as Notice | null)?.hide();
     }
     if (resolved) window.open(resolved.url, "_blank");
     else this.view.jumpTo(dest);

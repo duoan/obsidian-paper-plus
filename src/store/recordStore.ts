@@ -1,5 +1,6 @@
 import { isLogFileName, liveRecords, mergeRecords, nextTs, ownLogFileName, type LogKind, type LogRecord } from "./log";
 import type { VaultIO } from "./vaultIO";
+import { windowTimers, type Timers } from "../util/timers";
 
 export interface RecordCodec<T> {
   encode(records: T[]): string;
@@ -7,15 +8,6 @@ export interface RecordCodec<T> {
 }
 
 /** Debounce timers; injectable so unit tests (no window) can drive saves with flush(). */
-export interface Timers {
-  set(cb: () => void, ms: number): number;
-  clear(handle: number | undefined): void;
-}
-
-const windowTimers: Timers = {
-  set: (cb, ms) => window.setTimeout(cb, ms),
-  clear: (handle) => window.clearTimeout(handle),
-};
 
 const basename = (path: string): string => path.slice(path.lastIndexOf("/") + 1);
 const parent = (path: string): string => path.slice(0, Math.max(0, path.lastIndexOf("/")));
@@ -24,6 +16,8 @@ const parent = (path: string): string => path.slice(0, Math.max(0, path.lastInde
  * One paper's records of one kind across devices. Reads every `<kind>.*.md` in the folder (peers and
  * iCloud conflict copies), writes only this device's file, and merges newest-per-id.
  */
+export type { Timers };
+
 export class RecordStore<T extends LogRecord> {
   readonly ownPath: string;
   /** Records read from other files (peers, conflict copies), by path. */

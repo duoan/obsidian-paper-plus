@@ -47,13 +47,15 @@ test("fetchReferences maps the S2 response, sends the key, and drops empty rows"
   expect(http.calls[0]).toContain("/paper/ARXIV:2401.04088/references?");
   expect(http.headers[0]).toEqual({ "x-api-key": "secret" });
   expect(refs).toHaveLength(6);
-  expect(refs[0]).toMatchObject({ title: "Attention Is All You Need", year: 2017, arxiv: "1706.03762", authors: ["Ashish Vaswani", "Noam Shazeer", "Niki Parmar"] });
-  expect(refs[1]?.doi).toBe("10.1109/CVPR.2016.90");
+  expect(refs?.[0]).toMatchObject({ title: "Attention Is All You Need", year: 2017, arxiv: "1706.03762", authors: ["Ashish Vaswani", "Noam Shazeer", "Niki Parmar"] });
+  expect(refs?.[1]?.doi).toBe("10.1109/CVPR.2016.90");
 });
 
-test("fetchReferences returns [] on non-200 or errors", async () => {
-  expect(await fetchReferences(fakeHttp(() => ({ status: 429, json: {} })), { doi: "10.1/x" })).toEqual([]);
-  expect(await fetchReferences(fakeHttp(() => new Error("offline")), { doi: "10.1/x" })).toEqual([]);
+test("fetchReferences: null when the lookup failed (try again later), [] for a paper S2 doesn't know", async () => {
+  expect(await fetchReferences(fakeHttp(() => ({ status: 429, json: {} })), { doi: "10.1/x" })).toBeNull();
+  expect(await fetchReferences(fakeHttp(() => ({ status: 503, json: {} })), { doi: "10.1/x" })).toBeNull();
+  expect(await fetchReferences(fakeHttp(() => new Error("offline")), { doi: "10.1/x" })).toBeNull();
+  expect(await fetchReferences(fakeHttp(() => ({ status: 404, json: {} })), { doi: "10.1/x" })).toEqual([]);
 });
 
 test("entry with arXiv id makes no network calls", async () => {
@@ -89,7 +91,7 @@ test("s2 list fetched once for many resolves", async () => {
 test("resolves to scholar when s2 returns 429 and crossref misses", async () => {
   const http = fakeHttp((url) => (url.includes(S2) ? { status: 429, json: {} } : emptyCrossref));
   const r = await new CitationResolver(http, { arxiv: "2401.04088" }).resolve(entryVaswani);
-  expect(r).toEqual({ url: scholarUrl(entryVaswani), source: "scholar" });
+  expect(r).toEqual({ url: scholarUrl(entryVaswani), source: "scholar", degraded: true });
   expect(http.calls.some((u) => u.includes(CROSSREF) && !u.includes("mailto"))).toBe(true);
 });
 
@@ -111,4 +113,62 @@ test("crossref hit accepted only with title containment >= 0.85", async () => {
   expect(hit).toMatchObject({ source: "crossref", url: "https://doi.org/10.1109/cvpr.2016.90", title: "Deep Residual Learning for Image Recognition" });
   const miss = await new CitationResolver(http, { arxiv: "2401.04088" }).resolve("C. Cat. A study of cats and dogs in the wild. 2021.");
   expect(miss.source).toBe("scholar");
+});
+
+const realTimers = { set: (cb: () => void, ms: number) => setTimeout(cb, ms) as unknown as number, clear: (h: number | undefined) => clearTimeout(h) };
+
+test("a failed S2 fetch is retried by a later lookup; a successful one is kept", async () => {
+  let s2Calls = 0;
+  const http = fakeHttp((url) => {
+    if (!url.includes(S2)) return emptyCrossref;
+    s2Calls++;
+    return s2Calls === 1 ? { status: 429, json: {} } : { status: 200, json: s2Json };
+  });
+  const resolver = new CitationResolver(http, { arxiv: "2401.04088" }, undefined, { retryAfterMs: 0, timers: realTimers });
+  expect(await resolver.resolve(entryHe)).toMatchObject({ source: "scholar", degraded: true });
+  expect(await resolver.resolve(entryHe)).toMatchObject({ source: "s2" });
+  await resolver.resolve(entryVaswani);
+  expect(s2Calls).toBe(2);
+});
+
+test("right after a failure S2 is left alone (and the result is still marked degraded)", async () => {
+  let s2Calls = 0;
+  const http = fakeHttp((url) => (url.includes(S2) ? (s2Calls++, { status: 429, json: {} }) : emptyCrossref));
+  const resolver = new CitationResolver(http, { arxiv: "2401.04088" }, undefined, { retryAfterMs: 60_000, timers: realTimers });
+  await resolver.resolve(entryHe);
+  expect(await resolver.resolve(entryVaswani)).toMatchObject({ source: "scholar", degraded: true });
+  expect(s2Calls).toBe(1);
+});
+
+test("a genuine miss (services answered, nothing matched) is not degraded", async () => {
+  const http = fakeHttp((url) => (url.includes(S2) ? { status: 200, json: { data: [] } } : emptyCrossref));
+  const r = await new CitationResolver(http, { arxiv: "2401.04088" }).resolve(entryHe);
+  expect(r).toEqual({ url: scholarUrl(entryHe), source: "scholar" });
+});
+
+test("a Crossref error (not a miss) marks the result degraded", async () => {
+  const http = fakeHttp((url) => (url.includes(S2) ? { status: 200, json: { data: [] } } : { status: 503, json: {} }));
+  expect(await new CitationResolver(http, { arxiv: "2401.04088" }).resolve(entryHe)).toMatchObject({ source: "scholar", degraded: true });
+});
+
+test("resolve gives up on services that never answer by its deadline", async () => {
+  const hang: Http = { getJson: () => new Promise(() => {}) };
+  const t0 = Date.now();
+  const r = await new CitationResolver(hang, { arxiv: "2401.04088" }, undefined, { deadlineMs: 50, timers: realTimers }).resolve(entryHe);
+  expect(r).toMatchObject({ source: "scholar", degraded: true });
+  expect(Date.now() - t0).toBeLessThan(1000);
+});
+
+test("an S2 page URL that isn't http(s) is never opened", async () => {
+  const evil = { data: [{ citedPaper: { title: "A workshop paper without identifiers anywhere", url: "javascript:alert(1)", authors: [] } }] };
+  const http = fakeHttp((url) => (url.includes(S2) ? { status: 200, json: evil } : emptyCrossref));
+  const r = await new CitationResolver(http, { arxiv: "2401.04088" }).resolve("J. Doe. A workshop paper without identifiers anywhere. 2019.");
+  expect(r.url.startsWith("https://")).toBe(true);
+});
+
+test("a Crossref answer given because S2 failed is degraded, so S2 gets another chance later", async () => {
+  const http = fakeHttp((url) => (url.includes(S2) ? { status: 429, json: {} } : { status: 200, json: crossrefJson }));
+  expect(await new CitationResolver(http, { arxiv: "2401.04088" }).resolve(entryHe)).toMatchObject({ source: "crossref", degraded: true });
+  const ok = fakeHttp((url) => (url.includes(S2) ? { status: 200, json: { data: [] } } : { status: 200, json: crossrefJson }));
+  expect((await new CitationResolver(ok, { arxiv: "2401.04088" }).resolve(entryHe)).degraded).toBeUndefined();
 });

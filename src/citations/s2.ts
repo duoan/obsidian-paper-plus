@@ -21,18 +21,22 @@ interface S2Raw {
 
 const FIELDS = "title,externalIds,url,year,authors,abstract";
 
-/** The open paper's reference list from Semantic Scholar; [] on any failure (rate limit, offline, unknown paper). */
-export async function fetchReferences(http: Http, paper: { arxiv?: string; doi?: string }, apiKey?: string): Promise<S2Paper[]> {
+/**
+ * The open paper's reference list from Semantic Scholar: [] when S2 doesn't know the paper (404),
+ * null when the lookup failed (rate limit, server error, offline), so the caller can try again later.
+ */
+export async function fetchReferences(http: Http, paper: { arxiv?: string; doi?: string }, apiKey?: string): Promise<S2Paper[] | null> {
   const id = paper.arxiv ? `ARXIV:${paper.arxiv}` : paper.doi ? `DOI:${paper.doi}` : null;
   if (!id) return [];
   const url = `https://api.semanticscholar.org/graph/v1/paper/${encodeURI(id)}/references?fields=${FIELDS}&limit=1000`;
   try {
     const res = await http.getJson(url, apiKey ? { "x-api-key": apiKey } : undefined);
-    if (res.status !== 200) return [];
+    if (res.status === 404) return [];
+    if (res.status !== 200) return null;
     const rows = (res.json as { data?: Array<{ citedPaper?: S2Raw | null }> } | null)?.data ?? [];
     return rows.flatMap(({ citedPaper: p }) => (p?.title ? [toPaper(p, p.title)] : []));
   } catch {
-    return [];
+    return null;
   }
 }
 
