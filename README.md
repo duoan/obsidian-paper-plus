@@ -43,6 +43,12 @@ The toolbar's second group holds four tools. Click one to pick it; click it agai
 - **Laser pointer** leaves a red trail that fades after a moment. Nothing is saved, so it's handy when presenting a paper.
 - While a tool is on, the mouse belongs to it: text selection, links and annotation clicks come back when you put the tool down. A tap draws a dot.
 - Strokes are stored in PDF coordinates, so they stay sharp and in place at any zoom. In dark pages the highlighter blends so the text stays readable.
+- On iPad, Apple Pencil draws and fingers keep scrolling, even with a tool on. While a stroke is in progress, a palm resting on the screen doesn't move the page. If the Pencil writes text instead of drawing, turn off Scribble in the iPad's Settings → Apple Pencil.
+
+### Touch
+- Pinch with two fingers to zoom; it centers on your fingers.
+- Select text with the iOS selection handles: the highlight bar appears under the selection and follows it as you drag the handles.
+- On a phone the toolbar is a single row that scrolls sideways.
 
 ### Library
 Paper Plus keeps one note per paper, linked to its PDF, its references and its concepts, so the graph view shows how your papers connect.
@@ -125,7 +131,7 @@ Paper Plus isn't in the community plugin list yet. To install it by hand, downlo
 
 - Citation detection needs the PDF's internal links. LaTeX papers built with `hyperref` have them, as do most arXiv PDFs. Scanned PDFs, and PDFs without links, behave like a plain reader.
 - No OCR for scanned PDFs.
-- On iPad, Apple Pencil drawing (and keeping fingers for scrolling) comes with the iPad adaptation; until then the ink tools are tuned for mouse and trackpad.
+- Apple Pencil's double-tap and squeeze aren't available to plugins, so switching to the eraser is done on the toolbar.
 
 ## Development
 
