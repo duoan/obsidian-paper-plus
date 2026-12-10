@@ -273,3 +273,8 @@ Plan: `docs/superpowers/plans/2026-12-10-p6-ipad.md`
 - Final: minor (deferred): scope.ts mis-scopes compound body-class selectors (.theme-dark.is-mobile .x, body.is-phone .x); none are used.
 - Final: minor (deferred): the Scribble note is in the README only, not the settings page (Task 5 ruling; Platform.isIosApp would answer the Mac concern).
 - Final: minor (deferred): scripts/ isn't linted, and nothing declares Node ≥ 22.18 for node scripts/*.ts (engines or .nvmrc).
+
+
+## After P6
+
+- 2026-12-10: Decision (owner): Paper Plus is desktop only; iPad is dropped. The manifest says isDesktopOnly, as Obsidian requires of a plugin that uses Node APIs (the local-agent summary route). Removed: the summary route's iPad branch, iPad text in settings and README, iOS-only CSS, the mobile canvas limit, and docs/ipad-checklist.md (never run on a device). Kept: pen, touch and pinch handling, which also serve desktop touchscreens and drawing tablets, and the P6 plan as a record.
