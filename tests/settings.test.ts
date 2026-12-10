@@ -25,5 +25,12 @@ test("DEFAULT_SETTINGS match the spec defaults", () => {
     darkMode: "auto",
     citationClick: "browser",
     originalColorPaths: [],
+    s2ApiKeySecret: "",
   });
+});
+
+test("mergeSettings keeps the S2 secret reference (a name, never the key)", () => {
+  expect(mergeSettings({}).s2ApiKeySecret).toBe("");
+  expect(mergeSettings({ s2ApiKeySecret: "semantic-scholar" }).s2ApiKeySecret).toBe("semantic-scholar");
+  expect(mergeSettings({ s2ApiKeySecret: 42 }).s2ApiKeySecret).toBe("");
 });

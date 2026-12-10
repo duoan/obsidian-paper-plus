@@ -6,6 +6,8 @@ export interface PaperPlusSettings {
   darkMode: DarkMode;
   citationClick: CitationClick;
   originalColorPaths: string[];
+  /** Name of the Semantic Scholar key in Obsidian's secret storage (the key itself never enters data.json). */
+  s2ApiKeySecret: string;
 }
 
 export const DEFAULT_SETTINGS: PaperPlusSettings = {
@@ -13,10 +15,8 @@ export const DEFAULT_SETTINGS: PaperPlusSettings = {
   darkMode: "auto",
   citationClick: "browser",
   originalColorPaths: [],
+  s2ApiKeySecret: "",
 };
-
-/** Secret id for the optional Semantic Scholar API key (kept in app.secretStorage, never in data.json). */
-export const S2_SECRET_ID = "paper-plus-s2-key";
 
 const DARK_MODES: readonly DarkMode[] = ["auto", "light", "dark"];
 const CITATION_CLICKS: readonly CitationClick[] = ["browser", "jump"];
@@ -35,5 +35,6 @@ export function mergeSettings(saved: unknown): PaperPlusSettings {
     originalColorPaths: Array.isArray(raw.originalColorPaths)
       ? raw.originalColorPaths.filter((p): p is string => typeof p === "string")
       : [],
+    s2ApiKeySecret: typeof raw.s2ApiKeySecret === "string" ? raw.s2ApiKeySecret : "",
   };
 }
