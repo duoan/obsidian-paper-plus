@@ -2,7 +2,7 @@ import type { PDFPageProxy, RenderTask } from "pdfjs-dist";
 import type PaperPlusPlugin from "../main";
 import type { PaperView } from "../reader/PaperView";
 import { destFromHref, type Dest } from "./click";
-import { placePreview, previewScroll, previewSize } from "./previewLayout";
+import { placePreview, previewArrow, previewScroll, previewSize } from "./previewLayout";
 
 const HOVER_DELAY_MS = 350;
 /** Time to move the pointer from the link onto the preview (to scroll it) before it closes. */
@@ -14,6 +14,8 @@ const CACHE_SIZE = 2;
 /** pdf.js page scale 1 is 72 dpi; the reader's scale is in CSS pixels (96 dpi). */
 const PDF_TO_CSS_UNITS = 96 / 72;
 const LINK_SELECTOR = ".annotationLayer .linkAnnotation > a[href^='#']";
+/** On the link while its preview is open. */
+const SHADED = "pp-link-previewing";
 
 export interface LinkTarget {
   page: number;
@@ -26,11 +28,14 @@ type Viewport = ReturnType<PDFPageProxy["getViewport"]>;
 
 /**
  * Zotero-style link preview: resting the mouse on a link inside the paper (a citation, "Table 3", a section) shows the
- * page where it goes, at the reader's zoom and colours, in a small window that scrolls. Mouse only; nothing in it to
- * click, and clicking the link still does what it always does.
+ * page where it goes, at the reader's zoom and colours, in a small window that scrolls. While it's open the link is
+ * shaded and an arrow on the window points at it. Mouse only; nothing in it to click, and clicking the link still does
+ * what it always does.
  */
 export class LinkPreview {
   private el: HTMLDivElement | null = null;
+  private arrow: HTMLDivElement | null = null;
+  private shaded: HTMLElement | null = null;
   private shownHref: string | null = null;
   private showTimer: number | undefined;
   private hideTimer: number | undefined;
@@ -83,8 +88,16 @@ export class LinkPreview {
     window.clearTimeout(this.hideTimer);
     this.task?.cancel();
     this.task = null;
+    this.clearShown();
+  }
+
+  private clearShown(): void {
     this.el?.remove();
+    this.arrow?.remove();
+    this.shaded?.removeClass(SHADED);
     this.el = null;
+    this.arrow = null;
+    this.shaded = null;
     this.shownHref = null;
   }
 
@@ -186,7 +199,9 @@ export class LinkPreview {
     const a = anchor.getBoundingClientRect();
     const page = { width: viewport.width, height: viewport.height };
     const size = previewSize(page, host);
-    const pos = placePreview({ left: a.left - host.left, top: a.top - host.top, width: a.width, height: a.height }, host, size);
+    const link = { left: a.left - host.left, top: a.top - host.top, width: a.width, height: a.height };
+    const pos = placePreview(link, host, size);
+    const arrowAt = previewArrow(link, { left: pos.left, top: pos.top, ...size }, pos.side);
     const [x, y] = viewport.convertToViewportPoint(target.left ?? 0, target.top ?? 0) as [number, number];
     const scroll = previewScroll({ x: target.left === null ? null : x, y: target.top === null ? null : y }, page, size);
 
@@ -200,10 +215,16 @@ export class LinkPreview {
     box.appendChild(canvas);
     box.addEventListener("pointerenter", () => window.clearTimeout(this.hideTimer));
     box.addEventListener("pointerleave", () => this.scheduleHide());
-    this.el?.remove();
+    this.clearShown();
     this.view.contentEl.appendChild(box);
     box.scrollTop = scroll.top;
     box.scrollLeft = scroll.left;
+    if (arrowAt) {
+      this.arrow = this.view.contentEl.createDiv({ cls: "pp-link-preview-arrow", attr: { "data-side": pos.side } });
+      this.arrow.setCssProps({ "--pp-arrow-left": `${arrowAt.left}px`, "--pp-arrow-top": `${arrowAt.top}px` });
+    }
+    this.shaded = anchor.parentElement;
+    this.shaded?.addClass(SHADED);
     this.el = box;
     this.shownHref = href;
   }

@@ -486,7 +486,7 @@
   overflow: auto;
   overscroll-behavior: contain;
   background-color: var(--background-primary);
-  border: 1px solid var(--background-modifier-border);
+  border: 1px solid var(--background-modifier-border-hover);
   border-radius: var(--radius-m);
   box-shadow: var(--shadow-l);
 }
@@ -495,4 +495,47 @@
   display: block;
   width: var(--pp-preview-page-width);
   height: var(--pp-preview-page-height);
+}
+
+/* While a link's preview is open, the link is shaded and an arrow on the preview points at it. (Comes after the rule
+   that keeps a hovered link plain, and matches it while hovered too.) */
+.pp-container .pdfViewer .annotationLayer .linkAnnotation.pp-link-previewing,
+.pp-container .pdfViewer .annotationLayer .linkAnnotation.pp-link-previewing:hover {
+  background-color: var(--text-selection);
+  border-radius: 2px;
+}
+
+.pp-link-preview-arrow {
+  position: absolute;
+  z-index: var(--layer-popover);
+  left: var(--pp-arrow-left, 0);
+  top: var(--pp-arrow-top, 0);
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  box-sizing: border-box;
+  background-color: var(--background-primary);
+  border: 1px solid transparent;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+
+.pp-link-preview-arrow[data-side="right"] {
+  border-left-color: var(--background-modifier-border-hover);
+  border-bottom-color: var(--background-modifier-border-hover);
+}
+
+.pp-link-preview-arrow[data-side="left"] {
+  border-top-color: var(--background-modifier-border-hover);
+  border-right-color: var(--background-modifier-border-hover);
+}
+
+.pp-link-preview-arrow[data-side="below"] {
+  border-top-color: var(--background-modifier-border-hover);
+  border-left-color: var(--background-modifier-border-hover);
+}
+
+.pp-link-preview-arrow[data-side="above"] {
+  border-bottom-color: var(--background-modifier-border-hover);
+  border-right-color: var(--background-modifier-border-hover);
 }
