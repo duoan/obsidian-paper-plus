@@ -26,6 +26,10 @@ export const S = {
     `Exported ${n} annotation${n === 1 ? "" : "s"} to ${path}.` +
     (skipped ? ` ${skipped} on pages this PDF doesn't have were left out.` : ""),
   exportPassword: "This PDF needs a password to open, so Paper Plus can't write a copy of it.",
+  exportNonePlaced: (n: number) =>
+    `None of this paper's ${n} annotations and strokes are on a page this PDF has, so no copy was written and any earlier copy is unchanged. The PDF may have been replaced by a different one.`,
+  exportWriteFailed: (path: string, why: string) => `Paper Plus couldn't save ${path}: ${why}`,
+  exportDataUnreadable: (why: string) => `Paper Plus couldn't read this paper's annotation data: ${why}`,
   exportUnreadable: (why: string) => `Paper Plus couldn't read this PDF: ${why}`,
   toolbarBack: "Back",
   toolbarForward: "Forward",

@@ -3,7 +3,8 @@ import { claudeClient } from "./ai/client";
 import { MarkdownView, Notice, Platform, Plugin, requestUrl, TFile } from "obsidian";
 import { requestUrlFetch } from "./ai/fetch";
 import { annotatedPath, isAnnotatedCopy } from "./export/name";
-import { ExportError, exportAnnotatedPdf } from "./export/pdf";
+import { exportFailureMessage, exportOutcome } from "./export/outcome";
+import { exportAnnotatedPdf } from "./export/pdf";
 import { canonicalKeywords, mergeKeywordLinks, summarizePaper, SummaryError, summaryMarkdown, type SummaryFailure } from "./ai/summary";
 import { pdfForKey, pdfLink, registerAnnotationsBlock } from "./annotations/codeBlock";
 import { PaperStores } from "./store/paperStores";
@@ -363,12 +364,15 @@ export default class PaperPlusPlugin extends Plugin {
 
   /** Write the paper's annotations and ink into `<pdf>.annotated.pdf`, replacing an earlier export. */
   async exportAnnotated({ key, pdf }: { key: string; pdf: TFile }): Promise<void> {
-    const annotationStore = await this.stores.acquire("annotations", key);
-    const inkStore = await this.stores.acquire("ink", key);
-    const annotations = annotationStore.all();
-    const strokes = inkStore.all();
-    await this.stores.release("annotations", key);
-    await this.stores.release("ink", key);
+    const path = annotatedPath(pdf.path);
+    let records;
+    try {
+      records = await this.exportRecords(key);
+    } catch (e) {
+      new Notice(exportFailureMessage(e, "data", path), 15000);
+      return;
+    }
+    const { annotations, strokes } = records;
     if (annotations.length === 0 && strokes.length === 0) {
       new Notice(S.exportNothing);
       return;
@@ -378,17 +382,34 @@ export default class PaperPlusPlugin extends Plugin {
       notice.setMessage(message);
       window.setTimeout(() => notice.hide(), ms);
     };
+    let stage: "read" | "write" = "read";
     try {
       const result = await exportAnnotatedPdf(await this.app.vault.readBinary(pdf), annotations, strokes);
+      const outcome = exportOutcome(result, path);
+      if (!outcome.write) return finish(outcome.message, 15000);
+      stage = "write";
       const bytes = result.bytes.buffer.slice(result.bytes.byteOffset, result.bytes.byteOffset + result.bytes.byteLength) as ArrayBuffer;
-      const path = annotatedPath(pdf.path);
       const existing = this.app.vault.getFileByPath(path);
       if (existing) await this.app.vault.modifyBinary(existing, bytes);
       else await this.app.vault.createBinary(path, bytes);
-      finish(S.exported(result.written, path, result.skipped), 8000);
+      finish(outcome.message, 8000);
     } catch (e) {
-      if (e instanceof ExportError) finish(e.reason === "password" ? S.exportPassword : S.exportUnreadable(e.message), 15000);
-      else finish(S.exportUnreadable(e instanceof Error ? e.message : String(e)), 15000);
+      finish(exportFailureMessage(e, stage, path), 15000);
+    }
+  }
+
+  /** The paper's live annotations and strokes; each store is released even when the other fails to load. */
+  private async exportRecords(key: string) {
+    const annotationStore = await this.stores.acquire("annotations", key);
+    try {
+      const inkStore = await this.stores.acquire("ink", key);
+      try {
+        return { annotations: annotationStore.all(), strokes: inkStore.all() };
+      } finally {
+        await this.stores.release("ink", key);
+      }
+    } finally {
+      await this.stores.release("annotations", key);
     }
   }
 
