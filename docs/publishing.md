@@ -67,7 +67,7 @@
 | 设置页接入声明式设置 API（`getSettingDefinitions()`，Obsidian 1.13+） | ⚠：没接，ESLint 的那条警告就是这个。不影响上架，但 1.13 及以后的设置搜索里搜不到 Paper Plus 的设置项 |
 | `minAppVersion` 合适 | ⚠：写的是 1.11.4（secret storage 从这个版本开始有），但只在 1.15.1 上测过。要么在 1.11.4 上测一遍，要么提到实际测过的最低版本 |
 | 平台 | ⚠：只在 macOS 上测过。Windows 和 Linux 应该能用（agent 路线对 Windows 的路径做了处理），但没测过，README 里写明了 |
-| Claude 总结真实可用 | ⚠：Codex 和 Antigravity 已经各真实跑通过一次；Claude 这条路还没有拿到过真实结果（本机 Claude Code 的账户余额不足） |
+| Claude 总结真实可用 | ⚠：Codex 和 Antigravity 已经各真实跑通过一次；Claude 这条路还没有拿到过真实结果。原因不是账户：你是 Max 订阅，但本机的 `claude` 命令行登录时用的是 Console 的 API key（`claude auth status` 显示 `api_key`），按 API 计费，而那个 API 账户没有预付额度。用 `claude auth login --claudeai` 换成订阅后再测 |
 | README 有演示 | ✓：`docs/demo.gif`（40 秒，0.9 MB） |
 | 仓库公开，或者走"私有源码" | ✗：现在是私有仓库。见第 3 节决定 1 |
 
