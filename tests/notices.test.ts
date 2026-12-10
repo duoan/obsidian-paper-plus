@@ -37,3 +37,9 @@ test("noticesComment: the notices as one preserved comment that text inside can'
   expect(c.indexOf("*/")).toBe(c.length - 3);
   expect(c).toContain("Copyright (c) A *\\/ B");
 });
+
+test("renderNotices: license texts with Windows line endings come out with LF, so every build writes the same file", () => {
+  const md = renderNotices([{ name: "x", version: "1.0.0", license: "MIT", text: "line one\r\nline two\rline three" }]);
+  expect(md).not.toContain("\r");
+  expect(md).toContain("line one\nline two\nline three");
+});

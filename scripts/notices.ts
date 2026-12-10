@@ -52,7 +52,7 @@ export function renderNotices(notices: Notice[]): string {
     ...notices.map((n) => `- ${n.name} ${n.version} (${n.license})`),
     "",
   ];
-  const body = notices.flatMap((n) => [`## ${n.name} ${n.version}`, "", `License: ${n.license}`, "", "```text", n.text || `The package ships no license file. Its package.json declares ${n.license}: https://spdx.org/licenses/${n.license}.html`, "```", ""]);
+  const body = notices.flatMap((n) => [`## ${n.name} ${n.version}`, "", `License: ${n.license}`, "", "```text", n.text.replace(/\r\n?/g, "\n") || `The package ships no license file. Its package.json declares ${n.license}: https://spdx.org/licenses/${n.license}.html`, "```", ""]);
   return [...head, ...body].join("\n");
 }
 
