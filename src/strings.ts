@@ -55,4 +55,11 @@ export const S = {
   editorCopyLink: "Copy link to this annotation",
   editorDelete: "Delete",
   linkCopied: "Link copied",
+  noteCreated: (name: string) => `Created paper note "${name}"`,
+  blockNoAnnotations: "No annotations yet.",
+  blockNoKey: "This note has no pp-key, so Paper Plus doesn't know which paper it is.",
+  blockUnknown: "Unknown paper-plus block. Try \"annotations\".",
+  annotationsCopied: "Annotations copied as markdown",
+  commandCopyAnnotations: "Copy annotations as markdown",
+  commandOpenPaperNote: "Open paper note",
 } as const;

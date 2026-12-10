@@ -1,4 +1,9 @@
-import { Platform, Plugin, TFile } from "obsidian";
+import { MarkdownView, Notice, Platform, Plugin, TFile } from "obsidian";
+import { pdfForKey, pdfLink, registerAnnotationsBlock } from "./annotations/codeBlock";
+import { AnnotationStores } from "./annotations/stores";
+import { annotationsToMarkdown } from "./annotations/summary";
+import { paperNoteKey } from "./library/frontmatter";
+import { ensurePaperNote } from "./library/paperNote";
 import { PaperView, VIEW_TYPE } from "./reader/PaperView";
 import { getPdfjs, type PdfjsBundle } from "./reader/pdfjs";
 import { installOpenRedirect, openWithDefaultViewer } from "./reader/redirect";
@@ -13,6 +18,8 @@ export default class PaperPlusPlugin extends Plugin {
   debugGetPdfjs?: () => PdfjsBundle;
   /** This device's id; names the annotation/ink files this device writes. */
   deviceId = "";
+  /** Shared per-paper annotation stores (PDF views and note blocks). */
+  readonly annotationStores = new AnnotationStores(this);
 
   async onload(): Promise<void> {
     this.settings = mergeSettings(await this.loadData());
@@ -32,6 +39,28 @@ export default class PaperPlusPlugin extends Plugin {
       }
     });
 
+    registerAnnotationsBlock(this);
+    this.addCommand({
+      id: "copy-annotations-markdown",
+      name: S.commandCopyAnnotations,
+      checkCallback: (checking) => {
+        const target = this.annotationTarget();
+        if (!target) return false;
+        if (!checking) void this.copyAnnotations(target.key, target.sourcePath);
+        return true;
+      },
+    });
+    this.addCommand({
+      id: "open-paper-note",
+      name: S.commandOpenPaperNote,
+      checkCallback: (checking) => {
+        const view = this.app.workspace.getActiveViewOfType(PaperView);
+        const key = view?.annotations?.paperKey;
+        if (!view?.file || !key) return false;
+        if (!checking) void this.openPaperNote(key, view.file);
+        return true;
+      },
+    });
     this.addCommand({
       id: "highlight-selection",
       name: S.commandHighlight,
@@ -65,6 +94,37 @@ export default class PaperPlusPlugin extends Plugin {
         );
       }),
     );
+  }
+
+  onunload(): void {
+    void this.annotationStores.flushAll();
+  }
+
+  /** The paper whose annotations a command should use: the active PDF, or the active paper note. */
+  private annotationTarget(): { key: string; sourcePath: string } | null {
+    const view = this.app.workspace.getActiveViewOfType(PaperView);
+    // Links are made relative to the vault root: relative to the PDF itself they would collapse to "#page=…".
+    if (view?.annotations?.paperKey && view.file) return { key: view.annotations.paperKey, sourcePath: "" };
+    const note = this.app.workspace.getActiveViewOfType(MarkdownView)?.file;
+    const key = note ? paperNoteKey(this.app.metadataCache.getFileCache(note)?.frontmatter) : null;
+    return note && key ? { key, sourcePath: note.path } : null;
+  }
+
+  private async copyAnnotations(key: string, sourcePath: string): Promise<void> {
+    const store = await this.annotationStores.acquire(key);
+    try {
+      const pdf = pdfForKey(this, key, sourcePath);
+      const md = annotationsToMarkdown(store.all(), { link: (a) => pdfLink(this, pdf, sourcePath, a) });
+      await navigator.clipboard.writeText(md);
+      new Notice(md ? S.annotationsCopied : S.blockNoAnnotations);
+    } finally {
+      await this.annotationStores.release(key);
+    }
+  }
+
+  private async openPaperNote(key: string, pdf: TFile): Promise<void> {
+    const note = await ensurePaperNote(this.app, this.settings, key, pdf, pdf.basename);
+    await this.app.workspace.getLeaf("tab").openFile(note);
   }
 
   /** checkCallback helper: available when the active Paper Plus view has a text selection. */

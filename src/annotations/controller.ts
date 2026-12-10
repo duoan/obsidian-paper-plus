@@ -1,17 +1,15 @@
-import type { TFile } from "obsidian";
+import { Notice, type TFile } from "obsidian";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import type PaperPlusPlugin from "../main";
-import { findNoteForPdf } from "../library/paperNote";
+import { ensurePaperNote, findNoteForPdf, findPaperNote } from "../library/paperNote";
 import { identifyDocument } from "../reader/identify";
 import type { PaperView } from "../reader/PaperView";
 import { newId } from "../store/log";
 import { paperKeyFor } from "../store/paperKey";
-import { RecordStore } from "../store/recordStore";
-import { obsidianVaultIO } from "../store/vaultIO";
-import { decodeAnnotations, encodeAnnotations } from "./codec";
-import { colorName } from "./colors";
+import type { RecordStore } from "../store/recordStore";
+import { S } from "../strings";
 import { AnnotationEditor } from "./editor";
-import { hitTest, pdfPointFromFraction, type Viewport } from "./geometry";
+import { fractionsFromPdfRect, hitTest, pdfPointFromFraction, type Viewport } from "./geometry";
 import { annotationLayer, drawAnnotations } from "./layer";
 import type { Annotation, AnnotationKind } from "./model";
 import { currentRange, selectionByPage, SelectionBar } from "./selection";
@@ -34,6 +32,10 @@ export class AnnotationController {
   noteTool = false;
   private token = 0;
   private down: { x: number; y: number } | null = null;
+  private doc: PDFDocumentProxy | null = null;
+  private pendingFocus: string | null = null;
+  private flash: { id: string; until: number } | null = null;
+  private creatingNote: Promise<unknown> | null = null;
   private unsubscribe: (() => void) | null = null;
   /** Hooks for later features (editor, notes) to react to created annotations. */
   onCreated: ((created: Annotation[], opts: { comment: boolean }) => void) | null = null;
@@ -59,6 +61,7 @@ export class AnnotationController {
     this.onCreated = (created, opts) => {
       const first = created[0];
       if (opts.comment && first) this.showEditorFor(first, { focus: true });
+      void this.ensureNote();
     };
     view.registerDomEvent(view.container, "pointerdown", (e) => {
       this.down = { x: e.clientX, y: e.clientY };
@@ -182,22 +185,57 @@ export class AnnotationController {
     const token = ++this.token;
     const key = findNoteForPdf(this.plugin.app, file)?.key ?? paperKeyFor(await identifyDocument(doc, file.name), file.name);
     if (token !== this.token) return;
-    const store = new RecordStore<Annotation>(obsidianVaultIO(this.plugin.app), `${this.plugin.settings.dataFolder}/${key}`, "annotations", this.plugin.deviceId, {
-      encode: (records) =>
-        encodeAnnotations(records, {
-          pdfPath: this.view.file?.path ?? file.path,
-          paperKey: key,
-          deviceId: this.plugin.deviceId,
-          colorName: (hex) => colorName(hex, this.plugin.settings.palette),
-        }),
-      decode: decodeAnnotations,
-    });
-    await store.load();
-    if (token !== this.token) return;
+    const store = await this.plugin.annotationStores.acquire(key, file.path);
+    if (token !== this.token) {
+      void this.plugin.annotationStores.release(key);
+      return;
+    }
+    this.doc = doc;
     this.store = store;
     this.paperKey = key;
     this.unsubscribe = store.onChange(() => this.redrawAll());
     this.redrawAll();
+    if (this.pendingFocus) {
+      const id = this.pendingFocus;
+      this.pendingFocus = null;
+      this.view.onDocumentReady(() => this.focus(id));
+    }
+  }
+
+  /** Scroll an annotation into view (a third down the viewport) and flash it; waits for loading if needed. */
+  focus(id: string): void {
+    const a = this.store?.get(id);
+    if (!this.store) {
+      this.pendingFocus = id;
+      return;
+    }
+    const pv = a ? this.pageView(a.page) : undefined;
+    const rect = a?.rects[0];
+    if (!a || !pv?.div || !pv.viewport || !rect) return;
+    const f = fractionsFromPdfRect(rect, pv.viewport);
+    this.view.container.scrollTop = pv.div.offsetTop + f.top * pv.div.offsetHeight - this.view.container.clientHeight / 3;
+    this.flash = { id, until: Date.now() + 1500 };
+    this.drawPage(a.page);
+  }
+
+  /** Create the paper note on first annotation if there isn't one. */
+  private async ensureNote(): Promise<void> {
+    const key = this.paperKey;
+    const file = this.view.file;
+    if (!key || !file || this.creatingNote || findPaperNote(this.plugin.app, key)) return;
+    this.creatingNote = (async () => {
+      let title = file.basename;
+      try {
+        const info = (await this.doc?.getMetadata())?.info as Record<string, unknown> | undefined;
+        if (typeof info?.Title === "string" && info.Title.trim().length > 3) title = info.Title.trim();
+      } catch {
+        // keep the file name
+      }
+      const note = await ensurePaperNote(this.plugin.app, this.plugin.settings, key, file, title);
+      new Notice(S.noteCreated(note.basename));
+    })().catch((e) => console.error("Paper Plus: could not create the paper note", e));
+    await this.creatingNote;
+    this.creatingNote = null;
   }
 
   /** Save pending edits and forget the document. */
@@ -209,10 +247,11 @@ export class AnnotationController {
     this.editor.hide();
     this.history.clear();
     if (this.noteTool) this.setNoteTool(false);
-    const store = this.store;
+    const key = this.paperKey;
     this.store = null;
     this.paperKey = null;
-    await store?.flush();
+    this.doc = null;
+    if (key) await this.plugin.annotationStores.release(key);
   }
 
   all(): Annotation[] {
@@ -268,5 +307,9 @@ export class AnnotationController {
     const pv = this.pageView(page);
     if (!pv?.div || !pv.viewport) return;
     drawAnnotations(pv.div, pv.viewport, annotations, (a, el) => this.onNoteClick?.(a, el));
+    const flash = this.flash;
+    if (flash && Date.now() < flash.until) {
+      pv.div.querySelectorAll(`[data-ann-id="${flash.id}"]`).forEach((el) => el.addClass("is-flash"));
+    }
   }
 }

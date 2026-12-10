@@ -12,3 +12,9 @@ export function frontmatterKey(value: unknown): string | null {
   if (typeof value === "number" && Number.isFinite(value)) return String(value);
   return null;
 }
+
+/** The pp-key of a paper note; null for other notes and for Paper Plus's own data files (they carry pp-data). */
+export function paperNoteKey(frontmatter: Record<string, unknown> | undefined): string | null {
+  if (!frontmatter || frontmatter["pp-data"] !== undefined) return null;
+  return frontmatterKey(frontmatter["pp-key"]);
+}

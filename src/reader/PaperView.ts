@@ -198,10 +198,12 @@ export class PaperView extends FileView {
   setEphemeralState(state: unknown): void {
     super.setEphemeralState(state);
     const subpath = (state as { subpath?: unknown } | null)?.subpath;
-    const { page } = parseSubpath(typeof subpath === "string" ? subpath : undefined);
-    if (page === undefined) return;
-    if (this.ready) this.goToPage(page);
-    else this.pendingPage = page;
+    const { page, ann } = parseSubpath(typeof subpath === "string" ? subpath : undefined);
+    if (page !== undefined) {
+      if (this.ready) this.goToPage(page);
+      else this.pendingPage = page;
+    }
+    if (ann) this.onDocumentReady(() => this.annotations?.focus(ann));
   }
 
   onResize(): void {
