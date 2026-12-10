@@ -1,6 +1,21 @@
 export type DarkMode = "auto" | "light" | "dark";
 export type CitationClick = "browser" | "jump";
 
+export interface PaletteColor {
+  /** CSS hex color. */
+  color: string;
+  /** Optional meaning, e.g. "Key idea"; shown instead of the color word. */
+  name: string;
+}
+
+export const DEFAULT_PALETTE: readonly PaletteColor[] = [
+  { color: "#ffd400", name: "" },
+  { color: "#ff6666", name: "" },
+  { color: "#5fb236", name: "" },
+  { color: "#2ea8e5", name: "" },
+  { color: "#a28ae5", name: "" },
+];
+
 export interface PaperPlusSettings {
   openPdfsInPaperPlus: boolean;
   darkMode: DarkMode;
@@ -8,6 +23,11 @@ export interface PaperPlusSettings {
   originalColorPaths: string[];
   /** Name of the Semantic Scholar key in Obsidian's secret storage (the key itself never enters data.json). */
   s2ApiKeySecret: string;
+  /** Per-paper annotation/ink logs live in <dataFolder>/<paperKey>/. */
+  dataFolder: string;
+  /** Where paper notes are created. */
+  notesFolder: string;
+  palette: PaletteColor[];
 }
 
 export const DEFAULT_SETTINGS: PaperPlusSettings = {
@@ -16,10 +36,28 @@ export const DEFAULT_SETTINGS: PaperPlusSettings = {
   citationClick: "browser",
   originalColorPaths: [],
   s2ApiKeySecret: "",
+  dataFolder: "Papers/_data",
+  notesFolder: "Papers",
+  palette: DEFAULT_PALETTE.map((c) => ({ ...c })),
 };
 
 const DARK_MODES: readonly DarkMode[] = ["auto", "light", "dark"];
 const CITATION_CLICKS: readonly CitationClick[] = ["browser", "jump"];
+
+function folder(value: unknown, fallback: string): string {
+  if (typeof value !== "string") return fallback;
+  const trimmed = value.trim().replace(/^\/+|\/+$/g, "");
+  return trimmed || fallback;
+}
+
+function palette(value: unknown): PaletteColor[] {
+  const saved = Array.isArray(value) ? (value as unknown[]) : [];
+  return DEFAULT_PALETTE.map((fallback, i) => {
+    const c = saved[i] as { color?: unknown; name?: unknown } | undefined;
+    const ok = c && typeof c.color === "string" && /^#[0-9a-f]{6}$/i.test(c.color) && typeof c.name === "string";
+    return ok ? { color: (c.color as string).toLowerCase(), name: c.name as string } : { ...fallback };
+  });
+}
 
 function pick<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
   return typeof value === "string" && (allowed as readonly string[]).includes(value) ? (value as T) : fallback;
@@ -36,5 +74,8 @@ export function mergeSettings(saved: unknown): PaperPlusSettings {
       ? raw.originalColorPaths.filter((p): p is string => typeof p === "string")
       : [],
     s2ApiKeySecret: typeof raw.s2ApiKeySecret === "string" ? raw.s2ApiKeySecret : "",
+    dataFolder: folder(raw.dataFolder, DEFAULT_SETTINGS.dataFolder),
+    notesFolder: folder(raw.notesFolder, DEFAULT_SETTINGS.notesFolder),
+    palette: palette(raw.palette),
   };
 }

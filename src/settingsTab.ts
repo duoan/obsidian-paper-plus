@@ -59,5 +59,46 @@ export class PaperPlusSettingTab extends PluginSettingTab {
           this.plugin.resetCitations();
         }),
       );
+
+    new Setting(containerEl)
+      .setName(S.settingNotesFolder)
+      .setDesc(S.settingNotesFolderDesc)
+      .addText((t) =>
+        t.setValue(this.plugin.settings.notesFolder).onChange(async (v) => {
+          this.plugin.settings.notesFolder = v.trim().replace(/^\/+|\/+$/g, "") || "Papers";
+          await this.plugin.saveSettings();
+        }),
+      );
+
+    new Setting(containerEl)
+      .setName(S.settingDataFolder)
+      .setDesc(S.settingDataFolderDesc)
+      .addText((t) =>
+        t.setValue(this.plugin.settings.dataFolder).onChange(async (v) => {
+          this.plugin.settings.dataFolder = v.trim().replace(/^\/+|\/+$/g, "") || "Papers/_data";
+          await this.plugin.saveSettings();
+        }),
+      );
+
+    new Setting(containerEl).setName(S.settingPalette).setDesc(S.settingPaletteDesc).setHeading();
+    this.plugin.settings.palette.forEach((entry, i) => {
+      new Setting(containerEl)
+        .setName(`${S.paletteColor} ${i + 1}`)
+        .addColorPicker((c) =>
+          c.setValue(entry.color).onChange(async (v) => {
+            entry.color = v.toLowerCase();
+            await this.plugin.saveSettings();
+          }),
+        )
+        .addText((t) =>
+          t
+            .setPlaceholder(S.paletteName)
+            .setValue(entry.name)
+            .onChange(async (v) => {
+              entry.name = v;
+              await this.plugin.saveSettings();
+            }),
+        );
+    });
   }
 }

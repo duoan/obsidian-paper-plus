@@ -26,6 +26,15 @@ test("DEFAULT_SETTINGS match the spec defaults", () => {
     citationClick: "browser",
     originalColorPaths: [],
     s2ApiKeySecret: "",
+    dataFolder: "Papers/_data",
+    notesFolder: "Papers",
+    palette: [
+      { color: "#ffd400", name: "" },
+      { color: "#ff6666", name: "" },
+      { color: "#5fb236", name: "" },
+      { color: "#2ea8e5", name: "" },
+      { color: "#a28ae5", name: "" },
+    ],
   });
 });
 
@@ -33,4 +42,14 @@ test("mergeSettings keeps the S2 secret reference (a name, never the key)", () =
   expect(mergeSettings({}).s2ApiKeySecret).toBe("");
   expect(mergeSettings({ s2ApiKeySecret: "semantic-scholar" }).s2ApiKeySecret).toBe("semantic-scholar");
   expect(mergeSettings({ s2ApiKeySecret: 42 }).s2ApiKeySecret).toBe("");
+});
+
+test("mergeSettings validates folders and the 5-color palette", () => {
+  expect(mergeSettings({ dataFolder: "  Research/_pp/ ", notesFolder: "" }).dataFolder).toBe("Research/_pp");
+  expect(mergeSettings({ notesFolder: "" }).notesFolder).toBe("Papers");
+  const palette = mergeSettings({ palette: [{ color: "#123456", name: "Key idea" }, { color: "red", name: 3 }] }).palette;
+  expect(palette).toHaveLength(5);
+  expect(palette[0]).toEqual({ color: "#123456", name: "Key idea" });
+  expect(palette[1]).toEqual({ color: "#ff6666", name: "" });
+  expect(palette[4]).toEqual({ color: "#a28ae5", name: "" });
 });

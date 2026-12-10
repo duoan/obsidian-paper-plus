@@ -1,6 +1,7 @@
 import { FileView, Platform, TFile, type WorkspaceLeaf } from "obsidian";
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from "pdfjs-dist";
 import type { EventBus, PDFFindController, PDFViewer } from "pdfjs-dist/web/pdf_viewer.mjs";
+import { AnnotationController } from "../annotations/controller";
 import type { Dest } from "../citations/click";
 import { CitationController } from "../citations/controller";
 import { createCitationLinkService, type CitationLinkService } from "../citations/linkService";
@@ -34,6 +35,7 @@ export class PaperView extends FileView {
   /** Created in onload, so a view that is never loaded leaves no document listeners behind. */
   citations: CitationController | null = null;
   popover: CitationPopover | null = null;
+  annotations: AnnotationController | null = null;
 
   private readonly messageEl: HTMLDivElement;
   private loadingTask: PDFDocumentLoadingTask | null = null;
@@ -102,6 +104,8 @@ export class PaperView extends FileView {
     this.citations = new CitationController(this, this.plugin);
     this.citations.reset(this.pdfDocument);
     this.popover = new CitationPopover(this, this.citations);
+    this.annotations = new AnnotationController(this, this.plugin);
+    if (this.pdfDocument && this.file) void this.annotations.open(this.pdfDocument, this.file);
   }
 
   private onLinkDestination(dest: Dest): boolean {
@@ -154,6 +158,7 @@ export class PaperView extends FileView {
     this.pdfViewer.setDocument(doc);
     this.linkService.setDocument(doc, null);
     this.citations?.reset(doc);
+    void this.annotations?.open(doc, file);
   }
 
   async onUnloadFile(_file: TFile): Promise<void> {
@@ -165,6 +170,7 @@ export class PaperView extends FileView {
     this.pdfDocument = null;
     this.citations?.reset(null);
     this.popover?.hide();
+    await this.annotations?.close();
     this.history.clear();
     this.toolbar.documentChanged(null);
     const task = this.loadingTask;

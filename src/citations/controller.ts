@@ -2,12 +2,12 @@ import { Notice } from "obsidian";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import type PaperPlusPlugin from "../main";
 import { obsidianHttp, type Http } from "../net/http";
+import { identifyDocument } from "../reader/identify";
 import type { PaperView } from "../reader/PaperView";
 import { S } from "../strings";
 import { decideCitationClick, destPoint, type Dest } from "./click";
 import { findReferencesHeading, isCitationDestName, isInReferences } from "./detect";
 import { extractEntry } from "./extract";
-import { identifyPaper } from "./paperId";
 import { CitationResolver, type ResolvedCitation } from "./resolve";
 import { toItems, type TextItemLite } from "./types";
 
@@ -146,19 +146,7 @@ export class CitationController {
   }
 
   private async createResolver(): Promise<CitationResolver> {
-    const doc = this.requireDoc();
-    let firstPage = "";
-    let doi: string | undefined;
-    try {
-      firstPage = (await this.itemsOf(1)).map((i) => i.str).join(" ");
-      const meta = await doc.getMetadata();
-      const fromXmp: unknown = meta.metadata?.get("prism:doi");
-      const fromInfo = (meta.info as Record<string, unknown> | null)?.doi;
-      doi = typeof fromXmp === "string" ? fromXmp : typeof fromInfo === "string" ? fromInfo : undefined;
-    } catch {
-      // identify from the file name alone
-    }
-    const paper = identifyPaper(this.view.file?.name ?? "", firstPage, doi);
+    const paper = await identifyDocument(this.requireDoc(), this.view.file?.name ?? "");
     const secretName = this.plugin.settings.s2ApiKeySecret;
     const apiKey = secretName ? (this.plugin.app.secretStorage.getSecret(secretName) ?? undefined) : undefined;
     return new CitationResolver(this.http, paper, apiKey);
