@@ -117,6 +117,8 @@ export const S = {
   summaryBadKey: "Claude rejected the API key; check it in Paper Plus settings.",
   summaryRateLimited: "Claude is rate-limiting this key; try again in a minute.",
   settingAiHeading: "AI summary",
+  settingCitationsHeading: "Citations",
+  settingLibraryHeading: "Library",
   settingClaudeKey: "Claude API key",
   settingClaudeKeyDesc: "Kept in Obsidian's secret storage on this device, never in the plugin's settings file, so each device needs it once.",
   settingClaudeModel: "Model",
