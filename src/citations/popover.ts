@@ -1,6 +1,6 @@
 import type { PaperView } from "../reader/PaperView";
 import { S } from "../strings";
-import { destFromHref, type Dest } from "./click";
+import { destFromHref, dropInternalLinkTitles, type Dest } from "./click";
 import type { CitationController } from "./controller";
 
 const HOVER_DELAY_MS = 350;
@@ -8,6 +8,7 @@ const LONG_PRESS_MS = 500;
 const HIDE_GRACE_MS = 300;
 const ABSTRACT_CHARS = 300;
 const LINK_SELECTOR = ".annotationLayer .linkAnnotation > a[href^='#']";
+const TITLED_LINKS = ".annotationLayer .linkAnnotation > a[title]";
 
 /** Preview card for citations: hover on desktop, long-press with finger or pencil on iPad. */
 export class CitationPopover {
@@ -25,6 +26,13 @@ export class CitationPopover {
     private readonly citations: CitationController,
   ) {
     const container = view.container;
+    // No native tooltip over the card: pdf.js titles every internal link with its own text.
+    dropInternalLinkTitles(container.querySelectorAll(TITLED_LINKS));
+    const onLinks = ({ source }: { source: { div: HTMLElement } }): void => {
+      dropInternalLinkTitles(source.div.querySelectorAll(TITLED_LINKS));
+    };
+    view.eventBus.on("annotationlayerrendered", onLinks);
+    view.register(() => view.eventBus.off("annotationlayerrendered", onLinks));
     view.registerDomEvent(container, "mouseover", (e) => this.onMouseOver(e));
     view.registerDomEvent(container, "mouseout", (e) => this.onMouseOut(e));
     view.registerDomEvent(container, "pointerdown", (e) => this.onPointerDown(e));

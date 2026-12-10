@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { decideCitationClick, destFromHref, destPoint } from "../src/citations/click";
+import { decideCitationClick, destFromHref, destPoint, dropInternalLinkTitles } from "../src/citations/click";
 
 const none = { meta: false, ctrl: false };
 const mod = { meta: true, ctrl: false };
@@ -37,4 +37,26 @@ test("destPoint reads the target point for each destination type", () => {
   expect(destPoint([ref, { name: "FitBV" }, 40])).toEqual({ left: 40, top: null });
   expect(destPoint([ref, { name: "FitR" }, 10, 20, 300, 400])).toEqual({ left: 10, top: 400 });
   expect(destPoint([ref, { name: "Fit" }])).toEqual({ left: null, top: null });
+});
+
+/** Just enough of an <a> for dropInternalLinkTitles: its attributes. */
+function anchor(attrs: Record<string, string>) {
+  const map = new Map(Object.entries(attrs));
+  return { map, getAttribute: (n: string) => map.get(n) ?? null, removeAttribute: (n: string) => void map.delete(n) };
+}
+
+test("links inside the PDF lose the title pdf.js copies from the link's own text, which would cover the citation card", () => {
+  const cite = anchor({ href: "#cite.lepikhin2020gshard", title: "21" });
+  const section = anchor({ href: "#section.3", title: "3" });
+  const explicit = anchor({ href: "#%5B%7B%22num%22%3A12%7D%5D", title: "4" });
+  expect(dropInternalLinkTitles([cite, section, explicit])).toBe(3);
+  expect([cite, section, explicit].map((a) => a.map.has("title"))).toEqual([false, false, false]);
+  expect(cite.map.get("href")).toBe("#cite.lepikhin2020gshard");
+});
+
+test("links that leave the PDF keep their URL tooltip", () => {
+  const web = anchor({ href: "https://github.com/mistralai/mistral-src", title: "https://github.com/mistralai/mistral-src" });
+  const untitled = anchor({ href: "#cite.x" });
+  expect(dropInternalLinkTitles([web, untitled])).toBe(0);
+  expect(web.map.get("title")).toBe("https://github.com/mistralai/mistral-src");
 });

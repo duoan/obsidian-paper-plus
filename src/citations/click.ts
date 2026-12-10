@@ -35,6 +35,24 @@ export function destFromHref(href: string | null | undefined): Dest | null {
   return raw;
 }
 
+/**
+ * pdf.js gives every link inside the PDF a title copied from the text under it ("21" for a [21] citation), so the
+ * browser shows that text as a tooltip about a second into a hover, on top of the citation card. The text is already
+ * in the text layer beneath the link, so the title only duplicates it; links that leave the PDF keep their URL title.
+ * Returns how many titles were removed.
+ */
+export function dropInternalLinkTitles(
+  anchors: Iterable<{ getAttribute(name: string): string | null; removeAttribute(name: string): void }>,
+): number {
+  let dropped = 0;
+  for (const a of anchors) {
+    if (a.getAttribute("title") === null || !a.getAttribute("href")?.startsWith("#")) continue;
+    a.removeAttribute("title");
+    dropped++;
+  }
+  return dropped;
+}
+
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 
 /** The point an explicit destination targets, in PDF user space (null = not specified). */
