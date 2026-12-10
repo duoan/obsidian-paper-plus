@@ -37,7 +37,7 @@ export function destFromHref(href: string | null | undefined): Dest | null {
 
 /**
  * pdf.js gives every link inside the PDF a title copied from the text under it ("21" for a [21] citation), so the
- * browser shows that text as a tooltip about a second into a hover, on top of the citation card. The text is already
+ * browser shows that text as a tooltip about a second into a hover. The text is already
  * in the text layer beneath the link, so the title only duplicates it; links that leave the PDF keep their URL title.
  * Returns how many titles were removed.
  */

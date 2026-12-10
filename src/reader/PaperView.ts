@@ -5,7 +5,6 @@ import { AnnotationController } from "../annotations/controller";
 import type { Dest } from "../citations/click";
 import { CitationController } from "../citations/controller";
 import { createCitationLinkService, type CitationLinkService } from "../citations/linkService";
-import { CitationPopover } from "../citations/popover";
 import type PaperPlusPlugin from "../main";
 import { S } from "../strings";
 import { attachDarkRenderer, type DarkRenderer } from "../theme/darkRenderer";
@@ -40,7 +39,6 @@ export class PaperView extends FileView {
   readonly dark: DarkRenderer;
   /** Created in onload, so a view that is never loaded leaves no document listeners behind. */
   citations: CitationController | null = null;
-  popover: CitationPopover | null = null;
   annotations: AnnotationController | null = null;
   ink: InkController | null = null;
   inkTools: InkTools | null = null;
@@ -191,7 +189,6 @@ export class PaperView extends FileView {
     this.registerPinch();
     this.citations = new CitationController(this, this.plugin);
     this.citations.reset(this.pdfDocument);
-    this.popover = new CitationPopover(this, this.citations);
     this.annotations = new AnnotationController(this, this.plugin);
     this.ink = new InkController(this, this.plugin);
     this.inkTools = new InkTools(this, this.plugin);
@@ -270,7 +267,6 @@ export class PaperView extends FileView {
     this.linkService.setDocument(null, null);
     this.pdfDocument = null;
     this.citations?.reset(null);
-    this.popover?.hide();
     await Promise.all([this.annotations?.close(), this.ink?.close()]);
     this.history.clear();
     this.edits.clear();

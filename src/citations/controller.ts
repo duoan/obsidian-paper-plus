@@ -5,7 +5,7 @@ import { obsidianHttp, type Http } from "../net/http";
 import { identifyDocument } from "../reader/identify";
 import type { PaperView } from "../reader/PaperView";
 import { S } from "../strings";
-import { decideCitationClick, destPoint, type Dest } from "./click";
+import { decideCitationClick, destPoint, dropInternalLinkTitles, type Dest } from "./click";
 import { classifyNamedDest, destNames, findReferencesRegion, isCitationDestName, isInReferencesRegion, type RefRegion } from "./detect";
 import { extractEntry } from "./extract";
 import { CitationResolver, type ResolvedCitation } from "./resolve";
@@ -15,6 +15,7 @@ import { toItems, type TextItemLite } from "./types";
 const HEADING_SEARCH_PAGES = 15;
 /** A pointer press this recent supplies the modifier keys for a link click. */
 const MODIFIER_WINDOW_MS = 500;
+const TITLED_LINKS = ".annotationLayer .linkAnnotation > a[title]";
 
 interface Target {
   page: number;
@@ -50,6 +51,13 @@ export class CitationController {
     // Capture phase: runs before pdf.js's own onclick on the link element.
     view.registerDomEvent(view.container, "pointerdown", remember, { capture: true });
     view.registerDomEvent(view.container, "click", remember, { capture: true });
+    // pdf.js titles every internal link with its own text ("21"); no tooltip repeating it on hover.
+    dropInternalLinkTitles(view.container.querySelectorAll(TITLED_LINKS));
+    const onLinks = ({ source }: { source: { div: HTMLElement } }): void => {
+      dropInternalLinkTitles(source.div.querySelectorAll(TITLED_LINKS));
+    };
+    view.eventBus.on("annotationlayerrendered", onLinks);
+    view.register(() => view.eventBus.off("annotationlayerrendered", onLinks));
   }
 
   /** Forget everything about the previous document. */

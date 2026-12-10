@@ -22,8 +22,7 @@ An Obsidian plugin for reading academic papers. It has its own PDF reader built 
   2. A match in this paper's Semantic Scholar reference list.
   3. Crossref.
   4. A Google Scholar search, if nothing else matches.
-- Cmd/Ctrl-click jumps to the reference list instead. You can swap the two in settings.
-- Hovering a citation (or long-pressing it on iPad) shows a card with the reference, title, authors, year and abstract. The card has **Open in browser** and **Go to reference** buttons.
+- To jump to the reference list instead, choose that under **Clicking a citation** in settings. Cmd/Ctrl-click always does the other one; after a jump, the toolbar's Back button returns you to where you were reading.
 - Figure, section, equation and appendix links jump as usual, including ones that come after the reference list.
 
 ### Annotations
@@ -113,7 +112,7 @@ The data files are ordinary markdown. Each annotation is a callout with the quot
 
 Paper Plus works offline for reading, annotating, ink and export. It goes online only for the features below, only when you use them, and has no telemetry or background requests. It doesn't read or write files outside your vault.
 
-- Citation lookups (clicking or hovering a citation) send the reference text, and the open paper's arXiv id or DOI, to Semantic Scholar and Crossref. Clicking a citation opens the cited paper in your browser; when it can't be matched to an arXiv id, DOI or Semantic Scholar paper, that's a Google Scholar search for the reference text.
+- Citation lookups (clicking a citation) send the reference text, and the open paper's arXiv id or DOI, to Semantic Scholar and Crossref. Clicking a citation opens the cited paper in your browser; when it can't be matched to an arXiv id, DOI or Semantic Scholar paper, that's a Google Scholar search for the reference text.
 - Import, Create note for this PDF and Refresh references send arXiv ids, DOIs and paper titles to arXiv, Semantic Scholar and OpenAlex, and download PDFs from arXiv or the open-access link. No name, email or other personal information is sent.
 - **Generate summary sends the paper to the company whose model writes the summary**: the whole PDF to Anthropic (through Claude Code, or to Anthropic's API with your own Claude API key), or its text to OpenAI (Codex) or Google (Antigravity). Only run it on papers you are allowed to share with them.
 - **On a computer, Generate summary runs an agent's program** (`claude`, `codex` or `agy`), and only then. Each run starts in a new empty folder under the system's temp folder, which is deleted afterwards, and the paper is marked as data, not instructions:
@@ -173,7 +172,7 @@ obsidian vault=PaperPlusTest open path=Papers/pdf/1706.03762.pdf
 |---|---|
 | `src/reader/` | `PaperView` (a `FileView` around pdf.js's `PDFViewer`), toolbar, history, opening redirect |
 | `src/theme/` | Dark pages: pixel recoloring that skips image regions |
-| `src/citations/` | Citation detection, reference-entry extraction, resolving to URLs, click handling, preview card |
+| `src/citations/` | Citation detection, reference-entry extraction, resolving to URLs, click handling |
 | `src/net/` | HTTP over Obsidian's `requestUrl` |
 | `src/store/` | Per-device record logs: merge (newest wins, deletion markers), vault I/O, shared per-kind stores, device id, paper keys |
 | `src/annotations/` | Annotation model, markdown codec, page layer, selection bar, editor, undo history, note block |

@@ -165,46 +165,13 @@
   --no-tooltip: false;
 }
 
-/* Citation preview card */
-.pp-popover {
-  position: absolute;
-  z-index: var(--layer-popover);
-  left: var(--pp-popover-left, 0);
-  top: var(--pp-popover-top, 0);
-  width: var(--pp-popover-width, 420px);
-  max-height: 50%;
-  overflow-y: auto;
-  padding: var(--size-4-3);
-  background-color: var(--background-primary);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--radius-m);
-  box-shadow: var(--shadow-s);
-  font-size: var(--font-ui-small);
-  user-select: text;
+/* Links: no box over them on hover (pdf.js paints a yellow one); the pointer cursor shows they're links. */
+.pp-container .pdfViewer .annotationLayer .linkAnnotation:not(.hasBorder) > a:hover,
+.pp-container .pdfViewer .annotationLayer .linkAnnotation.hasBorder:hover {
+  background-color: transparent;
 }
 
-.pp-popover-title {
-  font-weight: var(--font-semibold);
-  margin-bottom: var(--size-2-1);
-}
-
-.pp-popover-byline,
-.pp-popover-abstract {
-  color: var(--text-muted);
-  margin-bottom: var(--size-4-2);
-}
-
-.pp-popover-entry {
-  margin-bottom: var(--size-4-2);
-}
-
-.pp-popover-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--size-4-2);
-}
-
-/* Long-press on a link opens the preview card, not iOS's link menu. */
+/* A long press on a link doesn't open iOS's link menu (it would offer to open "#cite.…"). */
 .pp-container .annotationLayer .linkAnnotation > a {
   -webkit-touch-callout: none;
 }
