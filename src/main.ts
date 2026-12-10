@@ -11,13 +11,15 @@ import { ArxivClient } from "./library/arxiv";
 import { ImportError, PaperImporter } from "./library/importer";
 import type { ImportRef } from "./library/importInput";
 import { ImportModal } from "./library/importModal";
+import { conceptNames, conceptNote } from "./library/concepts";
 import { replaceManagedBlock } from "./library/managed";
+import { cleanName } from "./library/sanitize";
 import { ensurePaperNote } from "./library/paperNote";
 import { referenceLines, type PaperIds } from "./library/references";
 import { buildPaperIndex } from "./library/vaultIndex";
 import { fetchReferences, matchS2Title } from "./citations/s2";
 import { identifyDocument } from "./reader/identify";
-import { findNoteForPdf, notePdfPath } from "./library/paperNote";
+import { ensureFolder, findNoteForPdf, notePdfPath } from "./library/paperNote";
 import type { ImportResult } from "./library/importer";
 import { retryWhileNull } from "./util/retry";
 import { obsidianHttp } from "./net/http";
@@ -98,6 +100,11 @@ export default class PaperPlusPlugin extends Plugin {
         if (!checking) void target.note().then((note) => this.generateSummary(note));
         return true;
       },
+    });
+    this.addCommand({
+      id: "create-concept-notes",
+      name: S.commandCreateConceptNotes,
+      callback: () => void this.createConceptNotes(),
     });
     this.addCommand({
       id: "refresh-references",
@@ -298,6 +305,26 @@ export default class PaperPlusPlugin extends Plugin {
       }
     }
     return [...names];
+  }
+
+  /** A note in the concepts folder for every keyword link that doesn't resolve yet; never overwrites. */
+  private async createConceptNotes(): Promise<void> {
+    const fms = this.app.vault.getMarkdownFiles().map((f) => this.app.metadataCache.getFileCache(f)?.frontmatter);
+    let created = 0;
+    try {
+      for (const name of conceptNames(fms)) {
+        // Only names that are already safe file names; the link must resolve to the new note as written.
+        if (cleanName(name) !== name || this.app.metadataCache.getFirstLinkpathDest(name, "")) continue;
+        const path = `${this.settings.conceptsFolder}/${name}.md`;
+        if (this.app.vault.getAbstractFileByPath(path)) continue;
+        await ensureFolder(this.app, this.settings.conceptsFolder);
+        await this.app.vault.create(path, conceptNote());
+        created++;
+      }
+      new Notice(S.conceptsCreated(created, this.settings.conceptsFolder));
+    } catch (e) {
+      new Notice(e instanceof Error ? e.message : String(e), 10000);
+    }
   }
 
   /** Write Claude's English summary into the note's AI Summary block and its keywords into frontmatter. */

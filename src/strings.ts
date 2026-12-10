@@ -89,6 +89,8 @@ export const S = {
   importNotPdf: "the link returned a web page, not a PDF",
   commandRefreshReferences: "Refresh references",
   commandGenerateSummary: "Generate summary",
+  commandCreateConceptNotes: "Create concept notes",
+  conceptsCreated: (n: number, folder: string) => (n ? `Created ${n} concept note${n === 1 ? "" : "s"} in ${folder}.` : "Every keyword already has a note."),
   summaryNoKey: "Add your Claude API key in Paper Plus settings (AI summary) first.",
   summaryNoPdf: "This paper note doesn't link to a PDF, so there is nothing to summarize.",
   summarizing: (title: string) => `Summarizing "${title}" with Claude… this usually takes a minute or two.`,
