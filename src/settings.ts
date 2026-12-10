@@ -22,6 +22,8 @@ export interface PaperPlusSettings {
   openPdfsInPaperPlus: boolean;
   darkMode: DarkMode;
   citationClick: CitationClick;
+  /** Hovering an internal link shows the PDF where it goes. */
+  linkPreview: boolean;
   originalColorPaths: string[];
   /** Name of the Semantic Scholar key in Obsidian's secret storage (the key itself never enters data.json). */
   s2ApiKeySecret: string;
@@ -59,6 +61,7 @@ export const DEFAULT_SETTINGS: PaperPlusSettings = {
   openPdfsInPaperPlus: true,
   darkMode: "auto",
   citationClick: "browser",
+  linkPreview: true,
   originalColorPaths: [],
   s2ApiKeySecret: "",
   dataFolder: "Papers/_data",
@@ -122,6 +125,7 @@ export function mergeSettings(saved: unknown): PaperPlusSettings {
       typeof raw.openPdfsInPaperPlus === "boolean" ? raw.openPdfsInPaperPlus : DEFAULT_SETTINGS.openPdfsInPaperPlus,
     darkMode: pick(raw.darkMode, DARK_MODES, DEFAULT_SETTINGS.darkMode),
     citationClick: pick(raw.citationClick, CITATION_CLICKS, DEFAULT_SETTINGS.citationClick),
+    linkPreview: typeof raw.linkPreview === "boolean" ? raw.linkPreview : DEFAULT_SETTINGS.linkPreview,
     originalColorPaths: Array.isArray(raw.originalColorPaths)
       ? raw.originalColorPaths.filter((p): p is string => typeof p === "string")
       : [],

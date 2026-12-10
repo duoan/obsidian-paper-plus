@@ -8,6 +8,7 @@ import { S } from "../strings";
 import { decideCitationClick, destPoint, dropInternalLinkTitles, hideLinkBorders, type Dest } from "./click";
 import { classifyNamedDest, destNames, findReferencesRegion, isCitationDestName, isInReferencesRegion, type RefRegion } from "./detect";
 import { extractEntry } from "./extract";
+import { LinkPreview } from "./preview";
 import { CitationResolver, type ResolvedCitation } from "./resolve";
 import { toItems, type TextItemLite } from "./types";
 
@@ -41,6 +42,7 @@ export class CitationController {
   private readonly entries = new Map<string, Promise<string | null>>();
   private readonly resolved = new Map<string, Promise<ResolvedCitation | null>>();
   private resolver: Promise<CitationResolver> | null = null;
+  private readonly preview: LinkPreview;
 
   constructor(
     private readonly view: PaperView,
@@ -62,10 +64,12 @@ export class CitationController {
     const onLinks = ({ source }: { source: { div: HTMLElement } }): void => plainLinks(source.div);
     view.eventBus.on("annotationlayerrendered", onLinks);
     view.register(() => view.eventBus.off("annotationlayerrendered", onLinks));
+    this.preview = new LinkPreview(view, plugin, (dest) => this.target(dest));
   }
 
   /** Forget everything about the previous document. */
   reset(doc: PDFDocumentProxy | null = null): void {
+    this.preview.reset();
     this.doc = doc;
     this.region = null;
     this.citeNames = null;

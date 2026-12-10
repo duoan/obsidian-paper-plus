@@ -16,6 +16,8 @@ export interface DarkRenderer {
   refresh(): void;
   /** Whether pages are currently shown in theme colours. */
   isActive(): boolean;
+  /** Recolour a page rendered onto `canvas` (raster images, given as pdf.js image coordinates, keep their colours). */
+  recolor(canvas: HTMLCanvasElement, imageCoordinates: ArrayLike<number> | null | undefined): void;
 }
 
 /** Recolours each page canvas after pdf.js renders it, leaving raster images untouched. */
@@ -29,17 +31,20 @@ export function attachDarkRenderer(view: PaperView, plugin: PaperPlusPlugin): Da
       !!view.file && plugin.settings.originalColorPaths.includes(view.file.path),
     );
 
+  const recolor = (canvas: HTMLCanvasElement, imageCoordinates: ArrayLike<number> | null | undefined): void => {
+    const ctx = canvas.getContext("2d");
+    if (!ctx || canvas.width === 0 || canvas.height === 0) return;
+    const { width, height } = canvas;
+    const image = ctx.getImageData(0, 0, width, height);
+    remapPixels(image.data, width, height, colors.bg, colors.fg, imageRectsFromCoords(imageCoordinates ?? [], width, height));
+    ctx.putImageData(image, 0, 0);
+    canvas.addClass("pp-remapped");
+  };
+
   const onRendered = ({ pageNumber, error }: { pageNumber: number; error?: unknown }): void => {
     if (error || !isActive()) return;
     const pageView = view.pdfViewer.getPageView(pageNumber - 1) as RenderedPageView | undefined;
-    const canvas = pageView?.canvas;
-    const ctx = canvas?.getContext("2d");
-    if (!canvas || !ctx || canvas.width === 0 || canvas.height === 0) return;
-    const { width, height } = canvas;
-    const image = ctx.getImageData(0, 0, width, height);
-    remapPixels(image.data, width, height, colors.bg, colors.fg, imageRectsFromCoords(pageView?.imageCoordinates ?? [], width, height));
-    ctx.putImageData(image, 0, 0);
-    canvas.addClass("pp-remapped");
+    if (pageView?.canvas) recolor(pageView.canvas, pageView.imageCoordinates);
   };
   view.eventBus.on("pagerendered", onRendered);
 
@@ -53,7 +58,7 @@ export function attachDarkRenderer(view: PaperView, plugin: PaperPlusPlugin): Da
   // is constructed but never loaded can't leave a listener behind.
   view.container.toggleClass("pp-dark", isActive());
 
-  return { refresh, isActive };
+  return { refresh, isActive, recolor };
 }
 
 function readThemeColors(): { bg: RGB; fg: RGB } {

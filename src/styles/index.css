@@ -474,3 +474,25 @@
   min-height: 1.4em;
   margin-top: var(--size-4-1);
 }
+
+/* Link preview: resting on a link shows the page where it goes, in a small scrollable window over the reader. */
+.pp-link-preview {
+  position: absolute;
+  z-index: var(--layer-popover);
+  left: var(--pp-preview-left, 0);
+  top: var(--pp-preview-top, 0);
+  width: var(--pp-preview-width, 480px);
+  height: var(--pp-preview-height, 320px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background-color: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  box-shadow: var(--shadow-l);
+}
+
+.pp-link-preview-page {
+  display: block;
+  width: var(--pp-preview-page-width);
+  height: var(--pp-preview-page-height);
+}

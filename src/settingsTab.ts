@@ -51,6 +51,15 @@ export class PaperPlusSettingTab extends PluginSettingTab {
             await this.plugin.saveSettings();
           }),
       );
+    new Setting(containerEl)
+      .setName(S.settingLinkPreview)
+      .setDesc(S.settingLinkPreviewDesc)
+      .addToggle((t) =>
+        t.setValue(this.plugin.settings.linkPreview).onChange(async (v) => {
+          this.plugin.settings.linkPreview = v;
+          await this.plugin.saveSettings();
+        }),
+      );
 
     new Setting(containerEl)
       .setName(S.settingS2Key)

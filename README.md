@@ -25,6 +25,7 @@ An Obsidian plugin for reading academic papers. It has its own PDF reader built 
   4. A Google Scholar search, if nothing else matches.
 - To jump to the reference list instead, choose that under **Clicking a citation** in settings. Cmd/Ctrl-click always does the other one; after a jump, the toolbar's Back button returns you to where you were reading.
 - Figure, section, equation and appendix links jump as usual, including ones that come after the reference list.
+- Resting the mouse on a link inside the paper (a citation, or a link to a table, figure, equation or section) shows the page where it goes, at the reader's zoom and colors, in a small window you can scroll, much like Zotero. Moving onto the window keeps it open; moving away, clicking anywhere or scrolling the paper closes it. Your own highlights and ink aren't drawn in it. Turn it off under **Preview links on hover**.
 
 ### Annotations
 - Select text and pick a color to highlight it, or use the underline and comment buttons in the bar that appears. The **Highlight selection** and **Underline selection** commands use the first palette color.
@@ -130,7 +131,7 @@ Paper Plus isn't in the community plugin list yet. To install it by hand, downlo
 ## Settings
 
 - **Open PDFs in Paper Plus** and **Dark pages** (follow the theme, always light, always dark).
-- **Citations**: what clicking a citation does (open the cited paper in the browser, or jump to the reference list), and an optional Semantic Scholar API key, which makes lookups faster and more reliable.
+- **Citations**: what clicking a citation does (open the cited paper in the browser, or jump to the reference list), whether hovering a link previews where it goes, and an optional Semantic Scholar API key, which makes lookups faster and more reliable.
 - **Library**: the folders for paper notes, PDFs, concept notes and annotation data.
 - **AI summary**: what to summarize with (the first agent found, Claude Code, Codex, Antigravity, or the Claude API key), where each agent is if it isn't found on its own, the model for Codex and Antigravity, the Claude API key and model, and whether to summarize on import.
 - **Colors**: the five-color palette and a name for each color.

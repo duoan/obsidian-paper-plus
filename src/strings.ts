@@ -11,6 +11,9 @@ export const S = {
   settingCitationClickDesc: "What a plain click on a citation like [12] does. Cmd/Ctrl-click does the other.",
   citationClickBrowser: "Open the cited paper in the browser",
   citationClickJump: "Jump to the reference list",
+  settingLinkPreview: "Preview links on hover",
+  settingLinkPreviewDesc:
+    "Rest the pointer on a citation or a link to a table, figure or section to see that part of the paper in a small window you can scroll.",
   settingS2Key: "Semantic Scholar API key",
   settingS2KeyDesc:
     "Optional. Pick or create a secret in Obsidian's keychain; the key stays on this device (on another device, create a secret with the same name). Without a key, lookups share a public rate limit.",

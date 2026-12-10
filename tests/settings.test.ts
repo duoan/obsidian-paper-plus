@@ -24,6 +24,7 @@ test("DEFAULT_SETTINGS match the spec defaults", () => {
     openPdfsInPaperPlus: true,
     darkMode: "auto",
     citationClick: "browser",
+    linkPreview: true,
     originalColorPaths: [],
     s2ApiKeySecret: "",
     dataFolder: "Papers/_data",
@@ -93,4 +94,10 @@ test("mergeSettings: summaries go through the first installed agent by default; 
 test("mergeSettings: a Claude Code path saved by the previous version carries over", () => {
   expect(mergeSettings({ claudeCodePath: "/opt/claude" }).agentPaths["claude-code"]).toBe("/opt/claude");
   expect(mergeSettings({ claudeCodePath: "/opt/claude", agentPaths: { "claude-code": "/new/claude" } }).agentPaths["claude-code"]).toBe("/new/claude");
+});
+
+test("link previews on hover are on unless turned off", () => {
+  expect(mergeSettings({}).linkPreview).toBe(true);
+  expect(mergeSettings({ linkPreview: false }).linkPreview).toBe(false);
+  expect(mergeSettings({ linkPreview: "no" }).linkPreview).toBe(true);
 });
