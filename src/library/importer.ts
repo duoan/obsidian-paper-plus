@@ -10,7 +10,7 @@ import { paperNote } from "./noteTemplate";
 import { fetchOpenAlex } from "./openalex";
 import { ensureFolder, findPaperNote, freeNotePath, localDate, notePdfPath, upgradePaperNote } from "./paperNote";
 import { sanitizeTitle } from "./sanitize";
-import { relinkVault } from "./vaultIndex";
+import { buildPaperIndex, relinkVault } from "./vaultIndex";
 
 export interface ImportResult {
   note: TFile;
@@ -43,10 +43,13 @@ export class PaperImporter {
       openalex: (r) => fetchOpenAlex(this.plugin.http, r),
     });
     if (!meta) throw new ImportError(S.importNoMeta(label));
-    const key = use.key ?? paperKeyFor(meta, sanitizeTitle(meta.title));
-    const existing = findPaperNote(app, key);
-    const { pdf, problem } = use.pdf ? { pdf: use.pdf, problem: undefined } : await this.ensurePdf(meta, key, existing);
     const ids = { ...(meta.arxiv ? { arxiv: meta.arxiv } : {}), ...(meta.doi ? { doi: meta.doi } : {}) };
+    // A note made earlier under another key (a DOI key when S2 was down, a file-name key) is the same paper
+    // when it shares an arXiv id or DOI: reuse it and its key rather than making a second note.
+    const known = use.key ? null : buildPaperIndex(app).entryFor(ids);
+    const key = use.key ?? known?.key ?? paperKeyFor(meta, sanitizeTitle(meta.title));
+    const existing = findPaperNote(app, key) ?? (known?.path ? app.vault.getFileByPath(known.path) : null);
+    const { pdf, problem } = use.pdf ? { pdf: use.pdf, problem: undefined } : await this.ensurePdf(meta, key, existing);
     const refs = await this.plugin.referenceBlock(ids);
     const references = refs.status === "ok" ? refs.lines : undefined;
     const pdfPath = pdf?.path;

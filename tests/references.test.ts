@@ -85,3 +85,14 @@ test("relinkNote rewrites only the references block of a note", () => {
   expect(relinkNote(note, { arxiv: "9999.99999" }, "GPT-3")).toBeNull();
   expect(relinkNote("no block here", { arxiv: "2005.14165" }, "GPT-3")).toBeNull();
 });
+
+test("entryFor: the note entry for a paper by any id it shares, so an import finds a note made under another key", () => {
+  const index = makePaperIndex([
+    { name: "Long Short-Term Memory", key: "doi-10.1162-neco.1997.9.8.1735", doi: "10.1162/neco.1997.9.8.1735", path: "Papers/Long Short-Term Memory.md" },
+    { name: "Attention", key: "1706.03762", arxiv: "1706.03762", path: "Papers/Attention.md" },
+  ]);
+  expect(index.entryFor({ doi: "10.1162/NECO.1997.9.8.1735", arxiv: "9999.00001" })?.key).toBe("doi-10.1162-neco.1997.9.8.1735");
+  expect(index.entryFor({ arxiv: "1706.03762", doi: "10.48550/arxiv.1706.03762" })?.path).toBe("Papers/Attention.md");
+  expect(index.entryFor({ arxiv: "2401.04088" })).toBeNull();
+  expect(index.entryFor({})).toBeNull();
+});

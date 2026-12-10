@@ -8,7 +8,7 @@ export function buildPaperIndex(app: App): PaperIndex {
   for (const note of app.vault.getMarkdownFiles()) {
     const fm = app.metadataCache.getFileCache(note)?.frontmatter;
     const key = paperNoteKey(fm);
-    if (key) entries.push({ name: note.basename, key, ...paperIds(fm) });
+    if (key) entries.push({ name: note.basename, key, path: note.path, ...paperIds(fm) });
   }
   return makePaperIndex(entries);
 }

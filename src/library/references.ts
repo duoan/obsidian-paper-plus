@@ -12,35 +12,38 @@ export interface PaperIds {
 export interface PaperIndex {
   /** The note's name (basename) for a paper, or null when it isn't in the vault. */
   noteFor(ids: PaperIds): string | null;
+  /** The note's entry for a paper, by any id it shares with the note, or null. */
+  entryFor(ids: PaperIds): IndexEntry | null;
 }
 
 export interface IndexEntry extends PaperIds {
   name: string;
   key: string;
+  /** The note's vault path. */
+  path?: string;
 }
 
 /** An index over paper notes: by arXiv id, DOI (any case), or the pp-key those ids produce. */
 export function makePaperIndex(entries: IndexEntry[]): PaperIndex {
-  const byArxiv = new Map<string, string>();
-  const byDoi = new Map<string, string>();
-  const byKey = new Map<string, string>();
+  const byArxiv = new Map<string, IndexEntry>();
+  const byDoi = new Map<string, IndexEntry>();
+  const byKey = new Map<string, IndexEntry>();
   for (const e of entries) {
-    if (e.arxiv && !byArxiv.has(e.arxiv)) byArxiv.set(e.arxiv, e.name);
-    if (e.doi && !byDoi.has(e.doi.toLowerCase())) byDoi.set(e.doi.toLowerCase(), e.name);
-    if (!byKey.has(e.key)) byKey.set(e.key, e.name);
+    if (e.arxiv && !byArxiv.has(e.arxiv)) byArxiv.set(e.arxiv, e);
+    if (e.doi && !byDoi.has(e.doi.toLowerCase())) byDoi.set(e.doi.toLowerCase(), e);
+    if (!byKey.has(e.key)) byKey.set(e.key, e);
   }
-  return {
-    noteFor(ids) {
-      const viaKey = (p: PaperIds): string | undefined => (p.arxiv || p.doi ? byKey.get(paperKeyFor(p, "")) : undefined);
-      return (
-        (ids.arxiv ? byArxiv.get(ids.arxiv) : undefined) ??
-        (ids.doi ? byDoi.get(ids.doi.toLowerCase()) : undefined) ??
-        viaKey(ids.arxiv ? { arxiv: ids.arxiv } : {}) ??
-        viaKey(ids.doi ? { doi: ids.doi } : {}) ??
-        null
-      );
-    },
+  const entryFor = (ids: PaperIds): IndexEntry | null => {
+    const viaKey = (p: PaperIds): IndexEntry | undefined => (p.arxiv || p.doi ? byKey.get(paperKeyFor(p, "")) : undefined);
+    return (
+      (ids.arxiv ? byArxiv.get(ids.arxiv) : undefined) ??
+      (ids.doi ? byDoi.get(ids.doi.toLowerCase()) : undefined) ??
+      viaKey(ids.arxiv ? { arxiv: ids.arxiv } : {}) ??
+      viaKey(ids.doi ? { doi: ids.doi } : {}) ??
+      null
+    );
   };
+  return { entryFor, noteFor: (ids) => entryFor(ids)?.name ?? null };
 }
 
 /** A URL safe inside a markdown link's parentheses. */
