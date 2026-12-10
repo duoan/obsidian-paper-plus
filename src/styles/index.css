@@ -44,6 +44,21 @@
   gap: var(--size-2-1);
 }
 
+/* Phones: one row that scrolls sideways, so the toolbar doesn't take a third of the screen. */
+.is-phone .pp-toolbar {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.is-phone .pp-toolbar::-webkit-scrollbar {
+  display: none;
+}
+
+.is-phone .pp-toolbar-group {
+  flex: 0 0 auto;
+}
+
 .pp-toolbar-button:disabled {
   opacity: 0.4;
   cursor: default;
