@@ -50,4 +50,9 @@ export const S = {
   settingPaletteDesc: "Pick five colors. A name gives a color a meaning, e.g. \"Key idea\".",
   paletteColor: "Color",
   paletteName: "Name (optional)",
+  toolbarNote: "Add a note (then click on the page)",
+  editorCommentPlaceholder: "Add a comment…",
+  editorCopyLink: "Copy link to this annotation",
+  editorDelete: "Delete",
+  linkCopied: "Link copied",
 } as const;

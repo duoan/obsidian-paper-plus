@@ -13,6 +13,7 @@ interface FindMatchesCount {
 export class Toolbar {
   readonly el: HTMLDivElement;
   readonly darkButton: HTMLButtonElement;
+  readonly noteButton: HTMLButtonElement;
 
   private readonly backButton: HTMLButtonElement;
   private readonly forwardButton: HTMLButtonElement;
@@ -62,6 +63,7 @@ export class Toolbar {
     this.button(tools, "search", S.toolbarSearch, () => this.toggleSearch());
     this.button(tools, "list", S.toolbarOutline, () => this.toggleOutline());
     this.darkButton = this.button(tools, "contrast", S.pageColorsTheme, () => void view.toggleOriginalColors());
+    this.noteButton = this.button(tools, "sticky-note", S.toolbarNote, () => view.annotations?.setNoteTool(!view.annotations.noteTool));
 
     this.searchBar = parent.createDiv({ cls: "pp-searchbar" });
     this.searchInput = this.searchBar.createEl("input", { type: "search", attr: { "aria-label": S.toolbarSearch, placeholder: S.toolbarSearchPlaceholder } });
@@ -100,6 +102,10 @@ export class Toolbar {
     const original = this.view.isOriginalColors();
     this.darkButton.setAttribute("aria-label", original ? S.pageColorsOriginal : S.pageColorsTheme);
     this.darkButton.toggleClass("is-active", original);
+  }
+
+  updateNoteTool(active: boolean): void {
+    this.noteButton.toggleClass("is-active", active);
   }
 
   /** Sync button states with the navigation history. */

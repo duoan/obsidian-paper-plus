@@ -1,4 +1,4 @@
-import { FileView, Platform, TFile, type WorkspaceLeaf } from "obsidian";
+import { FileView, Platform, Scope, TFile, type WorkspaceLeaf } from "obsidian";
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from "pdfjs-dist";
 import type { EventBus, PDFFindController, PDFViewer } from "pdfjs-dist/web/pdf_viewer.mjs";
 import { AnnotationController } from "../annotations/controller";
@@ -84,6 +84,18 @@ export class PaperView extends FileView {
     this.toolbar = new Toolbar(this, toolbarHost, body, outlineEl);
     this.dark = attachDarkRenderer(this, plugin);
     this.toolbar.updateDarkButton();
+    this.scope = new Scope(this.app.scope);
+    this.scope.register(["Mod"], "z", () => this.undoKey(false));
+    this.scope.register(["Mod", "Shift"], "z", () => this.undoKey(true));
+  }
+
+  /** Mod+Z / Mod+Shift+Z: annotation undo/redo, except while typing in a field. */
+  private undoKey(redo: boolean): boolean {
+    const active = activeDocument.activeElement;
+    if (active?.matches("input, textarea, [contenteditable='true']")) return true;
+    if (redo) this.annotations?.redo();
+    else this.annotations?.undo();
+    return false;
   }
 
   /** A link service whose internal-link clicks go through the citation controller first. */
