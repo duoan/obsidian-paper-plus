@@ -12,7 +12,6 @@ interface FindMatchesCount {
 /** Reader toolbar: history, page number, zoom, search, outline, dark pages. */
 export class Toolbar {
   readonly el: HTMLDivElement;
-  /** Placeholder until dark mode is wired up; Task 5 attaches its handler. */
   readonly darkButton: HTMLButtonElement;
 
   private readonly backButton: HTMLButtonElement;
@@ -62,7 +61,7 @@ export class Toolbar {
     const tools = this.el.createDiv({ cls: "pp-toolbar-group" });
     this.button(tools, "search", S.toolbarSearch, () => this.toggleSearch());
     this.button(tools, "list", S.toolbarOutline, () => this.toggleOutline());
-    this.darkButton = this.button(tools, "contrast", S.toolbarDarkPages, () => {});
+    this.darkButton = this.button(tools, "contrast", S.pageColorsTheme, () => void view.toggleOriginalColors());
 
     this.searchBar = parent.createDiv({ cls: "pp-searchbar" });
     this.searchInput = this.searchBar.createEl("input", { type: "search", attr: { "aria-label": S.toolbarSearch, placeholder: S.toolbarSearchPlaceholder } });
@@ -94,6 +93,13 @@ export class Toolbar {
     this.outlineEl.empty();
     if (this.body.hasClass("has-outline")) void this.loadOutline();
     this.refresh();
+  }
+
+  /** Show whether this paper uses theme colours or its original colours. */
+  updateDarkButton(): void {
+    const original = this.view.isOriginalColors();
+    this.darkButton.setAttribute("aria-label", original ? S.pageColorsOriginal : S.pageColorsTheme);
+    this.darkButton.toggleClass("is-active", original);
   }
 
   /** Sync button states with the navigation history. */

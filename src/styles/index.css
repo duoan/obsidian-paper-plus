@@ -126,3 +126,13 @@
 .pp-container.is-hidden {
   display: none;
 }
+
+/* Dark pages: page background in the theme colour, and each canvas stays hidden until it has
+   been recoloured, so a page never flashes white while it renders. */
+.pp-container.pp-dark .pdfViewer .page {
+  background-color: var(--background-primary);
+}
+
+.pp-container.pp-dark .pdfViewer .page canvas:not(.pp-remapped) {
+  visibility: hidden;
+}

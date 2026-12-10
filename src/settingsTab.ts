@@ -32,6 +32,7 @@ export class PaperPlusSettingTab extends PluginSettingTab {
           .onChange(async (v) => {
             this.plugin.settings.darkMode = v as DarkMode;
             await this.plugin.saveSettings();
+            this.plugin.refreshDarkMode();
           }),
       );
 

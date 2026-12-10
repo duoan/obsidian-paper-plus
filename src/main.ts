@@ -55,4 +55,11 @@ export default class PaperPlusPlugin extends Plugin {
   async saveSettings(): Promise<void> {
     await this.saveData(this.settings);
   }
+
+  /** Re-render open papers after a colour setting changes. */
+  refreshDarkMode(): void {
+    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
+      if (leaf.view instanceof PaperView) leaf.view.dark.refresh();
+    }
+  }
 }

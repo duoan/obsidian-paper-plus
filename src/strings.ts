@@ -29,6 +29,7 @@ export const S = {
   toolbarFindNext: "Next match",
   toolbarCloseSearch: "Close search",
   toolbarOutline: "Outline",
-  toolbarDarkPages: "Dark pages",
+  pageColorsTheme: "Page colors: theme (click for original colors)",
+  pageColorsOriginal: "Page colors: original (click for theme colors)",
   outlineEmpty: "This PDF has no outline.",
 } as const;

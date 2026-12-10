@@ -3,6 +3,7 @@ import type { PDFDocumentLoadingTask, PDFDocumentProxy } from "pdfjs-dist";
 import type { EventBus, PDFFindController, PDFLinkService, PDFViewer } from "pdfjs-dist/web/pdf_viewer.mjs";
 import type PaperPlusPlugin from "../main";
 import { S } from "../strings";
+import { attachDarkRenderer, type DarkRenderer } from "../theme/darkRenderer";
 import { NavigationHistory, type ViewLocation } from "./history";
 import { locateInPages, type PageBox } from "./location";
 import { getPdfjs } from "./pdfjs";
@@ -25,6 +26,7 @@ export class PaperView extends FileView {
   /** In-document back/forward for link, outline and page-number jumps. */
   readonly history = new NavigationHistory();
   readonly toolbar: Toolbar;
+  readonly dark: DarkRenderer;
 
   private readonly messageEl: HTMLDivElement;
   private loadingTask: PDFDocumentLoadingTask | null = null;
@@ -71,6 +73,8 @@ export class PaperView extends FileView {
     body.appendChild(this.container);
     this.eventBus.on("pagesinit", this.onPagesInit);
     this.toolbar = new Toolbar(this, toolbarHost, body, outlineEl);
+    this.dark = attachDarkRenderer(this, plugin);
+    this.toolbar.updateDarkButton();
   }
 
   /** Builds the link service. Kept as a seam so citation handling can supply its own. */
@@ -131,6 +135,7 @@ export class PaperView extends FileView {
       return;
     }
     this.pdfDocument = doc;
+    this.dark.refresh(); // the per-paper "original colours" choice depends on the file
     this.pdfViewer.setDocument(doc);
     this.linkService.setDocument(doc, null);
   }
@@ -205,6 +210,21 @@ export class PaperView extends FileView {
   /** Jump to a PDF destination (named or explicit), recording the current location for Back. */
   jumpTo(dest: string | unknown[]): void {
     void this.linkService.goToDestination(dest);
+  }
+
+  /** Toggle this paper between theme colours and its original colours (remembered per file). */
+  async toggleOriginalColors(): Promise<void> {
+    if (!this.file) return;
+    const paths = this.plugin.settings.originalColorPaths;
+    const i = paths.indexOf(this.file.path);
+    if (i >= 0) paths.splice(i, 1);
+    else paths.push(this.file.path);
+    await this.plugin.saveSettings();
+    this.dark.refresh();
+  }
+
+  isOriginalColors(): boolean {
+    return !!this.file && this.plugin.settings.originalColorPaths.includes(this.file.path);
   }
 
   goBack(): void {
