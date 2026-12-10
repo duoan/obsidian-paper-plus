@@ -21,12 +21,12 @@ export const MAX_PDF_BYTES = 32 * 1024 * 1024;
 export const MAX_PDF_PAGES = 600;
 export const MAX_KEYWORDS = 8;
 
-export type SummaryFailure = "refusal" | "max_tokens" | "unparsable" | "too-large";
+export type SummaryFailure = "refusal" | "max_tokens" | "unparsable" | "too-large" | "claude-code" | "timeout";
 
 export class SummaryError extends Error {
   constructor(
     readonly reason: SummaryFailure,
-    detail?: string,
+    readonly detail?: string,
   ) {
     super(detail ? `${reason}: ${detail}` : reason);
   }
@@ -49,14 +49,27 @@ function instruction(knownConcepts: string[]): string {
   return lines.join("\n");
 }
 
-function toBase64(bytes: ArrayBuffer): string {
+/** Throws "too-large" for a PDF over Claude's document limits. */
+export function checkPdfLimits(pdf: ArrayBuffer, pages?: number): void {
+  if (pdf.byteLength > MAX_PDF_BYTES || (pages ?? 0) > MAX_PDF_PAGES) throw new SummaryError("too-large");
+}
+
+export function toBase64(bytes: ArrayBuffer): string {
   const u8 = new Uint8Array(bytes);
   let binary = "";
   for (let i = 0; i < u8.length; i += 0x8000) binary += String.fromCharCode(...u8.subarray(i, i + 0x8000));
   return btoa(binary);
 }
 
-/** The Messages API request for a summary: the PDF first, then the instructions. */
+/** The user message for a summary, sent the same way through the API and Claude Code: the PDF first, then the instructions. */
+export function summaryContent(pdfBase64: string, knownConcepts: string[]) {
+  return [
+    { type: "document" as const, source: { type: "base64" as const, media_type: "application/pdf" as const, data: pdfBase64 } },
+    { type: "text" as const, text: instruction(knownConcepts) },
+  ];
+}
+
+/** The Messages API request for a summary. */
 export function summaryRequest(pdfBase64: string, opts: { model: string; knownConcepts: string[] }) {
   return {
     model: opts.model,
@@ -64,15 +77,7 @@ export function summaryRequest(pdfBase64: string, opts: { model: string; knownCo
     betas: ["server-side-fallback-2026-07-01"],
     fallbacks: "default" as const,
     output_config: { effort: "medium" as const, format: betaZodOutputFormat(SummarySchema) },
-    messages: [
-      {
-        role: "user" as const,
-        content: [
-          { type: "document" as const, source: { type: "base64" as const, media_type: "application/pdf" as const, data: pdfBase64 } },
-          { type: "text" as const, text: instruction(opts.knownConcepts) },
-        ],
-      },
-    ],
+    messages: [{ role: "user" as const, content: summaryContent(pdfBase64, opts.knownConcepts) }],
   };
 }
 
@@ -85,7 +90,7 @@ export async function summarizePaper(
   pdf: ArrayBuffer,
   opts: { model: string; knownConcepts: string[]; pages?: number },
 ): Promise<PaperSummary> {
-  if (pdf.byteLength > MAX_PDF_BYTES || (opts.pages ?? 0) > MAX_PDF_PAGES) throw new SummaryError("too-large");
+  checkPdfLimits(pdf, opts.pages);
   const message = await client.beta.messages.create(summaryRequest(toBase64(pdf), opts));
   if (message.stop_reason === "refusal") throw new SummaryError("refusal", message.stop_details?.explanation ?? undefined);
   if (message.stop_reason === "max_tokens") throw new SummaryError("max_tokens");

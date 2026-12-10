@@ -6,6 +6,15 @@ import { annotatedPath, isAnnotatedCopy } from "./export/name";
 import { exportFailureMessage, exportOutcome } from "./export/outcome";
 import { exportAnnotatedPdf } from "./export/pdf";
 import { canonicalKeywords, mergeKeywordLinks, summarizePaper, SummaryError, summaryMarkdown, type SummaryFailure } from "./ai/summary";
+import {
+  chooseSummaryBackend,
+  CLAUDE_CODE_TIMEOUT_MS,
+  claudeCodeEnv,
+  claudeCodePath,
+  summarizeWithClaudeCode,
+  type RunClaudeCode,
+} from "./ai/claudeCode";
+import { runProcess } from "./ai/process";
 import { pdfForKey, pdfLink, registerAnnotationsBlock } from "./annotations/codeBlock";
 import { PaperStores } from "./store/paperStores";
 import { obsidianVaultIO } from "./store/vaultIO";
@@ -446,8 +455,13 @@ export default class PaperPlusPlugin extends Plugin {
     }
     const secret = this.settings.claudeApiKeySecret;
     const apiKey = secret ? this.app.secretStorage.getSecret(secret) : null;
-    if (!apiKey) {
-      new Notice(S.summaryNoKey, 10000);
+    const backend = chooseSummaryBackend(this.settings.summaryBackend, {
+      desktop: Platform.isDesktopApp,
+      claudeCode: this.settings.summaryBackend === "api" ? null : this.findClaudeCode(),
+      apiKey: !!apiKey,
+    });
+    if (backend.kind === "missing") {
+      new Notice(backend.what === "key" ? S.summaryNoKey : backend.what === "claude-code" ? S.summaryNoClaudeCode : S.summaryNoBackend, 10000);
       return;
     }
     const pdfPath = notePdfPath(this.app, note);
@@ -465,12 +479,12 @@ export default class PaperPlusPlugin extends Plugin {
       const open = this.app.workspace.getLeavesOfType(VIEW_TYPE).map((l) => l.view).find((v): v is PaperView => v instanceof PaperView && v.file === pdf);
       const pages = open?.pdfDocument?.numPages;
       const known = this.knownConcepts();
-      const client = claudeClient(apiKey, requestUrlFetch(requestUrl));
-      const summary = await summarizePaper(client, await this.app.vault.readBinary(pdf), {
-        model: this.settings.claudeModel,
-        knownConcepts: known,
-        ...(pages ? { pages } : {}),
-      });
+      const opts = { model: this.settings.claudeModel, knownConcepts: known, ...(pages ? { pages } : {}) };
+      const bytes = await this.app.vault.readBinary(pdf);
+      const summary =
+        backend.kind === "claude-code"
+          ? await summarizeWithClaudeCode(bytes, opts, this.claudeCodeRunner(backend.path))
+          : await summarizePaper(claudeClient(apiKey ?? "", requestUrlFetch(requestUrl)), bytes, opts);
       const keywords = canonicalKeywords(summary.keywords, known);
       // The block first: if its markers broke while Claude was working, nothing is written, keywords included.
       let wrote = false;
@@ -490,6 +504,27 @@ export default class PaperPlusPlugin extends Plugin {
     } catch (e) {
       finish(S.summaryFailed(summaryErrorText(e)), 15000);
     }
+  }
+
+  /** The claude program on this computer (settings path, else the usual install places); null on iPad or when absent. */
+  findClaudeCode(): string | null {
+    if (!Platform.isDesktopApp) return null;
+    // Node modules exist only in the desktop app; required here, after the check, so iPad never loads them.
+    const fs = require("fs") as typeof import("fs");
+    const os = require("os") as typeof import("os");
+    return claudeCodePath(this.settings.claudeCodePath, os.homedir(), (p) => fs.existsSync(p), process.platform);
+  }
+
+  /** Runs Claude Code from the temp folder (no project files or CLAUDE.md there), with a PATH that can find it. */
+  private claudeCodeRunner(bin: string): RunClaudeCode {
+    if (!Platform.isDesktopApp) throw new SummaryError("claude-code", S.summaryNoKey);
+    const { spawn } = require("child_process") as typeof import("child_process");
+    const os = require("os") as typeof import("os");
+    const env = claudeCodeEnv(process.env, bin, process.platform);
+    return (args, input) =>
+      runProcess(spawn, bin, args, input, { cwd: os.tmpdir(), env, timeoutMs: CLAUDE_CODE_TIMEOUT_MS }).catch((e: unknown) => {
+        throw new SummaryError("claude-code", S.summaryClaudeCodeStart(bin, e instanceof Error ? e.message : String(e)));
+      });
   }
 
   private async openPaperNote(key: string, pdf: TFile): Promise<void> {
@@ -529,10 +564,15 @@ const SUMMARY_FAILURES: Record<SummaryFailure, string> = {
   max_tokens: S.summaryMaxTokens,
   unparsable: S.summaryUnparsable,
   "too-large": S.summaryTooLarge,
+  "claude-code": S.summaryClaudeCode("it stopped without an answer."),
+  timeout: S.summaryTimeout,
 };
 
 /** A summary failure in words. API errors never carry the key; only their status and message are shown. */
 function summaryErrorText(e: unknown): string {
+  if (e instanceof SummaryError && e.reason === "claude-code" && e.detail) {
+    return e.detail.startsWith("Claude Code didn't start") ? e.detail : S.summaryClaudeCode(e.detail);
+  }
   if (e instanceof SummaryError) return SUMMARY_FAILURES[e.reason];
   if (e instanceof Anthropic.AuthenticationError) return S.summaryBadKey;
   if (e instanceof Anthropic.RateLimitError) return S.summaryRateLimited;

@@ -1,3 +1,5 @@
+import { SUMMARY_BACKENDS, type SummaryBackendSetting } from "./ai/claudeCode";
+
 export type DarkMode = "auto" | "light" | "dark";
 export type CitationClick = "browser" | "jump";
 
@@ -35,6 +37,10 @@ export interface PaperPlusSettings {
   claudeApiKeySecret: string;
   /** Claude model id used for summaries. */
   claudeModel: string;
+  /** How summaries reach Claude: Claude Code on this computer, the API key, or Claude Code when installed (auto). */
+  summaryBackend: SummaryBackendSetting;
+  /** Full path to the claude program; empty means look in the usual install places. */
+  claudeCodePath: string;
   /** Generate the AI summary right after importing a paper (costs an API call per import). */
   summarizeOnImport: boolean;
   palette: PaletteColor[];
@@ -59,6 +65,8 @@ export const DEFAULT_SETTINGS: PaperPlusSettings = {
   conceptsFolder: "Concepts",
   claudeApiKeySecret: "",
   claudeModel: "claude-opus-5-5",
+  summaryBackend: "auto",
+  claudeCodePath: "",
   summarizeOnImport: false,
   palette: DEFAULT_PALETTE.map((c) => ({ ...c })),
   ink: { pen: { color: 3, width: 1 }, highlighter: { color: 0, width: 1 } },
@@ -109,6 +117,8 @@ export function mergeSettings(saved: unknown): PaperPlusSettings {
     conceptsFolder: folder(raw.conceptsFolder, DEFAULT_SETTINGS.conceptsFolder),
     claudeApiKeySecret: typeof raw.claudeApiKeySecret === "string" ? raw.claudeApiKeySecret : "",
     claudeModel: typeof raw.claudeModel === "string" && raw.claudeModel.trim() ? raw.claudeModel.trim() : DEFAULT_SETTINGS.claudeModel,
+    summaryBackend: pick(raw.summaryBackend, SUMMARY_BACKENDS, DEFAULT_SETTINGS.summaryBackend),
+    claudeCodePath: typeof raw.claudeCodePath === "string" ? raw.claudeCodePath.trim() : "",
     summarizeOnImport: typeof raw.summarizeOnImport === "boolean" ? raw.summarizeOnImport : false,
     palette: palette(raw.palette),
     ink: {

@@ -32,6 +32,8 @@ test("DEFAULT_SETTINGS match the spec defaults", () => {
     conceptsFolder: "Concepts",
     claudeApiKeySecret: "",
     claudeModel: "claude-opus-5-5",
+    summaryBackend: "auto",
+    claudeCodePath: "",
     summarizeOnImport: false,
     palette: [
       { color: "#ffd400", name: "" },
@@ -75,4 +77,12 @@ test("mergeSettings: Claude settings keep the secret's name only, the model id, 
   expect(mergeSettings({})).toMatchObject({ claudeApiKeySecret: "", claudeModel: "claude-opus-5-5", summarizeOnImport: false });
   expect(mergeSettings({ claudeApiKeySecret: "claude", claudeModel: " claude-sonnet-5-5 ", summarizeOnImport: true })).toMatchObject({ claudeApiKeySecret: "claude", claudeModel: "claude-sonnet-5-5", summarizeOnImport: true });
   expect(mergeSettings({ claudeApiKeySecret: 1, claudeModel: "", summarizeOnImport: "yes" })).toMatchObject({ claudeApiKeySecret: "", claudeModel: "claude-opus-5-5", summarizeOnImport: false });
+});
+
+test("mergeSettings: summaries go through Claude Code when installed by default; the route and the Claude Code path are kept", () => {
+  expect(mergeSettings({}).summaryBackend).toBe("auto");
+  expect(mergeSettings({}).claudeCodePath).toBe("");
+  expect(mergeSettings({ summaryBackend: "claude-code", claudeCodePath: " ~/bin/claude " })).toMatchObject({ summaryBackend: "claude-code", claudeCodePath: "~/bin/claude" });
+  expect(mergeSettings({ summaryBackend: "api" }).summaryBackend).toBe("api");
+  expect(mergeSettings({ summaryBackend: "cli", claudeCodePath: 7 })).toMatchObject({ summaryBackend: "auto", claudeCodePath: "" });
 });

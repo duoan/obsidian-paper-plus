@@ -1,4 +1,5 @@
-import { App, PluginSettingTab, SecretComponent, Setting } from "obsidian";
+import { App, Platform, PluginSettingTab, SecretComponent, Setting } from "obsidian";
+import type { SummaryBackendSetting } from "./ai/claudeCode";
 import type PaperPlusPlugin from "./main";
 import type { CitationClick, DarkMode } from "./settings";
 import { S } from "./strings";
@@ -103,6 +104,38 @@ export class PaperPlusSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl).setName(S.settingAiHeading).setHeading();
+    if (Platform.isDesktopApp) {
+      new Setting(containerEl)
+        .setName(S.settingSummaryBackend)
+        .setDesc(S.settingSummaryBackendDesc)
+        .addDropdown((d) =>
+          d
+            .addOptions({ auto: S.summaryBackendAuto, "claude-code": S.summaryBackendClaudeCode, api: S.summaryBackendApi })
+            .setValue(this.plugin.settings.summaryBackend)
+            .onChange(async (v) => {
+              this.plugin.settings.summaryBackend = v as SummaryBackendSetting;
+              await this.plugin.saveSettings();
+              this.display();
+            }),
+        );
+      if (this.plugin.settings.summaryBackend !== "api") {
+        const path = new Setting(containerEl).setName(S.settingClaudeCodePath).addText((t) =>
+          t
+            .setPlaceholder("~/.local/bin/claude")
+            .setValue(this.plugin.settings.claudeCodePath)
+            .onChange(async (v) => {
+              this.plugin.settings.claudeCodePath = v.trim();
+              await this.plugin.saveSettings();
+              showFound();
+            }),
+        );
+        const showFound = (): void => {
+          const found = this.plugin.findClaudeCode();
+          path.setDesc(found ? S.settingClaudeCodeFound(found) : S.settingClaudeCodeMissing);
+        };
+        showFound();
+      }
+    }
     new Setting(containerEl)
       .setName(S.settingClaudeKey)
       .setDesc(S.settingClaudeKeyDesc)
