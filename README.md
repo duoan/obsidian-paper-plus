@@ -6,9 +6,10 @@ An Obsidian plugin for reading academic papers. It has its own PDF reader built 
 
 ### Reader
 - Paper Plus opens PDFs in place of Obsidian's built-in viewer. You can turn this off in settings. The file menu has **Open in Paper Plus** and **Open in default PDF viewer**.
-- Scrolling, pinch and zoom, fit width, page numbers, search, outline, and text selection.
+- Scrolling, zoom (trackpad pinch or Cmd/Ctrl-scroll), fit width, page numbers, search (Cmd/Ctrl-F), outline, and text selection.
+- Each tab reopens on the page you were reading.
 - Back and forward buttons move between places you jumped to with links or the outline.
-- Deep links like `[[paper.pdf#page=5]]` open on that page.
+- Deep links like `[[paper.pdf#page=5]]` open on that page; `[[paper.pdf#page=5&ann=<id>]]` scrolls to an annotation and flashes it.
 
 ### Dark pages
 - Pages follow your Obsidian theme: the background takes the theme color and text takes the theme text color.
@@ -24,6 +25,26 @@ An Obsidian plugin for reading academic papers. It has its own PDF reader built 
 - Cmd/Ctrl-click jumps to the reference list instead. You can swap the two in settings.
 - Hovering a citation (or long-pressing it on iPad) shows a card with the reference, title, authors, year and abstract. The card has **Open in browser** and **Go to reference** buttons.
 - Figure, section, equation and appendix links jump as usual, including ones that come after the reference list.
+
+### Annotations
+- Select text and pick a color to highlight it, or use the underline and comment buttons in the bar that appears. The **Highlight selection** and **Underline selection** commands use the first palette color.
+- Click an annotation to change its color or kind, write a comment, copy a link to it, or delete it.
+- The sticky-note button in the toolbar places a note anywhere on a page.
+- Cmd/Ctrl-Z and Cmd/Ctrl-Shift-Z undo and redo annotation changes.
+- The first annotation on a paper creates a short paper note in your notes folder (`Papers/` by default). Its `paper-plus` code block lists every annotation by page, each linking back to its place in the PDF, and updates as you annotate.
+- **Copy annotations as markdown** puts the same list on the clipboard, to paste into any note. **Open paper note** opens (or creates) the note for the current PDF.
+- The palette has five colors. You can give each a name (say, yellow = key point, red = question) in settings.
+
+### Sync across devices
+Annotations are stored so that iCloud (or any sync that copies whole files) can't lose them:
+
+- Each device writes only its own file, `Papers/_data/<paper>/annotations.<device>.md`, so two devices never write the same file.
+- Every annotation carries a timestamp. Paper Plus reads all the devices' files for a paper, plus any conflict copies such as `annotations.ipad-7c21 2.md`, and keeps the newest version of each annotation. Deleting an annotation writes a deletion marker, so a deletion on one device wins over an older copy on another.
+- When sync brings in another device's file, the open PDF and the paper note update on their own.
+
+The data files are ordinary markdown. Each annotation is a callout with the quoted text, your comment and a link back to the PDF, so they stay readable and searchable without the plugin. To keep them out of the graph, add `-path:Papers/_data` to the graph view's search filter.
+
+`<paper>` is the arXiv id when the PDF has one, else a DOI-based name, else the file name.
 
 ## Privacy
 
@@ -67,6 +88,9 @@ obsidian vault=PaperPlusTest open path=Papers/pdf/1706.03762.pdf
 | `src/theme/` | Dark pages: pixel recoloring that skips image regions |
 | `src/citations/` | Citation detection, reference-entry extraction, resolving to URLs, click handling, preview card |
 | `src/net/` | HTTP over Obsidian's `requestUrl` |
+| `src/store/` | Per-device record logs: merge (newest wins, deletion markers), vault I/O, device id, paper keys |
+| `src/annotations/` | Annotation model, markdown codec, page layer, selection bar, editor, undo, note block |
+| `src/library/` | Paper notes: finding, creating, file names |
 | `tests/` | Unit tests for the logic modules, with fixtures |
 
 ## License

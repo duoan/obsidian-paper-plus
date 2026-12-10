@@ -133,3 +133,30 @@ test("change listeners fire on put, remove and reload; unrelated paths are ignor
   a.put({ id: "h2", ts: 0 });
   expect(calls).toBe(2);
 });
+
+test("renaming a peer file (e.g. a resolved conflict copy) keeps its records", async () => {
+  const io = memoryVault();
+  const from = `${FOLDER}/annotations.ipad-bbbb 2.md`;
+  const to = `${FOLDER}/annotations.ipad-bbbb.md`;
+  io.files.set(from, codec.encode([{ id: "c1", ts: 5 }]));
+  const a = store(io, "mac-aaaa");
+  await a.load();
+  io.files.set(to, io.files.get(from)!);
+  io.files.delete(from);
+  await a.reloadFrom(from);
+  await a.reloadFrom(to);
+  expect(a.all().map((r) => r.id)).toEqual(["c1"]);
+});
+
+test("a file moved out of the paper's folder takes its records with it", async () => {
+  const io = memoryVault();
+  const peer = `${FOLDER}/annotations.ipad-bbbb.md`;
+  io.files.set(peer, codec.encode([{ id: "m1", ts: 5 }]));
+  const a = store(io, "mac-aaaa");
+  await a.load();
+  io.files.set("Archive/annotations.ipad-bbbb.md", io.files.get(peer)!);
+  io.files.delete(peer);
+  await a.reloadFrom(peer);
+  expect(await a.reloadFrom("Archive/annotations.ipad-bbbb.md")).toBe(false);
+  expect(a.all()).toEqual([]);
+});

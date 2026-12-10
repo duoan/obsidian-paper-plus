@@ -49,6 +49,7 @@ export default class PaperPlusPlugin extends Plugin {
     });
 
     registerAnnotationsBlock(this);
+    this.annotationStores.watchVault();
     this.addCommand({
       id: "copy-annotations-markdown",
       name: S.commandCopyAnnotations,
