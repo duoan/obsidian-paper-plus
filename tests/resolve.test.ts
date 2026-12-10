@@ -7,10 +7,17 @@ import crossrefJson from "./fixtures/crossref-hit.json";
 
 type Route = (url: string) => { status: number; json: unknown } | Error;
 
+/** The text/bytes requests the resolver never makes. */
+const jsonOnly = {
+  getText: () => Promise.reject(new Error("unused")),
+  getBytes: () => Promise.reject(new Error("unused")),
+};
+
 function fakeHttp(route: Route): Http & { calls: string[]; headers: Array<Record<string, string> | undefined> } {
   const calls: string[] = [];
   const headers: Array<Record<string, string> | undefined> = [];
   return {
+    ...jsonOnly,
     calls,
     headers,
     getJson(url, h) {
@@ -152,7 +159,7 @@ test("a Crossref error (not a miss) marks the result degraded", async () => {
 });
 
 test("resolve gives up on services that never answer by its deadline", async () => {
-  const hang: Http = { getJson: () => new Promise(() => {}) };
+  const hang: Http = { ...jsonOnly, getJson: () => new Promise(() => {}) };
   const t0 = Date.now();
   const r = await new CitationResolver(hang, { arxiv: "2401.04088" }, undefined, { deadlineMs: 50, timers: realTimers }).resolve(entryHe);
   expect(r).toMatchObject({ source: "scholar", degraded: true });
