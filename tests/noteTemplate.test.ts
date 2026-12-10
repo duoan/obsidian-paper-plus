@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { readManagedBlock } from "../src/library/managed";
 import type { PaperMeta } from "../src/library/meta";
-import { fillFrontmatter, paperFrontmatter, paperNote, shortTitle, SUMMARY_PLACEHOLDER, upgradeNoteBody } from "../src/library/noteTemplate";
+import { fillFrontmatter, paperFrontmatter, paperNote, shortTitle, SUMMARY_PLACEHOLDER, upgradeNoteBody, summaryPending } from "../src/library/noteTemplate";
 
 /** Frontmatter lines are `key: <JSON>` (JSON is YAML) or a plain date/word scalar. */
 function frontmatter(text: string): Array<[string, unknown]> {
@@ -158,4 +158,14 @@ test("fillFrontmatter adds no empty aliases list", () => {
 test("paperNote leaves out aliases when there are none", () => {
   const text = paperNote({ title: "Long Short-Term Memory", authors: ["S. Hochreiter"], doi: "10.1162/neco.1997.9.8.1735" }, { key: "k", date: "2026-12-10" });
   expect(frontmatter(text).map(([k]) => k)).not.toContain("aliases");
+});
+
+test("summaryPending: only a missing summary block or the placeholder counts as not yet summarized", () => {
+  const fresh = paperNote({ title: "T", authors: [] }, { key: "k", date: "2026-12-10" });
+  expect(summaryPending(fresh)).toBe(true);
+  expect(summaryPending("# notes only\n")).toBe(true);
+  const done = fresh.replace(SUMMARY_PLACEHOLDER, "*A one-line summary.*");
+  expect(summaryPending(done)).toBe(false);
+  // A broken block is not pending: it must not be written.
+  expect(summaryPending("%% pp:begin summary %%\nRun **Generate summary** to fill this in.\n")).toBe(false);
 });

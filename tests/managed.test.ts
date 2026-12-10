@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { readManagedBlock, replaceManagedBlock } from "../src/library/managed";
+import { managedBlockState, readManagedBlock, replaceManagedBlock } from "../src/library/managed";
 
 const note = [
   "---",
@@ -68,4 +68,35 @@ test("block names are matched exactly", () => {
   const text = "%% pp:begin summary-old %%\nx\n%% pp:end %%\n%% pp:begin summary %%\ny\n%% pp:end %%\n";
   expect(readManagedBlock(text, "summary")).toBe("y");
   expect(replaceManagedBlock(text, "summary", "z")).toBe(text.replace("\ny\n", "\nz\n"));
+});
+
+test("a block whose own end marker is gone is broken even when a later block's end follows: nothing between them is touched", () => {
+  const note = [
+    "## AI Summary",
+    "",
+    "%% pp:begin summary %%",
+    "Old summary",
+    "## Annotations",
+    "",
+    "My own notes about the paper.",
+    "",
+    "## References",
+    "",
+    "%% pp:begin references %%",
+    "- [[A]]",
+    "%% pp:end %%",
+    "",
+  ].join("\n");
+  expect(readManagedBlock(note, "summary")).toBeNull();
+  expect(managedBlockState(note, "summary")).toBe("broken");
+  expect(replaceManagedBlock(note, "summary", "New summary", { heading: "AI Summary" })).toBe(note);
+  // The intact block after it still works.
+  expect(managedBlockState(note, "references")).toBe("ok");
+  expect(replaceManagedBlock(note, "references", "- [[B]]")).toContain("My own notes about the paper.\n");
+});
+
+test("managedBlockState: ok, missing, or broken (begin without its end)", () => {
+  expect(managedBlockState("%% pp:begin x %%\nA\n%% pp:end %%\n", "x")).toBe("ok");
+  expect(managedBlockState("just text\n", "x")).toBe("missing");
+  expect(managedBlockState("%% pp:begin x %%\nA\n", "x")).toBe("broken");
 });

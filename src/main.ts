@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { MarkdownView, Notice, Platform, Plugin, requestUrl, TFile } from "obsidian";
 import { requestUrlFetch } from "./ai/fetch";
-import { canonicalKeywords, summarizePaper, SummaryError, summaryMarkdown, type SummaryFailure } from "./ai/summary";
+import { canonicalKeywords, mergeKeywordLinks, summarizePaper, SummaryError, summaryMarkdown, type SummaryFailure } from "./ai/summary";
 import { pdfForKey, pdfLink, registerAnnotationsBlock } from "./annotations/codeBlock";
 import { PaperStores } from "./store/paperStores";
 import { obsidianVaultIO } from "./store/vaultIO";
@@ -12,7 +12,8 @@ import { ImportError, PaperImporter } from "./library/importer";
 import type { ImportRef } from "./library/importInput";
 import { ImportModal } from "./library/importModal";
 import { conceptNames, conceptNote } from "./library/concepts";
-import { replaceManagedBlock } from "./library/managed";
+import { managedBlockState, replaceManagedBlock } from "./library/managed";
+import { summaryPending } from "./library/noteTemplate";
 import { cleanName } from "./library/sanitize";
 import { ensurePaperNote } from "./library/paperNote";
 import { referenceLines, type PaperIds } from "./library/references";
@@ -251,7 +252,7 @@ export default class PaperPlusPlugin extends Plugin {
       const problems = !!result.pdfProblem || !!result.referencesLater;
       finish(message.filter(Boolean).join(" "), problems ? 15000 : 5000);
       await this.app.workspace.getLeaf("tab").openFile(result.note);
-      if (this.settings.summarizeOnImport && result.pdf) await this.generateSummary(result.note);
+      if (this.settings.summarizeOnImport && result.pdf) await this.generateSummary(result.note, { onlyIfPending: true });
     } catch (e) {
       const message = e instanceof ImportError ? e.message : S.importFailed(input, e instanceof Error ? e.message : String(e));
       finish(message, 15000);
@@ -284,8 +285,13 @@ export default class PaperPlusPlugin extends Plugin {
         finish(block.status === "no-ids" ? S.referencesNoIds : block.status === "none" ? S.referencesNone : S.referencesUnavailable);
         return;
       }
-      await this.app.vault.process(note, (text) => replaceManagedBlock(text, "references", block.lines, { heading: "References" }));
-      finish(S.referencesUpdated(block.count));
+      let wrote = false;
+      await this.app.vault.process(note, (text) => {
+        if (managedBlockState(text, "references") === "broken") return text;
+        wrote = true;
+        return replaceManagedBlock(text, "references", block.lines, { heading: "References" });
+      });
+      finish(wrote ? S.referencesUpdated(block.count) : S.referencesBlockBroken);
     } catch (e) {
       finish(e instanceof Error ? e.message : String(e));
     }
@@ -327,8 +333,17 @@ export default class PaperPlusPlugin extends Plugin {
     }
   }
 
-  /** Write Claude's English summary into the note's AI Summary block and its keywords into frontmatter. */
-  async generateSummary(note: TFile): Promise<void> {
+  /**
+   * Write Claude's English summary into the note's AI Summary block and its keywords into frontmatter.
+   * `onlyIfPending` (summarize on import) skips notes that already have a summary, so a re-import doesn't pay again.
+   */
+  async generateSummary(note: TFile, opts: { onlyIfPending?: boolean } = {}): Promise<void> {
+    const text = await this.app.vault.read(note);
+    if (opts.onlyIfPending && !summaryPending(text) && managedBlockState(text, "summary") !== "broken") return;
+    if (managedBlockState(text, "summary") === "broken") {
+      new Notice(S.summaryBlockBroken, 15000);
+      return;
+    }
     const secret = this.settings.claudeApiKeySecret;
     const apiKey = secret ? this.app.secretStorage.getSecret(secret) : null;
     if (!apiKey) {
@@ -357,12 +372,20 @@ export default class PaperPlusPlugin extends Plugin {
         ...(pages ? { pages } : {}),
       });
       const keywords = canonicalKeywords(summary.keywords, known);
-      await this.app.fileManager.processFrontMatter(note, (fm: Record<string, unknown>) => {
-        const current = Array.isArray(fm.keywords) ? (fm.keywords as unknown[]).filter((k): k is string => typeof k === "string") : [];
-        const have = new Set(current.map((k) => (wikilinkTarget(k) ?? k).toLowerCase()));
-        fm.keywords = [...current, ...keywords.filter((k) => !have.has(k.toLowerCase())).map((k) => `[[${k}]]`)];
+      // The block first: if its markers broke while Claude was working, nothing is written, keywords included.
+      let wrote = false;
+      await this.app.vault.process(note, (current) => {
+        if (managedBlockState(current, "summary") === "broken") return current;
+        wrote = true;
+        return replaceManagedBlock(current, "summary", summaryMarkdown(summary, keywords), { heading: "AI Summary" });
       });
-      await this.app.vault.process(note, (text) => replaceManagedBlock(text, "summary", summaryMarkdown(summary, keywords), { heading: "AI Summary" }));
+      if (!wrote) {
+        finish(S.summaryBlockBroken, 20000);
+        return;
+      }
+      await this.app.fileManager.processFrontMatter(note, (fm: Record<string, unknown>) => {
+        fm.keywords = mergeKeywordLinks(fm.keywords, keywords);
+      });
       finish(S.summaryDone(note.basename, keywords.length), 6000);
     } catch (e) {
       finish(S.summaryFailed(summaryErrorText(e)), 15000);

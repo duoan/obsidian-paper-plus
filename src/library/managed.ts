@@ -5,8 +5,12 @@
 
 const begin = (name: string): string => `%% pp:begin ${name} %%`;
 const END = "%% pp:end %%";
+const ANY_BEGIN = "\n%% pp:begin ";
 
-/** Where the block's content starts and ends (exclusive of the marker lines), or null. */
+/**
+ * Where the block's content starts and ends (exclusive of the marker lines), or null. A block whose
+ * end marker is gone has no end: the next end marker after another block's begin belongs to that block.
+ */
 function locate(text: string, name: string): { from: number; to: number } | null {
   const marker = begin(name);
   let at = -1;
@@ -22,7 +26,15 @@ function locate(text: string, name: string): { from: number; to: number } | null
   const from = at + marker.length + 1;
   const end = text.indexOf(`\n${END}`, from - 1);
   if (end < 0) return null;
+  const nextBegin = text.indexOf(ANY_BEGIN, from - 1);
+  if (nextBegin >= 0 && nextBegin < end) return null;
   return { from, to: Math.max(from, end + 1) };
+}
+
+/** Whether the named block is intact, absent, or has a begin marker without its end (left alone). */
+export function managedBlockState(text: string, name: string): "ok" | "missing" | "broken" {
+  if (locate(text, name)) return "ok";
+  return text.includes(begin(name)) ? "broken" : "missing";
 }
 
 /** The text inside a managed block, without its surrounding newlines; null if there is none. */

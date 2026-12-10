@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { expect, test } from "vitest";
-import { canonicalKeywords, MAX_PDF_BYTES, summarizePaper, SummaryError, summaryMarkdown, type PaperSummary } from "../src/ai/summary";
+import { canonicalKeywords, MAX_PDF_BYTES, summarizePaper, SummaryError, summaryMarkdown, type PaperSummary, mergeKeywordLinks } from "../src/ai/summary";
 
 const KEY = "sk-ant-test-0123456789";
 const summary: PaperSummary = {
@@ -109,4 +109,11 @@ test("summaryMarkdown: one-liner, summary, labelled sections, keyword links; %% 
     "**Limitations:** Quadratic in sequence length.",
     "**Keywords:** [[Transformer]] · [[Self-Attention]]",
   ]);
+});
+
+test("mergeKeywordLinks adds new concepts as links and keeps every value already there", () => {
+  expect(mergeKeywordLinks(undefined, ["Transformer"])).toEqual(["[[Transformer]]"]);
+  expect(mergeKeywordLinks(["[[Attention|attn]]", "my tag", 7], ["attention", "My Tag", "Transformer"])).toEqual(["[[Attention|attn]]", "my tag", 7, "[[Transformer]]"]);
+  // A single value the user typed is kept, not replaced.
+  expect(mergeKeywordLinks("reading group", ["Transformer"])).toEqual(["reading group", "[[Transformer]]"]);
 });

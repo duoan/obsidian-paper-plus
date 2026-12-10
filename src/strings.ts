@@ -96,6 +96,10 @@ export const S = {
   summarizing: (title: string) => `Summarizing "${title}" with Claude… this usually takes a minute or two.`,
   summaryDone: (title: string, keywords: number) => `AI summary written for "${title}" (${keywords} keywords).`,
   summaryFailed: (why: string) => `No summary: ${why}`,
+  summaryBlockBroken:
+    'The AI Summary section has "%% pp:begin summary %%" but no "%% pp:end %%" line after it, so Paper Plus won\'t write there: it can\'t tell where your own text starts. Put the end line back after the summary, or delete the begin line, then run Generate summary again.',
+  referencesBlockBroken:
+    'The References section has "%% pp:begin references %%" but no "%% pp:end %%" line after it, so Paper Plus won\'t write there: it can\'t tell where your own text starts. Put the end line back, or delete the begin line, then try again.',
   summaryRefusal: "Claude declined to summarize this paper.",
   summaryMaxTokens: "the answer was too long and got cut off.",
   summaryUnparsable: "Claude's answer wasn't in the expected format; try again.",

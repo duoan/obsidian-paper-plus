@@ -1,4 +1,4 @@
-import { replaceManagedBlock } from "./managed";
+import { managedBlockState, readManagedBlock, replaceManagedBlock } from "./managed";
 import type { PaperMeta } from "./meta";
 
 /** YAML double-quoted string (JSON escapes are valid YAML). */
@@ -108,4 +108,11 @@ export function fillFrontmatter(fm: Record<string, unknown>, fields: Record<stri
       fm[key] = value;
     }
   }
+}
+
+/** Whether the note still waits for its first summary: no summary block, or one holding only the placeholder. */
+export function summaryPending(text: string): boolean {
+  const state = managedBlockState(text, "summary");
+  if (state === "missing") return true;
+  return state === "ok" && readManagedBlock(text, "summary")?.trim() === SUMMARY_PLACEHOLDER;
 }

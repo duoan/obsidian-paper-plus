@@ -1,3 +1,4 @@
+import { wikilinkTarget } from "../library/frontmatter";
 import type Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
@@ -128,4 +129,19 @@ export function summaryMarkdown(s: PaperSummary, keywords: string[]): string {
     `**Limitations:** ${safe(s.limitations)}`,
     ...(keywords.length ? [`**Keywords:** ${keywords.map((k) => `[[${k}]]`).join(" · ")}`] : []),
   ].join("\n\n");
+}
+
+/**
+ * A note's `keywords` property with `add` appended as `[[links]]`, skipping concepts already there (by link target,
+ * ignoring case). Every value already in the property is kept, including a single value typed as plain text.
+ */
+export function mergeKeywordLinks(current: unknown, add: string[]): unknown[] {
+  const existing: unknown[] = Array.isArray(current) ? [...(current as unknown[])] : current == null || current === "" ? [] : [current];
+  const have = new Set(existing.map((k) => (typeof k === "string" ? (wikilinkTarget(k) ?? k).toLowerCase() : "")));
+  for (const k of add) {
+    if (have.has(k.toLowerCase())) continue;
+    have.add(k.toLowerCase());
+    existing.push(`[[${k}]]`);
+  }
+  return existing;
 }
