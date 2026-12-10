@@ -76,8 +76,8 @@ function pathFromOutline(outline: number[][]): string {
   return parts.join(" ");
 }
 
-/** The stroke's filled outline as SVG path data, in PDF units (perfect-freehand). */
-export function strokeOutlinePath(stroke: Stroke): string {
+/** The stroke's filled outline as polygon points in PDF units (perfect-freehand); a dot is a small octagon. */
+export function strokeOutline(stroke: Stroke): number[][] {
   const realPressure = stroke.points.some((p) => p[2] !== 0.5);
   const highlighter = stroke.tool === "highlighter";
   let outline = getStroke(stroke.points, {
@@ -95,7 +95,12 @@ export function strokeOutlinePath(stroke: Stroke): string {
     const r = stroke.width / 2;
     outline = Array.from({ length: 8 }, (_, i) => [x + r * Math.cos((i * Math.PI) / 4), y + r * Math.sin((i * Math.PI) / 4)]);
   }
-  return pathFromOutline(outline);
+  return outline;
+}
+
+/** The stroke's filled outline as SVG path data, in PDF units. */
+export function strokeOutlinePath(stroke: Stroke): string {
+  return pathFromOutline(strokeOutline(stroke));
 }
 
 /** Whether a point (PDF units) is within `radius` of the stroke's centre line plus half its width. */
