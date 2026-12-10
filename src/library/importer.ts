@@ -10,6 +10,7 @@ import { paperNote } from "./noteTemplate";
 import { fetchOpenAlex } from "./openalex";
 import { ensureFolder, findPaperNote, freeNotePath, localDate, notePdfPath, upgradePaperNote } from "./paperNote";
 import { sanitizeTitle } from "./sanitize";
+import { relinkVault } from "./vaultIndex";
 
 export interface ImportResult {
   note: TFile;
@@ -18,6 +19,8 @@ export interface ImportResult {
   meta: PaperMeta;
   /** Why there is no PDF, for the Notice. */
   pdfProblem?: string;
+  /** The references couldn't be loaded (S2 busy or offline). */
+  referencesLater?: boolean;
 }
 
 /** A failure the user can act on; its message is shown as is. */
@@ -39,17 +42,23 @@ export class PaperImporter {
     const key = paperKeyFor(meta, sanitizeTitle(meta.title));
     const existing = findPaperNote(app, key);
     const { pdf, problem } = await this.ensurePdf(meta, key, existing);
-    const references = await this.plugin.referencesFor(meta);
+    const ids = { ...(meta.arxiv ? { arxiv: meta.arxiv } : {}), ...(meta.doi ? { doi: meta.doi } : {}) };
+    const refs = await this.plugin.referenceBlock(ids);
+    const references = refs.status === "ok" ? refs.lines : undefined;
     const pdfPath = pdf?.path;
+    const extra = { ...(problem ? { pdfProblem: problem } : {}), ...(refs.status === "unavailable" ? { referencesLater: true } : {}) };
+    let note: TFile;
+    let created = false;
     if (existing) {
-      const note = await upgradePaperNote(app, existing, meta, { ...(pdfPath ? { pdfPath } : {}), ...(references === undefined ? {} : { references }) });
-      return { note, pdf, created: false, meta, ...(problem ? { pdfProblem: problem } : {}) };
+      note = await upgradePaperNote(app, existing, meta, { ...(pdfPath ? { pdfPath } : {}), ...(references === undefined ? {} : { references }) });
+    } else {
+      await ensureFolder(app, settings.notesFolder);
+      const path = freeNotePath(app, settings.notesFolder, sanitizeTitle(meta.title));
+      note = await app.vault.create(path, paperNote(meta, { key, date: localDate(), ...(pdfPath ? { pdfPath } : {}), ...(references === undefined ? {} : { references }) }));
+      created = true;
     }
-    await ensureFolder(app, settings.notesFolder);
-    const path = freeNotePath(app, settings.notesFolder, sanitizeTitle(meta.title));
-    const text = paperNote(meta, { key, date: localDate(), ...(pdfPath ? { pdfPath } : {}), ...(references === undefined ? {} : { references }) });
-    const note = await app.vault.create(path, text);
-    return { note, pdf, created: true, meta, ...(problem ? { pdfProblem: problem } : {}) };
+    await relinkVault(app, ids, note);
+    return { note, pdf, created, meta, ...extra };
   }
 
   /** The PDF the note already links to, else <pdfFolder>/<key>.pdf, downloading it when it's free to. */

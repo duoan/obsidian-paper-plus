@@ -3,13 +3,17 @@ import { pdfForKey, pdfLink, registerAnnotationsBlock } from "./annotations/code
 import { PaperStores } from "./store/paperStores";
 import { obsidianVaultIO } from "./store/vaultIO";
 import { annotationsToMarkdown } from "./annotations/summary";
-import { paperNoteKey } from "./library/frontmatter";
+import { paperIds, paperNoteKey } from "./library/frontmatter";
 import { ArxivClient } from "./library/arxiv";
 import { ImportError, PaperImporter } from "./library/importer";
 import type { ImportRef } from "./library/importInput";
 import { ImportModal } from "./library/importModal";
-import type { PaperMeta } from "./library/meta";
+import { replaceManagedBlock } from "./library/managed";
 import { ensurePaperNote } from "./library/paperNote";
+import { referenceLines, type PaperIds } from "./library/references";
+import { buildPaperIndex } from "./library/vaultIndex";
+import { fetchReferences } from "./citations/s2";
+import { retryWhileNull } from "./util/retry";
 import { obsidianHttp } from "./net/http";
 import { UnsupportedPaperView } from "./reader/UnsupportedView";
 import { missingPdfjsFeatures, staleLeaves } from "./reader/viewHelpers";
@@ -68,6 +72,16 @@ export default class PaperPlusPlugin extends Plugin {
       id: "import-paper",
       name: S.commandImportPaper,
       callback: () => new ImportModal(this.app, (ref, input) => void this.importPaper(ref, input)).open(),
+    });
+    this.addCommand({
+      id: "refresh-references",
+      name: S.commandRefreshReferences,
+      checkCallback: (checking) => {
+        const target = this.referencesTarget();
+        if (!target) return false;
+        if (!checking) void this.refreshReferences(target);
+        return true;
+      },
     });
     this.addCommand({
       id: "copy-annotations-markdown",
@@ -157,9 +171,14 @@ export default class PaperPlusPlugin extends Plugin {
     return name ? (this.app.secretStorage.getSecret(name) ?? undefined) : undefined;
   }
 
-  /** The references block for a paper note; undefined leaves an existing block alone. */
-  referencesFor(_meta: PaperMeta): Promise<string | undefined> {
-    return Promise.resolve(undefined);
+  /** A paper's References block from Semantic Scholar (retried: its keyless pool is often busy). */
+  async referenceBlock(ids: PaperIds): Promise<{ status: "ok"; lines: string; count: number } | { status: "no-ids" | "unavailable" | "none" }> {
+    if (!ids.arxiv && !ids.doi) return { status: "no-ids" };
+    const refs = await retryWhileNull(() => fetchReferences(this.http, ids, this.s2ApiKey()), [2000, 5000]);
+    if (refs === null) return { status: "unavailable" };
+    if (!refs.length) return { status: "none" };
+    const lines = referenceLines(refs, buildPaperIndex(this.app));
+    return { status: "ok", lines, count: lines.split("\n").length };
   }
 
   private async importPaper(ref: ImportRef, input: string): Promise<void> {
@@ -170,12 +189,46 @@ export default class PaperPlusPlugin extends Plugin {
     };
     try {
       const result = await this.importer.import(ref, input);
-      const done = S.imported(result.meta.title, result.created);
-      finish(result.pdfProblem ? `${done} ${result.pdfProblem}` : done, result.pdfProblem ? 15000 : 5000);
+      const message = [S.imported(result.meta.title, result.created), result.pdfProblem, result.referencesLater ? S.importReferencesLater : undefined];
+      const problems = !!result.pdfProblem || !!result.referencesLater;
+      finish(message.filter(Boolean).join(" "), problems ? 15000 : 5000);
       await this.app.workspace.getLeaf("tab").openFile(result.note);
     } catch (e) {
       const message = e instanceof ImportError ? e.message : S.importFailed(input, e instanceof Error ? e.message : String(e));
       finish(message, 15000);
+    }
+  }
+
+  /** The paper note "Refresh references" works on: the active paper note, or the open PDF's note. */
+  private referencesTarget(): { key: string; note: () => Promise<TFile> } | null {
+    const file = this.app.workspace.getActiveFile();
+    const key = file?.extension === "md" ? paperNoteKey(this.app.metadataCache.getFileCache(file)?.frontmatter) : null;
+    if (file && key) return { key, note: () => Promise.resolve(file) };
+    const view = this.app.workspace.getActiveViewOfType(PaperView);
+    const viewKey = view?.annotations?.paperKey;
+    const pdf = view?.file;
+    if (!pdf || !viewKey) return null;
+    return { key: viewKey, note: () => ensurePaperNote(this.app, this.settings, viewKey, pdf, pdf.basename) };
+  }
+
+  private async refreshReferences(target: { key: string; note: () => Promise<TFile> }): Promise<void> {
+    const notice = new Notice(S.referencesLoading, 0);
+    const finish = (message: string): void => {
+      notice.setMessage(message);
+      window.setTimeout(() => notice.hide(), 8000);
+    };
+    try {
+      const note = await target.note();
+      const ids = paperIds(this.app.metadataCache.getFileCache(note)?.frontmatter ?? { "pp-key": target.key });
+      const block = await this.referenceBlock(ids);
+      if (block.status !== "ok") {
+        finish(block.status === "no-ids" ? S.referencesNoIds : block.status === "none" ? S.referencesNone : S.referencesUnavailable);
+        return;
+      }
+      await this.app.vault.process(note, (text) => replaceManagedBlock(text, "references", block.lines, { heading: "References" }));
+      finish(S.referencesUpdated(block.count));
+    } catch (e) {
+      finish(e instanceof Error ? e.message : String(e));
     }
   }
 

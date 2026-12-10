@@ -32,3 +32,17 @@ export function blockKey(explicit: string | null, ...frontmatters: Array<Record<
   }
   return null;
 }
+
+const ARXIV_ID = /^\d{4}\.\d{4,5}$/;
+
+/** A paper note's arXiv id and DOI: its frontmatter fields, else an arXiv-shaped pp-key. */
+export function paperIds(fm: Record<string, unknown> | undefined): { arxiv?: string; doi?: string } {
+  const text = (v: unknown): string | undefined => (typeof v === "string" && v.trim() ? v.trim() : typeof v === "number" ? String(v) : undefined);
+  const ids: { arxiv?: string; doi?: string } = {};
+  const key = paperNoteKey(fm);
+  const arxiv = text(fm?.arxiv) ?? (key && ARXIV_ID.test(key) ? key : undefined);
+  if (arxiv) ids.arxiv = arxiv;
+  const doi = text(fm?.doi);
+  if (doi) ids.doi = doi;
+  return ids;
+}
