@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { withGlobalRestored } from "../src/util/global";
+import { PDFJS_GLOBALS, withGlobalRestored } from "../src/util/global";
 
 test("restores existing value", () => {
   const g: Record<string, unknown> = { pdfjsLib: "obsidian" };
@@ -33,4 +33,14 @@ test("bypasses and restores an accessor whose setter ignores writes", () => {
   expect(seen).toBe("ours");
   expect(g.pdfjsLib).toBe(theirs);
   expect(typeof Object.getOwnPropertyDescriptor(g, "pdfjsLib")?.get).toBe("function");
+});
+
+test("restores several globals at once (pdf.js also writes pdfjsViewer and _pdfjsTestingUtils)", () => {
+  const g: Record<string, unknown> = { pdfjsLib: "obsidian", pdfjsViewer: "obsidian-viewer" };
+  withGlobalRestored(PDFJS_GLOBALS, () => {
+    g.pdfjsLib = "ours";
+    g.pdfjsViewer = "ours";
+    g._pdfjsTestingUtils = {};
+  }, g);
+  expect(g).toEqual({ pdfjsLib: "obsidian", pdfjsViewer: "obsidian-viewer" });
 });
