@@ -62,4 +62,11 @@ export default class PaperPlusPlugin extends Plugin {
       if (leaf.view instanceof PaperView) leaf.view.dark.refresh();
     }
   }
+
+  /** Drop cached citation lookups (e.g. after the API key changes). */
+  resetCitations(): void {
+    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
+      if (leaf.view instanceof PaperView) leaf.view.citations?.reset(leaf.view.pdfDocument);
+    }
+  }
 }

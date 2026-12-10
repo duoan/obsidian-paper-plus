@@ -1,4 +1,4 @@
-import { App, PluginSettingTab, Setting } from "obsidian";
+import { App, PluginSettingTab, SecretComponent, Setting } from "obsidian";
 import type PaperPlusPlugin from "./main";
 import type { CitationClick, DarkMode } from "./settings";
 import { S } from "./strings";
@@ -47,6 +47,17 @@ export class PaperPlusSettingTab extends PluginSettingTab {
             this.plugin.settings.citationClick = v as CitationClick;
             await this.plugin.saveSettings();
           }),
+      );
+
+    new Setting(containerEl)
+      .setName(S.settingS2Key)
+      .setDesc(S.settingS2KeyDesc)
+      .addComponent((el) =>
+        new SecretComponent(this.app, el).setValue(this.plugin.settings.s2ApiKeySecret).onChange(async (v) => {
+          this.plugin.settings.s2ApiKeySecret = v ?? "";
+          await this.plugin.saveSettings();
+          this.plugin.resetCitations();
+        }),
       );
   }
 }

@@ -12,7 +12,8 @@ export const S = {
   citationClickBrowser: "Open the cited paper in the browser",
   citationClickJump: "Jump to the reference list",
   settingS2Key: "Semantic Scholar API key",
-  settingS2KeyDesc: "Optional. Stored on this device only. Without a key, lookups share a public rate limit.",
+  settingS2KeyDesc:
+    "Optional. Pick or create a secret in Obsidian's keychain; the key stays on this device (on another device, create a secret with the same name). Without a key, lookups share a public rate limit.",
   fileNotAvailable: "This PDF isn't available on this device yet. If it syncs through iCloud, wait for it to download and reopen it.",
   pdfLoadFailed: "Couldn't open this PDF. It may be damaged or password-protected.",
   menuOpenInPaperPlus: "Open in Paper Plus",
@@ -32,4 +33,8 @@ export const S = {
   pageColorsTheme: "Page colors: theme (click for original colors)",
   pageColorsOriginal: "Page colors: original (click for theme colors)",
   outlineEmpty: "This PDF has no outline.",
+  citationResolving: "Looking up the cited paper…",
+  popoverOpen: "Open in browser",
+  popoverGoToReference: "Go to reference",
+  popoverNoEntry: "Couldn't read this reference.",
 } as const;

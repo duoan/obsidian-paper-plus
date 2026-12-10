@@ -1,6 +1,10 @@
 import { FileView, Platform, TFile, type WorkspaceLeaf } from "obsidian";
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from "pdfjs-dist";
-import type { EventBus, PDFFindController, PDFLinkService, PDFViewer } from "pdfjs-dist/web/pdf_viewer.mjs";
+import type { EventBus, PDFFindController, PDFViewer } from "pdfjs-dist/web/pdf_viewer.mjs";
+import type { Dest } from "../citations/click";
+import { CitationController } from "../citations/controller";
+import { createCitationLinkService, type CitationLinkService } from "../citations/linkService";
+import { CitationPopover } from "../citations/popover";
 import type PaperPlusPlugin from "../main";
 import { S } from "../strings";
 import { attachDarkRenderer, type DarkRenderer } from "../theme/darkRenderer";
@@ -19,7 +23,7 @@ export class PaperView extends FileView {
   pdfDocument: PDFDocumentProxy | null = null;
   readonly pdfViewer: PDFViewer;
   readonly eventBus: EventBus;
-  readonly linkService: PDFLinkService;
+  readonly linkService: CitationLinkService;
   readonly findController: PDFFindController;
   /** The scrolling element that holds the pages. */
   readonly container: HTMLDivElement;
@@ -27,6 +31,9 @@ export class PaperView extends FileView {
   readonly history = new NavigationHistory();
   readonly toolbar: Toolbar;
   readonly dark: DarkRenderer;
+  /** Created in onload, so a view that is never loaded leaves no document listeners behind. */
+  citations: CitationController | null = null;
+  popover: CitationPopover | null = null;
 
   private readonly messageEl: HTMLDivElement;
   private loadingTask: PDFDocumentLoadingTask | null = null;
@@ -77,27 +84,30 @@ export class PaperView extends FileView {
     this.toolbar.updateDarkButton();
   }
 
-  /** Builds the link service. Kept as a seam so citation handling can supply its own. */
-  protected createLinkService(): PDFLinkService {
+  /** A link service whose internal-link clicks go through the citation controller first. */
+  protected createLinkService(): CitationLinkService {
     const { viewer } = getPdfjs();
-    const service = new viewer.PDFLinkService({
+    const Service = createCitationLinkService(viewer.PDFLinkService, (dest) => this.onLinkDestination(dest));
+    return new Service({
       eventBus: this.eventBus,
+      // External links get target=_blank, which Obsidian opens in the system browser.
       externalLinkTarget: viewer.LinkTarget.BLANK,
       externalLinkRel: "noopener noreferrer nofollow",
     });
-    // Every destination jump (in-page links, outline, jumpTo) records where we were, so Back returns there.
-    const goToDestination = service.goToDestination.bind(service);
-    service.goToDestination = async (dest) => {
-      if (this.pdfDocument) this.history.push(this.currentLocation());
-      this.toolbar?.refresh();
-      return goToDestination(dest);
-    };
-    return service;
   }
 
   onload(): void {
     super.onload();
     this.registerEvent(this.app.workspace.on("css-change", () => this.dark.refresh()));
+    this.citations = new CitationController(this, this.plugin);
+    this.citations.reset(this.pdfDocument);
+    this.popover = new CitationPopover(this, this.citations);
+  }
+
+  private onLinkDestination(dest: Dest): boolean {
+    if (this.citations) return this.citations.handleDestination(dest);
+    this.jumpTo(dest);
+    return true;
   }
 
   getViewType(): string {
@@ -143,6 +153,7 @@ export class PaperView extends FileView {
     this.dark.refresh(); // the per-paper "original colours" choice depends on the file
     this.pdfViewer.setDocument(doc);
     this.linkService.setDocument(doc, null);
+    this.citations?.reset(doc);
   }
 
   async onUnloadFile(_file: TFile): Promise<void> {
@@ -152,6 +163,8 @@ export class PaperView extends FileView {
     this.pdfViewer.setDocument(null);
     this.linkService.setDocument(null, null);
     this.pdfDocument = null;
+    this.citations?.reset(null);
+    this.popover?.hide();
     this.history.clear();
     this.toolbar.documentChanged(null);
     const task = this.loadingTask;
@@ -213,8 +226,10 @@ export class PaperView extends FileView {
   }
 
   /** Jump to a PDF destination (named or explicit), recording the current location for Back. */
-  jumpTo(dest: string | unknown[]): void {
-    void this.linkService.goToDestination(dest);
+  jumpTo(dest: Dest): void {
+    if (this.pdfDocument) this.history.push(this.currentLocation());
+    this.toolbar.refresh();
+    void this.linkService.goToDestinationDirect(dest);
   }
 
   /** Toggle this paper between theme colours and its original colours (remembered per file). */

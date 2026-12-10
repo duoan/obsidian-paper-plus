@@ -1,0 +1,211 @@
+import { Notice } from "obsidian";
+import type { PDFDocumentProxy } from "pdfjs-dist";
+import type PaperPlusPlugin from "../main";
+import { obsidianHttp, type Http } from "../net/http";
+import type { PaperView } from "../reader/PaperView";
+import { S } from "../strings";
+import { decideCitationClick, destPoint, type Dest } from "./click";
+import { findReferencesHeading, isCitationDestName, isInReferences } from "./detect";
+import { extractEntry } from "./extract";
+import { identifyPaper } from "./paperId";
+import { CitationResolver, type ResolvedCitation } from "./resolve";
+import { toItems, type TextItemLite } from "./types";
+
+/** How many trailing pages are searched for the References heading. */
+const HEADING_SEARCH_PAGES = 15;
+/** A pointer press this recent supplies the modifier keys for a link click. */
+const MODIFIER_WINDOW_MS = 500;
+
+interface Target {
+  page: number;
+  left: number | null;
+  top: number | null;
+}
+
+/**
+ * Decides what an internal link click does (open the cited paper in the browser, or jump) and
+ * turns citation destinations into reference entries and resolved URLs. One per PaperView; caches
+ * are per document and dropped by `reset()`.
+ */
+export class CitationController {
+  /** Replaceable for tests and debugging. */
+  http: Http = obsidianHttp();
+
+  private mods = { meta: false, ctrl: false, t: 0 };
+  private doc: PDFDocumentProxy | null = null;
+  private heading: Promise<{ page: number; y: number } | null> | null = null;
+  private readonly pageItems = new Map<number, Promise<TextItemLite[]>>();
+  private readonly entries = new Map<string, Promise<string | null>>();
+  private readonly resolved = new Map<string, Promise<ResolvedCitation | null>>();
+  private resolver: Promise<CitationResolver> | null = null;
+
+  constructor(
+    private readonly view: PaperView,
+    private readonly plugin: PaperPlusPlugin,
+  ) {
+    const remember = (e: MouseEvent): void => {
+      this.mods = { meta: e.metaKey, ctrl: e.ctrlKey, t: Date.now() };
+    };
+    // Capture phase: runs before pdf.js's own onclick on the link element.
+    view.registerDomEvent(view.container, "pointerdown", remember, { capture: true });
+    view.registerDomEvent(view.container, "click", remember, { capture: true });
+  }
+
+  /** Forget everything about the previous document. */
+  reset(doc: PDFDocumentProxy | null = null): void {
+    this.doc = doc;
+    this.heading = null;
+    this.pageItems.clear();
+    this.entries.clear();
+    this.resolved.clear();
+    this.resolver = null;
+  }
+
+  /** Whether a destination points into the reference list. */
+  async isCitation(dest: Dest): Promise<boolean> {
+    if (typeof dest === "string" && isCitationDestName(dest)) return true;
+    const target = await this.target(dest);
+    if (!target) return false;
+    const heading = await this.referencesHeading();
+    const page = await this.pageSize(target.page);
+    return isInReferences({ page: target.page, y: target.top ?? page.height }, heading);
+  }
+
+  /** The reference entry text a citation destination points at. */
+  entryFor(dest: Dest): Promise<string | null> {
+    const key = JSON.stringify(dest);
+    let entry = this.entries.get(key);
+    if (!entry) {
+      entry = this.loadEntry(dest).catch(() => null);
+      this.entries.set(key, entry);
+    }
+    return entry;
+  }
+
+  /** Resolve a citation destination to a URL (and metadata when available). */
+  resolve(dest: Dest): Promise<ResolvedCitation | null> {
+    const key = JSON.stringify(dest);
+    let result = this.resolved.get(key);
+    if (!result) {
+      result = this.loadResolved(dest).catch(() => null);
+      this.resolved.set(key, result);
+    }
+    return result;
+  }
+
+  /** Link-service hook: always claims the click, then decides asynchronously whether to jump or open. */
+  handleDestination(dest: Dest): boolean {
+    const recent = Date.now() - this.mods.t < MODIFIER_WINDOW_MS;
+    const mods = recent ? this.mods : { meta: false, ctrl: false };
+    this.mods = { meta: false, ctrl: false, t: 0 };
+    void this.route(dest, mods);
+    return true;
+  }
+
+  /** Open the cited paper in the system browser; falls back to jumping if nothing resolves. */
+  async openInBrowser(dest: Dest): Promise<void> {
+    const slow = window.setTimeout(() => new Notice(S.citationResolving, 2000), 600);
+    let resolved: ResolvedCitation | null = null;
+    try {
+      resolved = await this.resolve(dest);
+    } finally {
+      window.clearTimeout(slow);
+    }
+    if (resolved) window.open(resolved.url, "_blank");
+    else this.view.jumpTo(dest);
+  }
+
+  private async route(dest: Dest, mods: { meta: boolean; ctrl: boolean }): Promise<void> {
+    let citation = false;
+    try {
+      citation = await this.isCitation(dest);
+    } catch (e) {
+      console.warn("Paper Plus: citation check failed", e);
+    }
+    if (decideCitationClick(citation, mods, this.plugin.settings.citationClick) === "jump") this.view.jumpTo(dest);
+    else await this.openInBrowser(dest);
+  }
+
+  private async loadEntry(dest: Dest): Promise<string | null> {
+    const target = await this.target(dest);
+    if (!target) return null;
+    const [items, size] = await Promise.all([this.itemsOf(target.page), this.pageSize(target.page)]);
+    const entry = extractEntry(items, target.left ?? 0, target.top ?? size.height, size.width);
+    return entry || null;
+  }
+
+  private async loadResolved(dest: Dest): Promise<ResolvedCitation | null> {
+    const entry = await this.entryFor(dest);
+    if (!entry) return null;
+    return (await this.getResolver()).resolve(entry);
+  }
+
+  private getResolver(): Promise<CitationResolver> {
+    this.resolver ??= this.createResolver();
+    return this.resolver;
+  }
+
+  private async createResolver(): Promise<CitationResolver> {
+    const doc = this.requireDoc();
+    let firstPage = "";
+    let doi: string | undefined;
+    try {
+      firstPage = (await this.itemsOf(1)).map((i) => i.str).join(" ");
+      const meta = await doc.getMetadata();
+      const fromXmp: unknown = meta.metadata?.get("prism:doi");
+      const fromInfo = (meta.info as Record<string, unknown> | null)?.doi;
+      doi = typeof fromXmp === "string" ? fromXmp : typeof fromInfo === "string" ? fromInfo : undefined;
+    } catch {
+      // identify from the file name alone
+    }
+    const paper = identifyPaper(this.view.file?.name ?? "", firstPage, doi);
+    const secretName = this.plugin.settings.s2ApiKeySecret;
+    const apiKey = secretName ? (this.plugin.app.secretStorage.getSecret(secretName) ?? undefined) : undefined;
+    return new CitationResolver(this.http, paper, apiKey);
+  }
+
+  private requireDoc(): PDFDocumentProxy {
+    if (!this.doc) throw new Error("No document");
+    return this.doc;
+  }
+
+  /** Page number and point of a named or explicit destination. */
+  private async target(dest: Dest): Promise<Target | null> {
+    const doc = this.requireDoc();
+    const explicit = typeof dest === "string" ? await doc.getDestination(dest) : dest;
+    if (!Array.isArray(explicit)) return null;
+    const ref: unknown = explicit[0];
+    let page: number;
+    if (typeof ref === "number" && Number.isInteger(ref)) page = ref + 1;
+    else if (ref && typeof ref === "object") page = (await doc.getPageIndex(ref as { num: number; gen: number })) + 1;
+    else return null;
+    return { page, ...destPoint(explicit) };
+  }
+
+  private referencesHeading(): Promise<{ page: number; y: number } | null> {
+    this.heading ??= (async () => {
+      const doc = this.requireDoc();
+      const first = Math.max(1, doc.numPages - HEADING_SEARCH_PAGES + 1);
+      const pages: TextItemLite[][] = Array.from({ length: doc.numPages }, () => []);
+      for (let p = first; p <= doc.numPages; p++) pages[p - 1] = await this.itemsOf(p);
+      return findReferencesHeading(pages);
+    })().catch(() => null);
+    return this.heading;
+  }
+
+  private itemsOf(page: number): Promise<TextItemLite[]> {
+    let items = this.pageItems.get(page);
+    if (!items) {
+      const doc = this.requireDoc();
+      items = doc.getPage(page).then(async (p) => toItems(await p.getTextContent()));
+      this.pageItems.set(page, items);
+    }
+    return items;
+  }
+
+  private async pageSize(page: number): Promise<{ width: number; height: number }> {
+    const p = await this.requireDoc().getPage(page);
+    const [x0 = 0, y0 = 0, x1 = 612, y1 = 792] = p.view;
+    return { width: x1 - x0, height: y1 - y0 };
+  }
+}
