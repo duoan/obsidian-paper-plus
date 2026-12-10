@@ -1,0 +1,156 @@
+{
+ "offset": 0,
+ "data": [
+  {
+   "citedPaper": {
+    "paperId": "f0c2beec",
+    "externalIds": {
+     "ArXiv": "1706.03762",
+     "DBLP": "conf/nips/VaswaniSPUJGKP17"
+    },
+    "url": "https://www.semanticscholar.org/paper/204e3073870fae3d05bcbc2f6a8e263d9b72e776",
+    "title": "Attention Is All You Need",
+    "year": 2017,
+    "authors": [
+     {
+      "authorId": "1",
+      "name": "Ashish Vaswani"
+     },
+     {
+      "authorId": "2",
+      "name": "Noam Shazeer"
+     },
+     {
+      "authorId": "3",
+      "name": "Niki Parmar"
+     }
+    ],
+    "abstract": "The dominant sequence transduction models are based on complex recurrent or convolutional neural networks."
+   }
+  },
+  {
+   "citedPaper": {
+    "paperId": "5a9faf15",
+    "externalIds": {
+     "ArXiv": "1512.03385",
+     "DOI": "10.1109/CVPR.2016.90"
+    },
+    "url": "https://www.semanticscholar.org/paper/2c03df8b48bf3fa39054345bafabfeff15bfd11d",
+    "title": "Deep Residual Learning for Image Recognition",
+    "year": 2016,
+    "authors": [
+     {
+      "authorId": "1",
+      "name": "Kaiming He"
+     },
+     {
+      "authorId": "2",
+      "name": "X. Zhang"
+     },
+     {
+      "authorId": "3",
+      "name": "Shaoqing Ren"
+     },
+     {
+      "authorId": "4",
+      "name": "Jian Sun"
+     }
+    ],
+    "abstract": null
+   }
+  },
+  {
+   "citedPaper": {
+    "paperId": "4eb845c9",
+    "externalIds": {
+     "ArXiv": "1603.05027"
+    },
+    "url": "https://www.semanticscholar.org/paper/77f0a39b8e02686fd85b01971f8feb7f60971f80",
+    "title": "Identity Mappings in Deep Residual Networks",
+    "year": 2016,
+    "authors": [
+     {
+      "authorId": "1",
+      "name": "Kaiming He"
+     },
+     {
+      "authorId": "2",
+      "name": "X. Zhang"
+     }
+    ],
+    "abstract": null
+   }
+  },
+  {
+   "citedPaper": {
+    "paperId": "88973139",
+    "externalIds": {
+     "ArXiv": "2005.14165"
+    },
+    "url": "https://www.semanticscholar.org/paper/90abbc2cf38462b954ae1b772fac9532e2ccd8b0",
+    "title": "Language Models are Few-Shot Learners",
+    "year": 2020,
+    "authors": [
+     {
+      "authorId": "1",
+      "name": "Tom B. Brown"
+     },
+     {
+      "authorId": "2",
+      "name": "Benjamin Mann"
+     }
+    ],
+    "abstract": null
+   }
+  },
+  {
+   "citedPaper": {
+    "paperId": "e140104e",
+    "externalIds": {
+     "ArXiv": "1412.6980"
+    },
+    "url": "https://www.semanticscholar.org/paper/a6cb366736791bcccc5c8639de5a8f9636bf87e8",
+    "title": "Adam: A Method for Stochastic Optimization",
+    "year": 2014,
+    "authors": [
+     {
+      "authorId": "1",
+      "name": "Diederik P. Kingma"
+     },
+     {
+      "authorId": "2",
+      "name": "Jimmy Ba"
+     }
+    ],
+    "abstract": null
+   }
+  },
+  {
+   "citedPaper": {
+    "paperId": "04dc28da",
+    "externalIds": {},
+    "url": "https://www.semanticscholar.org/paper/0000000000000000000000000000000000000000",
+    "title": "A Workshop Paper Without Identifiers Anywhere",
+    "year": 2019,
+    "authors": [
+     {
+      "authorId": "1",
+      "name": "Jane Doe"
+     }
+    ],
+    "abstract": null
+   }
+  },
+  {
+   "citedPaper": {
+    "paperId": null,
+    "externalIds": null,
+    "url": null,
+    "title": null,
+    "year": null,
+    "authors": [],
+    "abstract": null
+   }
+  }
+ ]
+}
