@@ -4,3 +4,5 @@ main.js
 .DS_Store
 test-vault/
 data.json
+styles.css
+build/
