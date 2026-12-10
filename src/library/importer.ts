@@ -30,7 +30,11 @@ export class ImportError extends Error {}
 export class PaperImporter {
   constructor(private readonly plugin: PaperPlusPlugin) {}
 
-  async import(ref: ImportRef, label: string): Promise<ImportResult> {
+  /**
+   * Import a paper. `use` imports it for a PDF already in the vault: that PDF is used (no download)
+   * and its existing key kept, so its annotations stay attached.
+   */
+  async import(ref: ImportRef, label: string, use: { pdf?: TFile; key?: string } = {}): Promise<ImportResult> {
     const { app, settings } = this.plugin;
     const apiKey = this.plugin.s2ApiKey();
     const meta = await lookupPaper(ref, {
@@ -39,9 +43,9 @@ export class PaperImporter {
       openalex: (r) => fetchOpenAlex(this.plugin.http, r),
     });
     if (!meta) throw new ImportError(S.importNoMeta(label));
-    const key = paperKeyFor(meta, sanitizeTitle(meta.title));
+    const key = use.key ?? paperKeyFor(meta, sanitizeTitle(meta.title));
     const existing = findPaperNote(app, key);
-    const { pdf, problem } = await this.ensurePdf(meta, key, existing);
+    const { pdf, problem } = use.pdf ? { pdf: use.pdf, problem: undefined } : await this.ensurePdf(meta, key, existing);
     const ids = { ...(meta.arxiv ? { arxiv: meta.arxiv } : {}), ...(meta.doi ? { doi: meta.doi } : {}) };
     const refs = await this.plugin.referenceBlock(ids);
     const references = refs.status === "ok" ? refs.lines : undefined;

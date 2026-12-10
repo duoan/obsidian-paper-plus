@@ -12,7 +12,10 @@ import { replaceManagedBlock } from "./library/managed";
 import { ensurePaperNote } from "./library/paperNote";
 import { referenceLines, type PaperIds } from "./library/references";
 import { buildPaperIndex } from "./library/vaultIndex";
-import { fetchReferences } from "./citations/s2";
+import { fetchReferences, matchS2Title } from "./citations/s2";
+import { identifyDocument } from "./reader/identify";
+import { findNoteForPdf } from "./library/paperNote";
+import type { ImportResult } from "./library/importer";
 import { retryWhileNull } from "./util/retry";
 import { obsidianHttp } from "./net/http";
 import { UnsupportedPaperView } from "./reader/UnsupportedView";
@@ -72,6 +75,16 @@ export default class PaperPlusPlugin extends Plugin {
       id: "import-paper",
       name: S.commandImportPaper,
       callback: () => new ImportModal(this.app, (ref, input) => void this.importPaper(ref, input)).open(),
+    });
+    this.addCommand({
+      id: "create-paper-note",
+      name: S.commandCreatePaperNote,
+      checkCallback: (checking) => {
+        const view = this.app.workspace.getActiveViewOfType(PaperView);
+        if (!view?.file || !view.pdfDocument) return false;
+        if (!checking) void this.createNoteForPdf(view);
+        return true;
+      },
     });
     this.addCommand({
       id: "refresh-references",
@@ -181,14 +194,39 @@ export default class PaperPlusPlugin extends Plugin {
     return { status: "ok", lines, count: lines.split("\n").length };
   }
 
-  private async importPaper(ref: ImportRef, input: string): Promise<void> {
-    const notice = new Notice(S.importing(input), 0);
+  private importPaper(ref: ImportRef, input: string): Promise<void> {
+    return this.runImport(S.importing(input), input, () => this.importer.import(ref, input));
+  }
+
+  /** Identify the open PDF (ids in the file, else its title on Semantic Scholar) and import it onto that PDF. */
+  private createNoteForPdf(view: PaperView): Promise<void> {
+    const pdf = view.file;
+    const doc = view.pdfDocument;
+    if (!pdf || !doc) return Promise.resolve();
+    return this.runImport(S.identifying, pdf.basename, async () => {
+      const ids = await identifyDocument(doc, pdf.name);
+      let ref: ImportRef | null = ids?.arxiv ? { arxiv: ids.arxiv } : ids?.doi ? { doi: ids.doi } : null;
+      if (!ref) {
+        const info = (await doc.getMetadata().catch(() => null))?.info as Record<string, unknown> | undefined;
+        const title = typeof info?.Title === "string" && info.Title.trim().length > 3 ? info.Title.trim() : null;
+        const match = title ? await matchS2Title(this.http, title, this.s2ApiKey()) : null;
+        ref = match?.arxiv ? { arxiv: match.arxiv } : match?.doi ? { doi: match.doi } : match?.s2Id ? { s2: match.s2Id } : null;
+      }
+      if (!ref) throw new ImportError(S.createNoteNoMatch);
+      const key = findNoteForPdf(this.app, pdf)?.key ?? view.annotations?.paperKey ?? undefined;
+      return this.importer.import(ref, pdf.basename, { pdf, ...(key ? { key } : {}) });
+    });
+  }
+
+  private async runImport(start: string, label: string, run: () => Promise<ImportResult>): Promise<void> {
+    const input = label;
+    const notice = new Notice(start, 0);
     const finish = (message: string, ms: number): void => {
       notice.setMessage(message);
       window.setTimeout(() => notice.hide(), ms);
     };
     try {
-      const result = await this.importer.import(ref, input);
+      const result = await run();
       const message = [S.imported(result.meta.title, result.created), result.pdfProblem, result.referencesLater ? S.importReferencesLater : undefined];
       const problems = !!result.pdfProblem || !!result.referencesLater;
       finish(message.filter(Boolean).join(" "), problems ? 15000 : 5000);

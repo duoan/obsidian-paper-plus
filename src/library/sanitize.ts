@@ -15,3 +15,13 @@ export function sanitizeTitle(title: string): string {
   const short = cleaned.slice(0, MAX_TITLE).replace(/[\s.-]+$/, "");
   return short || "Untitled paper";
 }
+
+/**
+ * Whether a paper note still has a name Paper Plus made up before it knew the paper: its PDF's file
+ * name or its key (plus a " 2"-style suffix added to avoid a clash). Such notes may be renamed to
+ * the paper's title; any other name is the user's.
+ */
+export function autoNamed(noteBasename: string, pdfBasename: string, key: string): boolean {
+  const name = noteBasename.replace(/ \d+$/, "");
+  return [pdfBasename, key].some((n) => n && (name === n || name === sanitizeTitle(n)));
+}

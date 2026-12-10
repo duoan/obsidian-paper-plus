@@ -3,7 +3,7 @@ import type { PaperPlusSettings } from "../settings";
 import { paperNoteKey, wikilinkTarget } from "./frontmatter";
 import type { PaperMeta } from "./meta";
 import { fillFrontmatter, minimalPaperNote, paperFrontmatter, upgradeNoteBody } from "./noteTemplate";
-import { sanitizeTitle } from "./sanitize";
+import { autoNamed, sanitizeTitle } from "./sanitize";
 
 /** The paper note whose frontmatter `pdf` links to this PDF and carries a pp-key. */
 export function findNoteForPdf(app: App, pdf: TFile): { note: TFile; key: string } | null {
@@ -64,8 +64,9 @@ export async function ensurePaperNote(app: App, settings: PaperPlusSettings, key
 
 /**
  * Bring an existing paper note up to date with fetched metadata: fill missing frontmatter (never
- * status, tags or values the user set; a made-up title is replaced), add missing sections, and rewrite
- * the references block when references are given.
+ * status, tags or values the user set; a made-up title is replaced), add missing sections, rewrite
+ * the references block when references are given, and rename a note that still has the name Paper
+ * Plus made up for it to the paper's title (when that name is free).
  */
 export async function upgradePaperNote(
   app: App,
@@ -74,11 +75,21 @@ export async function upgradePaperNote(
   opts: { pdfPath?: string; references?: string },
 ): Promise<TFile> {
   const linkedPdf = notePdfPath(app, note);
+  const pdfBasename = (linkedPdf ?? opts.pdfPath ?? "").split("/").pop()?.replace(/\.pdf$/i, "") ?? "";
+  let key = "";
   await app.fileManager.processFrontMatter(note, (fm: Record<string, unknown>) => {
-    const autoTitles = [note.basename, paperNoteKey(fm) ?? ""];
+    key = paperNoteKey(fm) ?? "";
+    const autoTitles = [note.basename, key];
     if (linkedPdf) autoTitles.push(linkedPdf.split("/").pop()?.replace(/\.pdf$/i, "") ?? "");
     fillFrontmatter(fm, paperFrontmatter(meta, opts.pdfPath ? { pdfPath: opts.pdfPath } : {}), autoTitles);
   });
   await app.vault.process(note, (text) => upgradeNoteBody(text, meta, opts.references === undefined ? {} : { references: opts.references }));
+  const name = sanitizeTitle(meta.title);
+  if (name !== note.basename && autoNamed(note.basename, pdfBasename, key)) {
+    const folder = note.parent && !note.parent.isRoot() ? `${note.parent.path}/` : "";
+    const path = normalizePath(`${folder}${name}.md`);
+    // Obsidian updates links to the note (or asks, per the user's "update internal links" setting).
+    if (!app.vault.getAbstractFileByPath(path)) await app.fileManager.renameFile(note, path);
+  }
   return note;
 }
