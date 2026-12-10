@@ -116,12 +116,14 @@ The data files are ordinary markdown. Each annotation is a callout with the quot
 
 ## Privacy
 
-Paper Plus works offline for reading, annotating, ink and export. It goes online only for the features below, only when you use them, and has no telemetry or background requests. It doesn't read or write files outside your vault.
+Paper Plus works offline for reading, annotating, ink and export. It goes online only for the features below, only when you use them, and has no telemetry or background requests. It doesn't read or write files outside your vault, with one exception on a computer: Generate summary with a coding agent (below) looks for the agent's program in its usual install folders, and puts a copy of the paper in a temporary folder that it deletes afterwards.
+
+Everything except AI summaries works without an account or payment. Generate summary needs an account with the company whose model writes it (Anthropic, OpenAI or Google), either pay-as-you-go API billing or a subscription that includes its coding agent.
 
 - Citation lookups (clicking a citation) send the reference text, and the open paper's arXiv id or DOI, to Semantic Scholar and Crossref. Clicking a citation opens the cited paper in your browser; when it can't be matched to an arXiv id, DOI or Semantic Scholar paper, that's a Google Scholar search for the reference text.
 - Import, Create note for this PDF and Refresh references send arXiv ids, DOIs and paper titles to arXiv, Semantic Scholar and OpenAlex, and download PDFs from arXiv or the open-access link. No name, email or other personal information is sent.
 - **Generate summary sends the paper to the company whose model writes the summary**: the whole PDF to Anthropic (through Claude Code, or to Anthropic's API with your own Claude API key), or its text to OpenAI (Codex) or Google (Antigravity). Only run it on papers you are allowed to share with them.
-- **On a computer, Generate summary runs an agent's program** (`claude`, `codex` or `agy`), and only then. Each run starts in a new empty folder under the system's temp folder, which is deleted afterwards, and the paper is marked as data, not instructions:
+- **On a computer, Generate summary runs an agent's program** (`claude`, `codex` or `agy`), and only then. Each run starts in a new empty folder under the system's temp folder, which holds a copy of the paper and is deleted afterwards, and the paper is marked as data, not instructions:
   - Claude Code gets no tools, MCP servers, settings files or hooks, and doesn't save the session.
   - Codex runs read-only, with its shell, browser, computer-use, apps and plugin tools and web search switched off, without your `config.toml` (so without its MCP servers), and doesn't save the session.
   - Antigravity runs with its terminal sandboxed and slash commands off. `agy` always saves the conversation, so Paper Plus deletes it afterwards.
