@@ -32,7 +32,7 @@ export function pdfForKey(plugin: PaperPlusPlugin, key: string, sourcePath: stri
   const target = note ? wikilinkTarget(plugin.app.metadataCache.getFileCache(note)?.frontmatter?.pdf) : null;
   const viaNote = target ? plugin.app.metadataCache.getFirstLinkpathDest(target, sourcePath) : null;
   if (viaNote) return viaNote;
-  const path = plugin.annotationStores.pdfPath(key);
+  const path = plugin.stores.pdfPath(key);
   return path ? plugin.app.vault.getFileByPath(path) : null;
 }
 
@@ -54,9 +54,9 @@ class AnnotationsBlock extends MarkdownRenderChild {
   onload(): void {
     this.containerEl.addClass("pp-annotations-block");
     this.containerEl.setText("…");
-    void this.plugin.annotationStores.acquire(this.key).then((store) => {
+    void this.plugin.stores.acquire("annotations", this.key).then((store) => {
       if (this.released) {
-        void this.plugin.annotationStores.release(this.key);
+        void this.plugin.stores.release("annotations", this.key);
         return;
       }
       this.store = store;
@@ -72,7 +72,7 @@ class AnnotationsBlock extends MarkdownRenderChild {
     this.released = true;
     window.clearTimeout(this.timer);
     this.off?.();
-    if (this.store) void this.plugin.annotationStores.release(this.key);
+    if (this.store) void this.plugin.stores.release("annotations", this.key);
   }
 
   private async render(): Promise<void> {

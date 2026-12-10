@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { redoAction, undoAction, UndoStack } from "../src/annotations/undo";
+import { EditHistory, redoAction, undoAction, UndoStack, type Change, type StoreAction, type UndoTarget } from "../src/annotations/undo";
+import type { LogRecord } from "../src/store/log";
 
 interface Item {
   id: string;
@@ -7,7 +8,7 @@ interface Item {
 }
 
 test("undo of a creation removes it; redo puts it back", () => {
-  const s = new UndoStack<Item>();
+  const s = new UndoStack<Change<Item>>();
   s.record({ before: null, after: { id: "a", v: 1 } });
   const change = s.undo();
   expect(change && undoAction(change)).toEqual({ remove: "a" });
@@ -16,7 +17,7 @@ test("undo of a creation removes it; redo puts it back", () => {
 });
 
 test("undo of an edit restores the previous version; of a deletion restores the record", () => {
-  const s = new UndoStack<Item>();
+  const s = new UndoStack<Change<Item>>();
   s.record({ before: { id: "a", v: 1 }, after: { id: "a", v: 2 } });
   s.record({ before: { id: "a", v: 2 }, after: null });
   expect(undoAction(s.undo()!)).toEqual({ put: { id: "a", v: 2 } });
@@ -28,7 +29,7 @@ test("undo of an edit restores the previous version; of a deletion restores the 
 });
 
 test("a new change clears redo; capacity drops the oldest", () => {
-  const s = new UndoStack<Item>(3);
+  const s = new UndoStack<Change<Item>>(3);
   for (let v = 1; v <= 5; v++) s.record({ before: null, after: { id: `i${v}`, v } });
   expect(s.canUndo()).toBe(true);
   const undone = [s.undo(), s.undo(), s.undo(), s.undo()].map((c) => c?.after?.id ?? null);
@@ -37,4 +38,26 @@ test("a new change clears redo; capacity drops the oldest", () => {
   expect(s.canRedo()).toBe(false);
   s.clear();
   expect(s.canUndo()).toBe(false);
+});
+
+test("one edit history across ink and annotations: undo order is global, each step applies to its own target", () => {
+  const log: string[] = [];
+  const target = (name: string): UndoTarget => ({
+    apply: (a: StoreAction<LogRecord>) => log.push(`${name}:${"put" in a ? "put " + a.put.id : "remove " + a.remove}`),
+  });
+  const ink = target("ink");
+  const ann = target("ann");
+  const h = new EditHistory();
+  h.record(ann, [{ before: null, after: { id: "h1", ts: 1 } }]);
+  h.record(ink, [
+    { before: { id: "s1", ts: 1 }, after: null },
+    { before: { id: "s2", ts: 1 }, after: null },
+  ]); // one eraser drag = one step
+  expect(h.undo()).toBe(true);
+  expect(h.undo()).toBe(true);
+  expect(h.undo()).toBe(false);
+  expect(h.redo()).toBe(true);
+  expect(log).toEqual(["ink:put s2", "ink:put s1", "ann:remove h1", "ann:put h1"]);
+  h.clear();
+  expect(h.redo()).toBe(false);
 });

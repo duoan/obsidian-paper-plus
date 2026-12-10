@@ -16,6 +16,7 @@ import { getPdfjs } from "./pdfjs";
 import { clampPage, parseSubpath } from "./subpath";
 import { Toolbar } from "./toolbar";
 import { VIEW_TYPE } from "./viewType";
+import { EditHistory } from "../annotations/undo";
 
 export { VIEW_TYPE };
 
@@ -31,6 +32,8 @@ export class PaperView extends FileView {
   readonly container: HTMLDivElement;
   /** In-document back/forward for link, outline and page-number jumps. */
   readonly history = new NavigationHistory();
+  /** Undo/redo of annotation and ink edits for the open paper (session only). */
+  readonly edits = new EditHistory();
   readonly toolbar: Toolbar;
   readonly dark: DarkRenderer;
   /** Created in onload, so a view that is never loaded leaves no document listeners behind. */
@@ -100,8 +103,8 @@ export class PaperView extends FileView {
   private undoKey(redo: boolean): boolean {
     const active = activeDocument.activeElement;
     if (active?.matches("input, textarea, [contenteditable='true']")) return true;
-    if (redo) this.annotations?.redo();
-    else this.annotations?.undo();
+    if (redo) this.edits.redo();
+    else this.edits.undo();
     return false;
   }
 
@@ -202,6 +205,7 @@ export class PaperView extends FileView {
     this.popover?.hide();
     await this.annotations?.close();
     this.history.clear();
+    this.edits.clear();
     this.toolbar.documentChanged(null);
     const task = this.loadingTask;
     this.loadingTask = null;

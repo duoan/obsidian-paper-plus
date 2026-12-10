@@ -2,6 +2,8 @@ import { expect, test } from "vitest";
 import type { LogRecord } from "../src/store/log";
 import { RecordStore } from "../src/store/recordStore";
 import type { VaultIO } from "../src/store/vaultIO";
+import { decodeInk, encodeInk } from "../src/ink/codec";
+import type { Stroke } from "../src/ink/model";
 
 interface Rec extends LogRecord {
   v?: string;
@@ -159,4 +161,25 @@ test("a file moved out of the paper's folder takes its records with it", async (
   await a.reloadFrom(peer);
   expect(await a.reloadFrom("Archive/annotations.ipad-bbbb.md")).toBe(false);
   expect(a.all()).toEqual([]);
+});
+
+test("erasing another device's ink stroke sticks after sync; the older copy can't bring it back", async () => {
+  const io = memoryVault();
+  const inkStore = (device: string) =>
+    new RecordStore<Stroke>(io, FOLDER, "ink", device, { encode: (r) => encodeInk(r, { paperKey: "1706.03762", deviceId: device }), decode: decodeInk }, 400, manual);
+  const a = inkStore("mac-aaaa");
+  await a.load();
+  a.put({ id: "s1", ts: 0, page: 1, tool: "pen", color: "#000", width: 1.5, opacity: 1, points: [[1, 2, 0.5]], created: 1, author: "mac-aaaa" });
+  await a.flush();
+  const b = inkStore("ipad-bbbb");
+  await b.load();
+  b.remove("s1");
+  await b.flush();
+  expect(io.files.get(`${FOLDER}/ink.ipad-bbbb.md`)).toContain('"deleted":true');
+  await a.reloadFrom(`${FOLDER}/ink.ipad-bbbb.md`);
+  expect(a.all()).toEqual([]);
+  // A re-saves its own (older) version of s1; B's tombstone is newer and still wins.
+  await a.reloadFrom(`${FOLDER}/ink.mac-aaaa.md`);
+  await b.reloadFrom(`${FOLDER}/ink.mac-aaaa.md`);
+  expect(b.all()).toEqual([]);
 });

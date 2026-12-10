@@ -1,3 +1,5 @@
+import type { LogRecord } from "../store/log";
+
 /** One edit: the record before and after (null = didn't exist / was deleted). */
 export interface Change<T> {
   before: T | null;
@@ -18,31 +20,31 @@ export function redoAction<T extends { id: string }>(c: Change<T>): StoreAction<
   return { remove: c.before?.id ?? "" };
 }
 
-/** Session-only undo/redo history. */
-export class UndoStack<T> {
-  private done: Change<T>[] = [];
-  private undone: Change<T>[] = [];
+/** Session-only undo/redo stack of entries. */
+export class UndoStack<E> {
+  private done: E[] = [];
+  private undone: E[] = [];
 
   constructor(private readonly capacity = 100) {}
 
-  record(change: Change<T>): void {
-    this.done.push(change);
+  record(entry: E): void {
+    this.done.push(entry);
     if (this.done.length > this.capacity) this.done.shift();
     this.undone = [];
   }
 
-  undo(): Change<T> | null {
-    const c = this.done.pop();
-    if (!c) return null;
-    this.undone.push(c);
-    return c;
+  undo(): E | null {
+    const e = this.done.pop();
+    if (!e) return null;
+    this.undone.push(e);
+    return e;
   }
 
-  redo(): Change<T> | null {
-    const c = this.undone.pop();
-    if (!c) return null;
-    this.done.push(c);
-    return c;
+  redo(): E | null {
+    const e = this.undone.pop();
+    if (!e) return null;
+    this.done.push(e);
+    return e;
   }
 
   canUndo(): boolean {
@@ -56,5 +58,42 @@ export class UndoStack<T> {
   clear(): void {
     this.done = [];
     this.undone = [];
+  }
+}
+
+/** Where an undo step is applied: a store (annotations or ink) of the open paper. */
+export interface UndoTarget {
+  apply(action: StoreAction<LogRecord>): void;
+}
+
+interface EditEntry {
+  target: UndoTarget;
+  changes: Change<LogRecord>[];
+}
+
+/** One view's undo history across annotations and ink. A step can hold several changes (an eraser drag). */
+export class EditHistory {
+  private readonly stack = new UndoStack<EditEntry>();
+
+  record(target: UndoTarget, changes: Change<LogRecord>[]): void {
+    if (changes.length) this.stack.record({ target, changes });
+  }
+
+  undo(): boolean {
+    const entry = this.stack.undo();
+    if (!entry) return false;
+    for (const change of [...entry.changes].reverse()) entry.target.apply(undoAction(change));
+    return true;
+  }
+
+  redo(): boolean {
+    const entry = this.stack.redo();
+    if (!entry) return false;
+    for (const change of entry.changes) entry.target.apply(redoAction(change));
+    return true;
+  }
+
+  clear(): void {
+    this.stack.clear();
   }
 }

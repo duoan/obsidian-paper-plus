@@ -1,6 +1,6 @@
 import { MarkdownView, Notice, Platform, Plugin, TFile } from "obsidian";
 import { pdfForKey, pdfLink, registerAnnotationsBlock } from "./annotations/codeBlock";
-import { AnnotationStores } from "./annotations/stores";
+import { PaperStores } from "./store/paperStores";
 import { annotationsToMarkdown } from "./annotations/summary";
 import { paperNoteKey } from "./library/frontmatter";
 import { ensurePaperNote } from "./library/paperNote";
@@ -20,8 +20,8 @@ export default class PaperPlusPlugin extends Plugin {
   debugGetPdfjs?: () => PdfjsBundle;
   /** This device's id; names the annotation/ink files this device writes. */
   deviceId = "";
-  /** Shared per-paper annotation stores (PDF views and note blocks). */
-  readonly annotationStores = new AnnotationStores(this);
+  /** Shared per-paper record stores (annotations, ink) used by PDF views and note blocks. */
+  readonly stores = new PaperStores(this);
   /** JS built-ins our pdf.js needs that this runtime lacks; non-empty disables the reader. */
   missingFeatures: string[] = [];
 
@@ -49,7 +49,7 @@ export default class PaperPlusPlugin extends Plugin {
     });
 
     registerAnnotationsBlock(this);
-    this.annotationStores.watchVault();
+    this.stores.watchVault();
     this.addCommand({
       id: "copy-annotations-markdown",
       name: S.commandCopyAnnotations,
@@ -107,7 +107,7 @@ export default class PaperPlusPlugin extends Plugin {
   }
 
   onunload(): void {
-    void this.annotationStores.flushAll();
+    void this.stores.flushAll();
   }
 
   /** The paper whose annotations a command should use: the active PDF, or the active paper note. */
@@ -121,14 +121,14 @@ export default class PaperPlusPlugin extends Plugin {
   }
 
   private async copyAnnotations(key: string, sourcePath: string): Promise<void> {
-    const store = await this.annotationStores.acquire(key);
+    const store = await this.stores.acquire("annotations", key);
     try {
       const pdf = pdfForKey(this, key, sourcePath);
       const md = annotationsToMarkdown(store.all(), { link: (a) => pdfLink(this, pdf, sourcePath, a) });
       await navigator.clipboard.writeText(md);
       new Notice(md ? S.annotationsCopied : S.blockNoAnnotations);
     } finally {
-      await this.annotationStores.release(key);
+      await this.stores.release("annotations", key);
     }
   }
 

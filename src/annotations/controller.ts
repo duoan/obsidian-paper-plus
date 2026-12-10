@@ -13,7 +13,7 @@ import { fractionsFromPdfRect, hitTest, pdfPointFromFraction, type Viewport } fr
 import { annotationLayer, drawAnnotations } from "./layer";
 import type { Annotation, AnnotationKind } from "./model";
 import { currentRange, selectionByPage, SelectionBar } from "./selection";
-import { redoAction, undoAction, UndoStack, type StoreAction } from "./undo";
+import type { Change, StoreAction, UndoTarget } from "./undo";
 
 interface PageViewLike {
   div?: HTMLElement;
@@ -26,8 +26,8 @@ export class AnnotationController {
   paperKey: string | null = null;
   readonly selectionBar: SelectionBar;
   readonly editor: AnnotationEditor;
-  /** Session-only undo history for this view. */
-  readonly history = new UndoStack<Annotation>();
+  /** Applies undo/redo steps from the view's edit history to this paper's annotations. */
+  private readonly undoTarget: UndoTarget = { apply: (action) => this.apply(action as StoreAction<Annotation>) };
   /** When on, the next click on a page places a sticky note. */
   noteTool = false;
   private token = 0;
@@ -82,7 +82,7 @@ export class AnnotationController {
     const before = store?.get(id);
     if (!store || !before) return null;
     const after = store.put({ ...before, ...patch, id });
-    if (recordUndo) this.history.record({ before, after });
+    if (recordUndo) this.record([{ before, after }]);
     return after;
   }
 
@@ -90,23 +90,16 @@ export class AnnotationController {
     const before = this.store?.get(id);
     if (!this.store || !before) return;
     this.store.remove(id);
-    this.history.record({ before, after: null });
+    this.record([{ before, after: null }]);
   }
 
   recordChange(before: Annotation, after: Annotation): void {
-    this.history.record({ before, after });
+    this.record([{ before, after }]);
   }
 
-  undo(): boolean {
-    const change = this.history.undo();
-    if (change) this.apply(undoAction(change));
-    return !!change;
-  }
-
-  redo(): boolean {
-    const change = this.history.redo();
-    if (change) this.apply(redoAction(change));
-    return !!change;
+  /** One undo step in the view's history (shared with ink). */
+  private record(changes: Change<Annotation>[]): void {
+    this.view.edits.record(this.undoTarget, changes);
   }
 
   /** Wikilink (or markdown link, per the vault setting) that opens the PDF at this annotation. */
@@ -173,7 +166,7 @@ export class AnnotationController {
       created: Date.now(),
       author: this.plugin.deviceId,
     });
-    this.history.record({ before: null, after: note });
+    this.record([{ before: null, after: note }]);
     this.setNoteTool(false);
     this.onCreated?.([note], { comment: false });
     this.editor.show(note, { x: e.clientX, y: e.clientY }, { focus: true });
@@ -185,9 +178,9 @@ export class AnnotationController {
     const token = ++this.token;
     const key = findNoteForPdf(this.plugin.app, file)?.key ?? paperKeyFor(await identifyDocument(doc, file.name), file.name);
     if (token !== this.token) return;
-    const store = await this.plugin.annotationStores.acquire(key, file.path);
+    const store = await this.plugin.stores.acquire("annotations", key, file.path);
     if (token !== this.token) {
-      void this.plugin.annotationStores.release(key);
+      void this.plugin.stores.release("annotations", key);
       return;
     }
     this.doc = doc;
@@ -245,13 +238,12 @@ export class AnnotationController {
     this.unsubscribe = null;
     this.selectionBar.hide();
     this.editor.hide();
-    this.history.clear();
     if (this.noteTool) this.setNoteTool(false);
     const key = this.paperKey;
     this.store = null;
     this.paperKey = null;
     this.doc = null;
-    if (key) await this.plugin.annotationStores.release(key);
+    if (key) await this.plugin.stores.release("annotations", key);
   }
 
   all(): Annotation[] {
@@ -271,7 +263,7 @@ export class AnnotationController {
     const created = selectionByPage(this.view, range).map((sel) =>
       store.put({ id: newId(), ts: 0, kind, page: sel.page, rects: sel.rects, color, quote: sel.quote, created: now, author: this.plugin.deviceId }),
     );
-    for (const a of created) this.history.record({ before: null, after: a });
+    this.record(created.map((a) => ({ before: null, after: a })));
     activeDocument.getSelection()?.removeAllRanges();
     this.selectionBar.hide();
     if (created.length) this.onCreated?.(created, { comment: !!opts.comment });
