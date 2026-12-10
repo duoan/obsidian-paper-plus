@@ -134,10 +134,10 @@ export const S = {
   settingLibraryHeading: "Library",
   settingClaudeKey: "Claude API key",
   settingClaudeKeyDesc:
-    "Used on iPad, and on a computer without a local agent. Kept in Obsidian's secret storage on this device, never in the plugin's settings file, so each device needs it once.",
+    "Used when you choose it above, or when no coding agent is installed. Kept in Obsidian's secret storage on this device, never in the plugin's settings file, so each device needs it once.",
   settingSummaryBackend: "Summarize with",
   settingSummaryBackendDesc:
-    "Claude Code, Codex and Antigravity use the account each is signed in to on this computer, so no key is needed here. Claude Code reads the PDF itself; Codex and Antigravity get its text, without figures. On iPad, summaries always use the API key.",
+    "Claude Code, Codex and Antigravity use the account each is signed in to on this computer, so no key is needed here. Claude Code reads the PDF itself; Codex and Antigravity get its text, without figures.",
   summaryBackendAuto: "First installed: Claude Code, Codex, Antigravity; else API key",
   summaryBackendApi: "Claude API key",
   settingAgentPath: (name: string) => `${name} path`,

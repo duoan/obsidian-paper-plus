@@ -10,7 +10,7 @@ export interface ProcessResult {
 /**
  * Run a program without a shell (arguments go to it as they are), feed it `input` on stdin, and collect
  * what it prints. A run past `timeoutMs` is killed and reported as timed out; a program that can't start rejects.
- * Node's spawn is passed in so this file loads nothing at import time (it is bundled into the iPad build too).
+ * Node's spawn is passed in, so this file loads no Node module when it is imported.
  */
 export function runProcess(
   spawn: typeof nodeSpawn,

@@ -59,21 +59,20 @@ describe("chooseSummaryBackend", () => {
   const all = { "claude-code": "/c/claude", codex: "/c/codex", antigravity: "/c/agy" };
 
   test("automatic: the first installed of Claude Code, Codex, Antigravity, else the API key", () => {
-    expect(chooseSummaryBackend("auto", { desktop: true, found: all, apiKey: true })).toEqual({ kind: "agent", agent: "claude-code", path: "/c/claude" });
-    expect(chooseSummaryBackend("auto", { desktop: true, found: { antigravity: "/c/agy", codex: "/c/codex" }, apiKey: true })).toEqual({ kind: "agent", agent: "codex", path: "/c/codex" });
-    expect(chooseSummaryBackend("auto", { desktop: true, found: {}, apiKey: true })).toEqual({ kind: "api" });
-    expect(chooseSummaryBackend("auto", { desktop: true, found: {}, apiKey: false })).toEqual({ kind: "missing", what: "either" });
+    expect(chooseSummaryBackend("auto", { found: all, apiKey: true })).toEqual({ kind: "agent", agent: "claude-code", path: "/c/claude" });
+    expect(chooseSummaryBackend("auto", { found: { antigravity: "/c/agy", codex: "/c/codex" }, apiKey: true })).toEqual({ kind: "agent", agent: "codex", path: "/c/codex" });
+    expect(chooseSummaryBackend("auto", { found: {}, apiKey: true })).toEqual({ kind: "api" });
+    expect(chooseSummaryBackend("auto", { found: {}, apiKey: false })).toEqual({ kind: "missing", what: "either" });
   });
 
   test("a chosen agent is used when installed and reported when not, even with a key", () => {
-    expect(chooseSummaryBackend("antigravity", { desktop: true, found: all, apiKey: true })).toEqual({ kind: "agent", agent: "antigravity", path: "/c/agy" });
-    expect(chooseSummaryBackend("codex", { desktop: true, found: { "claude-code": "/c/claude" }, apiKey: true })).toEqual({ kind: "missing", what: "codex" });
+    expect(chooseSummaryBackend("antigravity", { found: all, apiKey: true })).toEqual({ kind: "agent", agent: "antigravity", path: "/c/agy" });
+    expect(chooseSummaryBackend("codex", { found: { "claude-code": "/c/claude" }, apiKey: true })).toEqual({ kind: "missing", what: "codex" });
   });
 
-  test("the API key when chosen; on iPad (settings synced from the Mac) always the key", () => {
-    expect(chooseSummaryBackend("api", { desktop: true, found: all, apiKey: false })).toEqual({ kind: "missing", what: "key" });
-    expect(chooseSummaryBackend("codex", { desktop: false, found: {}, apiKey: true })).toEqual({ kind: "api" });
-    expect(chooseSummaryBackend("auto", { desktop: false, found: {}, apiKey: false })).toEqual({ kind: "missing", what: "key" });
+  test("the API key when chosen, even with agents installed", () => {
+    expect(chooseSummaryBackend("api", { found: all, apiKey: true })).toEqual({ kind: "api" });
+    expect(chooseSummaryBackend("api", { found: all, apiKey: false })).toEqual({ kind: "missing", what: "key" });
   });
 });
 

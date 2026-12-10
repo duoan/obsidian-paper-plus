@@ -33,7 +33,7 @@ const REQUIRED: Array<[string, string[]]> = [
   ["RegExp.escape", ["RegExp", "escape"]],
 ];
 
-/** Built-ins our pdf.js build calls unconditionally that this JS runtime lacks (older WebKit, e.g. iPadOS). */
+/** Built-ins our pdf.js build calls unconditionally that this JS runtime lacks (an older Electron, from an old Obsidian installer). */
 export function missingPdfjsFeatures(g: object): string[] {
   return REQUIRED.filter(([, path]) => {
     let value: unknown = g;

@@ -1,6 +1,6 @@
 # Paper Plus
 
-An Obsidian plugin for reading academic papers. It has its own PDF reader built on [pdf.js](https://mozilla.github.io/pdf.js/), and targets Obsidian on macOS and iPadOS.
+An Obsidian plugin for reading academic papers. It has its own PDF reader built on [pdf.js](https://mozilla.github.io/pdf.js/), and runs in Obsidian's desktop app. It's developed and tested on macOS; Windows and Linux should work but haven't been tested.
 
 ![Paper Plus demo: hovering a citation and a figure link, highlighting, the pen, the laser pointer, and original page colors](docs/demo.gif)
 
@@ -48,12 +48,6 @@ The toolbar's second group holds four tools. Click one to pick it; click it agai
 - **Laser pointer** leaves a red trail that fades after a moment. Nothing is saved, so it's handy when presenting a paper.
 - While a tool is on, the mouse belongs to it: text selection, links and annotation clicks come back when you put the tool down. A tap draws a dot.
 - Strokes are stored in PDF coordinates, so they stay sharp and in place at any zoom. In dark pages the highlighter blends so the text stays readable.
-- On iPad, Apple Pencil draws and fingers keep scrolling, even with a tool on. While a stroke is in progress, a palm resting on the screen doesn't move the page. If the Pencil writes text instead of drawing, turn off Scribble in the iPad's Settings → Apple Pencil.
-
-### Touch
-- Pinch with two fingers to zoom; it centers on your fingers.
-- Select text with the iOS selection handles: the highlight bar appears under the selection and follows it as you drag the handles.
-- On a phone the toolbar is a single row that scrolls sideways.
 
 ### Library
 Paper Plus keeps one note per paper, linked to its PDF, its references and its concepts, so the graph view shows how your papers connect.
@@ -62,9 +56,9 @@ Paper Plus keeps one note per paper, linked to its PDF, its references and its c
 - **Create note for this PDF** does the same for the PDF you have open. It finds the paper from the arXiv id or DOI printed in the PDF, or else by the PDF's title on Semantic Scholar. A note still named after the PDF file is renamed to the paper's title.
 - **Refresh references** fills the note's References section from Semantic Scholar. Papers you already have link to their notes. Others get a link to the note they would have (`[[Paper Title]]`, shown as an unresolved link) plus their arXiv or DOI link. When you import one of them later, the links in other notes start working; where the names differ, Paper Plus updates the matching lines.
 - **Generate summary** asks Claude for an English summary (one line, summary, problem, method, results, limitations) and 3–8 keywords. The summary goes in the AI Summary section and the keywords become links in the note's `keywords` property, like `[[Mixture of Experts]]`. Claude is shown the concept names you already have so it reuses them. You can turn on **Summarize on import** in settings.
-  - On a computer, Paper Plus can do this with a coding agent you already have and are signed in to: [Claude Code](https://claude.com/claude-code), Codex (also the copy inside the ChatGPT app) or Antigravity's `agy`. Then you don't need an API key in Obsidian. By default it uses the first of these it finds; you can pick one in settings.
+  - Paper Plus can do this with a coding agent you already have and are signed in to: [Claude Code](https://claude.com/claude-code), Codex (also the copy inside the ChatGPT app) or Antigravity's `agy`. Then you don't need an API key in Obsidian. By default it uses the first of these it finds; you can pick one in settings.
   - Claude Code reads the PDF itself. Codex and Antigravity can't take PDFs, so they get the text Paper Plus extracts from it: figures are left out, and a scanned PDF without a text layer can't be summarized that way.
-  - On iPad, or if you choose it in settings, Paper Plus uses your Claude API key.
+  - If none of them is installed, or if you choose it in settings, Paper Plus uses your Claude API key.
 - **Create concept notes** creates a note in `Concepts/` for each keyword that doesn't have one yet. It never overwrites a note.
 
 A paper note looks like this:
@@ -107,7 +101,7 @@ Graph tips: filter with `tag:#paper OR tag:#concept` to see papers and concepts 
 Annotations and ink are stored so that iCloud (or any sync that copies whole files) can't lose them:
 
 - Each device writes only its own files, `Papers/_data/<paper>/annotations.<device>.md` and `ink.<device>.md`, so two devices never write the same file.
-- Every annotation and stroke carries a timestamp. Paper Plus reads all the devices' files for a paper, plus any conflict copies such as `annotations.ipad-7c21 2.md`, and keeps the newest version of each annotation. Deleting an annotation or erasing a stroke writes a deletion marker, so a deletion on one device wins over an older copy on another, including erasing a stroke drawn on the other device.
+- Every annotation and stroke carries a timestamp. Paper Plus reads all the devices' files for a paper, plus any conflict copies such as `annotations.mac-7c21 2.md`, and keeps the newest version of each annotation. Deleting an annotation or erasing a stroke writes a deletion marker, so a deletion on one device wins over an older copy on another, including erasing a stroke drawn on the other device.
 - When sync brings in another device's file, the open PDF and the paper note update on their own.
 
 The data files are ordinary markdown. Each annotation is a callout with the quoted text, your comment and a link back to the PDF, so they stay readable and searchable without the plugin. Ink files hold one line of JSON per stroke in a `pp-ink` code block; the strokes themselves need Paper Plus to be seen. To keep them out of the graph, add `-path:Papers/_data` to the graph view's search filter.
@@ -116,14 +110,14 @@ The data files are ordinary markdown. Each annotation is a callout with the quot
 
 ## Privacy
 
-Paper Plus works offline for reading, annotating, ink and export. It goes online only for the features below, only when you use them, and has no telemetry or background requests. It doesn't read or write files outside your vault, with one exception on a computer: Generate summary with a coding agent (below) looks for the agent's program in its usual install folders, and puts a copy of the paper in a temporary folder that it deletes afterwards.
+Paper Plus works offline for reading, annotating, ink and export. It goes online only for the features below, only when you use them, and has no telemetry or background requests. It doesn't read or write files outside your vault, with one exception: Generate summary with a coding agent (below) looks for the agent's program in its usual install folders, and puts a copy of the paper in a temporary folder that it deletes afterwards.
 
 Everything except AI summaries works without an account or payment. Generate summary needs an account with the company whose model writes it (Anthropic, OpenAI or Google), either pay-as-you-go API billing or a subscription that includes its coding agent.
 
 - Citation lookups (clicking a citation) send the reference text, and the open paper's arXiv id or DOI, to Semantic Scholar and Crossref. Clicking a citation opens the cited paper in your browser; when it can't be matched to an arXiv id, DOI or Semantic Scholar paper, that's a Google Scholar search for the reference text.
 - Import, Create note for this PDF and Refresh references send arXiv ids, DOIs and paper titles to arXiv, Semantic Scholar and OpenAlex, and download PDFs from arXiv or the open-access link. No name, email or other personal information is sent.
 - **Generate summary sends the paper to the company whose model writes the summary**: the whole PDF to Anthropic (through Claude Code, or to Anthropic's API with your own Claude API key), or its text to OpenAI (Codex) or Google (Antigravity). Only run it on papers you are allowed to share with them.
-- **On a computer, Generate summary runs an agent's program** (`claude`, `codex` or `agy`), and only then. Each run starts in a new empty folder under the system's temp folder, which holds a copy of the paper and is deleted afterwards, and the paper is marked as data, not instructions:
+- **Generate summary with a coding agent runs that agent's program** (`claude`, `codex` or `agy`), and only then. Each run starts in a new empty folder under the system's temp folder, which holds a copy of the paper and is deleted afterwards, and the paper is marked as data, not instructions:
   - Claude Code gets no tools, MCP servers, settings files or hooks, and doesn't save the session.
   - Codex runs read-only, with its shell, browser, computer-use, apps and plugin tools and web search switched off, without your `config.toml` (so without its MCP servers), and doesn't save the session.
   - Antigravity runs with its terminal sandboxed and slash commands off. `agy` always saves the conversation, so Paper Plus deletes it afterwards.
@@ -146,7 +140,6 @@ Paper Plus isn't in the community plugin list yet. To install it by hand, downlo
 
 - Citation detection needs the PDF's internal links. LaTeX papers built with `hyperref` have them, as do most arXiv PDFs. Scanned PDFs, and PDFs without links, behave like a plain reader.
 - No OCR for scanned PDFs.
-- Apple Pencil's double-tap and squeeze aren't available to plugins, so switching to the eraser is done on the toolbar.
 
 ## Development
 
@@ -158,7 +151,7 @@ npm run build     # typecheck + production bundle + scoped CSS
 npm run deploy    # build and copy main.js, manifest.json and styles.css into the test vault
 ```
 
-`npm run deploy` copies into `$PP_VAULT/.obsidian/plugins/paper-plus/`. `PP_VAULT` defaults to `~/Library/Mobile Documents/iCloud~md~obsidian/Documents/PaperPlusTest`, an iCloud vault that also opens on iPad. Files are copied rather than symlinked because iCloud doesn't sync symlinks.
+`npm run deploy` copies into `$PP_VAULT/.obsidian/plugins/paper-plus/`. `PP_VAULT` defaults to `~/Library/Mobile Documents/iCloud~md~obsidian/Documents/PaperPlusTest`, an iCloud vault. Files are copied rather than symlinked because iCloud doesn't sync symlinks.
 
 `npm run deploy:dev` deploys a development build. That build also exposes `app.plugins.plugins["paper-plus"].debugGetPdfjs()`.
 

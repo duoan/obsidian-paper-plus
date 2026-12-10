@@ -1,4 +1,4 @@
-import { App, Platform, PluginSettingTab, SecretComponent, Setting } from "obsidian";
+import { App, PluginSettingTab, SecretComponent, Setting } from "obsidian";
 import { AGENT_IDS, type AgentId, type SummaryBackendSetting } from "./ai/agent";
 import { AGENTS } from "./ai/registry";
 import type PaperPlusPlugin from "./main";
@@ -114,7 +114,7 @@ export class PaperPlusSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl).setName(S.settingAiHeading).setHeading();
-    if (Platform.isDesktopApp) this.agentSettings(containerEl);
+    this.agentSettings(containerEl);
     new Setting(containerEl)
       .setName(S.settingClaudeKey)
       .setDesc(S.settingClaudeKeyDesc)

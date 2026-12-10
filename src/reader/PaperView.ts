@@ -1,4 +1,4 @@
-import { FileView, Notice, Platform, Scope, TFile, type ViewStateResult, type WorkspaceLeaf } from "obsidian";
+import { FileView, Notice, Scope, TFile, type ViewStateResult, type WorkspaceLeaf } from "obsidian";
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from "pdfjs-dist";
 import type { EventBus, PDFFindController, PDFViewer } from "pdfjs-dist/web/pdf_viewer.mjs";
 import { AnnotationController } from "../annotations/controller";
@@ -85,7 +85,7 @@ export class PaperView extends FileView {
       // Record image positions for the dark-mode pass without adding right-click image elements.
       imagesRightClickMinSize: Number.MAX_SAFE_INTEGER,
       enableDetailCanvas: false,
-      maxCanvasPixels: Platform.isMobile ? 8_388_608 : 16_777_216,
+      maxCanvasPixels: 16_777_216,
       supportsPinchToZoom: true,
     });
     this.linkService.setViewer(this.pdfViewer);

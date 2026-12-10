@@ -86,14 +86,13 @@ export function agentEnv(env: Record<string, string | undefined>, bin: string, p
 }
 
 /**
- * Which route a summary takes. On iPad (no programs to run) it is always the API key, whatever was chosen on the
- * Mac, since settings sync. A chosen agent that isn't installed is reported, not silently swapped for another.
+ * Which route a summary takes. A chosen agent that isn't installed is reported, not silently swapped for another.
  */
 export function chooseSummaryBackend(
   setting: SummaryBackendSetting,
-  env: { desktop: boolean; found: Partial<Record<AgentId, string>>; apiKey: boolean },
+  env: { found: Partial<Record<AgentId, string>>; apiKey: boolean },
 ): SummaryBackend {
-  if (setting === "api" || !env.desktop) return env.apiKey ? { kind: "api" } : { kind: "missing", what: "key" };
+  if (setting === "api") return env.apiKey ? { kind: "api" } : { kind: "missing", what: "key" };
   if (setting !== "auto") {
     const path = env.found[setting];
     return path ? { kind: "agent", agent: setting, path } : { kind: "missing", what: setting };

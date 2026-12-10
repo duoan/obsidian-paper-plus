@@ -452,7 +452,6 @@ export default class PaperPlusPlugin extends Plugin {
     const secret = this.settings.claudeApiKeySecret;
     const apiKey = secret ? this.app.secretStorage.getSecret(secret) : null;
     const backend = chooseSummaryBackend(this.settings.summaryBackend, {
-      desktop: Platform.isDesktopApp,
       found: this.settings.summaryBackend === "api" ? {} : this.findAgents(),
       apiKey: !!apiKey,
     });
@@ -506,10 +505,8 @@ export default class PaperPlusPlugin extends Plugin {
     }
   }
 
-  /** An agent's program on this computer (its settings path, else the usual install places); null on iPad or when absent. */
+  /** An agent's program on this computer (its settings path, else the usual install places); null when absent. */
   findAgent(id: AgentId): string | null {
-    if (!Platform.isDesktopApp) return null;
-    // Node modules exist only in the desktop app; required here, after the check, so iPad never loads them.
     const fs = require("fs") as typeof import("fs");
     const os = require("os") as typeof import("os");
     return findAgent(AGENTS[id], this.settings.agentPaths[id], os.homedir(), (p) => fs.existsSync(p), process.platform);
@@ -534,7 +531,6 @@ export default class PaperPlusPlugin extends Plugin {
     paper: { pdf: ArrayBuffer; pages?: number; text: () => Promise<string> },
     knownConcepts: string[],
   ): Promise<PaperSummary> {
-    if (!Platform.isDesktopApp) throw new SummaryError("agent", S.summaryNoKey);
     const fs = require("fs") as typeof import("fs");
     const os = require("os") as typeof import("os");
     const path = require("path") as typeof import("path");
