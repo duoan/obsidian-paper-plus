@@ -165,10 +165,13 @@
   --no-tooltip: false;
 }
 
-/* Links: no box over them on hover (pdf.js paints a yellow one); the pointer cursor shows they're links. */
+/* Links look like links in any PDF reader: the pointer cursor and nothing else. On hover pdf.js paints a yellow box over
+   a link, and Obsidian's own copy of pdf.js's styles adds a yellow glow around it. */
 .pp-container .pdfViewer .annotationLayer .linkAnnotation:not(.hasBorder) > a:hover,
 .pp-container .pdfViewer .annotationLayer .linkAnnotation.hasBorder:hover {
   background-color: transparent;
+  box-shadow: none;
+  opacity: 1;
 }
 
 /* A long press on a link doesn't open iOS's link menu (it would offer to open "#cite.…"). */
