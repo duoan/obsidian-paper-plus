@@ -157,6 +157,13 @@
 /* pdf.js labels each page "Page N" for screen readers, and Obsidian shows an aria-label as a tooltip, so "Page 3"
    popped up at a page's bottom edge whenever the pointer came onto it. The label stays; the tooltip goes, using the
    variable Obsidian's own styles use for this. What's inside a page gets tooltips back, so a note shows its comment. */
+/* Obsidian sizes every element border-box, but pdf.js sizes its pages content-box around a 9px border. Left
+   border-box, the canvas (and Paper Plus's highlight and ink layers) shrink by the border while pdf.js's text and link
+   layers keep the full size, so selections and links drift off the printed text, by up to 18px at a page's far edge. */
+.pp-container .pdfViewer .page {
+  box-sizing: content-box;
+}
+
 .pdfViewer .page {
   --no-tooltip: true;
 }
