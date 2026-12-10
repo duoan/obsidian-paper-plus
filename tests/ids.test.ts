@@ -25,3 +25,13 @@ test("guessTitle prefers quoted titles, then the first non-author segment", () =
   expect(guessTitle("[3] K. He, X. Zhang, S. Ren, and J. Sun. Deep residual learning for image recognition. In CVPR, 2016.")).toBe("Deep residual learning for image recognition");
   expect(guessTitle("Smith.")).toBeNull();
 });
+
+test("a DOI cut off after a slash is not a DOI", () => {
+  expect(parseIdentifiers("In ACL, 2019. doi: 10.18653/v1/ N19").doi).toBeUndefined();
+  expect(parseIdentifiers("https://doi.org/10.18653/v1/").doi).toBeUndefined();
+});
+
+test("a doi.org URL whose DOI was cut off after a slash is dropped too", () => {
+  expect(parseIdentifiers("https://doi.org/10.18653/v1/").url).toBeUndefined();
+  expect(parseIdentifiers("https://doi.org/10.18653/v1/N19-1423").url).toBe("https://doi.org/10.18653/v1/N19-1423");
+});

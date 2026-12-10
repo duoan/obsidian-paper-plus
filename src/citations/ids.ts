@@ -26,9 +26,10 @@ export function parseIdentifiers(text: string): PaperIdentifiers {
   const arxiv = ARXIV_NEW.exec(text)?.[1] ?? (/arxiv/i.test(text) ? ARXIV_OLD.exec(text)?.[1] : undefined);
   if (arxiv) ids.arxiv = arxiv;
   const doi = DOI.exec(text)?.[0];
-  if (doi) ids.doi = trimTrailing(doi);
+  // A DOI ending in "/" was cut off (e.g. at a line break) and would open "DOI not found".
+  if (doi && !trimTrailing(doi).endsWith("/")) ids.doi = trimTrailing(doi);
   const url = URL.exec(text)?.[0];
-  if (url) ids.url = trimTrailing(url);
+  if (url && !/doi\.org\/10\.[^\s]*\/$/i.test(trimTrailing(url))) ids.url = trimTrailing(url);
   return ids;
 }
 
