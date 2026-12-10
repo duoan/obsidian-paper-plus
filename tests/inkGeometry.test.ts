@@ -77,3 +77,28 @@ test("laserAlpha fades from 1 to 0 over its life", () => {
   expect(laserAlpha(2000)).toBe(0);
   expect(laserAlpha(100)).toBeGreaterThan(laserAlpha(200));
 });
+
+/** [minX, minY, maxX, maxY] of every coordinate in an SVG path. */
+function bbox(d: string): number[] {
+  const n = (d.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
+  const xs = n.filter((_, i) => i % 2 === 0);
+  const ys = n.filter((_, i) => i % 2 === 1);
+  return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+}
+
+test("the saved (simplified) stroke reaches the same corners and ends as the live (dense) one", () => {
+  const pen = (points: Array<[number, number, number]>): Stroke => ({ id: "s", ts: 1, page: 1, tool: "pen", color: "#000000", width: 1, opacity: 1, points, created: 1, author: "x" });
+  const along = (from: [number, number], to: [number, number], step = 0.1): Array<[number, number, number]> => {
+    const n = Math.round(Math.hypot(to[0] - from[0], to[1] - from[1]) / step);
+    return Array.from({ length: n }, (_, i) => [from[0] + ((to[0] - from[0]) * i) / n, from[1] + ((to[1] - from[1]) * i) / n, 0.5]);
+  };
+  const v = [...along([0, 0], [5, 10]), ...along([5, 10], [10, 0]), [10, 0, 0.5] as [number, number, number]];
+  const shaft = [...along([0, 0], [50, 0]), [50, 0, 0.5] as [number, number, number]];
+  for (const dense of [v, shaft]) {
+    const live = bbox(strokeOutlinePath(pen(dense)));
+    const saved = bbox(strokeOutlinePath(pen(simplifyPoints(dense))));
+    saved.forEach((value, i) => expect(Math.abs(value - (live[i] ?? 0))).toBeLessThan(0.5));
+  }
+  expect(bbox(strokeOutlinePath(pen(simplifyPoints(v))))[3]).toBeGreaterThan(9.5); // the V's tip is at y = 10
+  expect(bbox(strokeOutlinePath(pen(simplifyPoints(shaft))))[2]).toBeGreaterThan(49.5); // the shaft ends at x = 50
+});

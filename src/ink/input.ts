@@ -73,6 +73,7 @@ export class InkTools {
     view.registerDomEvent(c, "pointermove", (e) => this.move(e), { capture: true });
     view.registerDomEvent(c, "pointerup", (e) => this.up(e, false), { capture: true });
     view.registerDomEvent(c, "pointercancel", (e) => this.up(e, true), { capture: true });
+    view.registerDomEvent(c, "pointerleave", () => this.laser.hover(null));
     view.registerDomEvent(activeDocument, "keydown", (e) => {
       if (e.key === "Escape" && this.tool) this.setTool(null);
     });
@@ -109,6 +110,7 @@ export class InkTools {
     const tool = this.tool;
     if (!tool || !drawsWith(e.pointerType, tool) || e.button !== 0 || this.gesture || this.laserPointer !== null) return;
     if (tool === "laser") {
+      if (e.target === this.view.container) return; // the scroll bar
       e.preventDefault();
       e.stopPropagation();
       this.capture(e.pointerId);
@@ -132,6 +134,10 @@ export class InkTools {
     if (this.laserPointer === e.pointerId) {
       e.preventDefault();
       for (const ev of pointerSamples(e)) this.laser.add(ev.clientX, ev.clientY);
+      return;
+    }
+    if (this.tool === "laser" && !this.gesture && this.laserPointer === null && drawsWith(e.pointerType, "laser")) {
+      this.laser.hover(e.clientX, e.clientY); // show where the dot will be
       return;
     }
     if (this.gesture?.pointerId !== e.pointerId) return;

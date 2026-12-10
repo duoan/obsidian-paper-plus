@@ -84,7 +84,7 @@ export function strokeOutlinePath(stroke: Stroke): string {
     size: stroke.width,
     thinning: highlighter || !realPressure ? 0 : 0.6,
     smoothing: 0.5,
-    streamline: 0.4,
+    streamline: 0, // saved strokes are simplified (RDP); streamline would pull their corners inward
     simulatePressure: false,
     last: true,
     ...(highlighter ? { start: { cap: false }, end: { cap: false } } : {}),
