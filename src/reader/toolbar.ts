@@ -1,10 +1,10 @@
-import { setIcon } from "obsidian";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import type { ActiveTool } from "../ink/input";
 import type { InkTool } from "../ink/model";
 import { S } from "../strings";
 import { flattenOutline } from "./outline";
 import type { PaperView } from "./PaperView";
+import { setToolIcon } from "./icons";
 
 interface FindMatchesCount {
   current: number;
@@ -75,7 +75,7 @@ export class Toolbar {
       pen: inkButton("pen", "pen-line", S.toolbarPen),
       highlighter: inkButton("highlighter", "highlighter", S.toolbarHighlighter),
       eraser: inkButton("eraser", "eraser", S.toolbarEraser),
-      laser: inkButton("laser", "pointer", S.toolbarLaser),
+      laser: inkButton("laser", "pp-laser-pointer", S.toolbarLaser),
     };
     this.inkBar = parent.createDiv({ cls: "pp-inkbar" });
 
@@ -162,7 +162,7 @@ export class Toolbar {
 
   private button(parent: HTMLElement, icon: string, label: string, onClick: () => void): HTMLButtonElement {
     const b = parent.createEl("button", { cls: "clickable-icon pp-toolbar-button", attr: { "aria-label": label } });
-    setIcon(b, icon);
+    setToolIcon(b, icon);
     b.addEventListener("click", onClick);
     return b;
   }
