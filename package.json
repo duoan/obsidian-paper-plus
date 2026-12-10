@@ -30,6 +30,7 @@
   },
   "dependencies": {
     "monkey-around": "^3.0.0",
-    "pdfjs-dist": "6.5.438"
+    "pdfjs-dist": "6.5.438",
+    "perfect-freehand": "^1.2.3"
   }
 }
