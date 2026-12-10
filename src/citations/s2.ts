@@ -1,4 +1,6 @@
 import type { Http } from "../net/http";
+import type { ImportRef } from "../library/importInput";
+import type { PaperMeta } from "../library/meta";
 
 export interface S2Paper {
   title: string;
@@ -48,4 +50,52 @@ function toPaper(p: S2Raw, title: string): S2Paper {
   if (p.externalIds?.ArXiv) paper.arxiv = p.externalIds.ArXiv;
   if (p.externalIds?.DOI) paper.doi = p.externalIds.DOI;
   return paper;
+}
+
+interface S2PaperRaw extends S2Raw {
+  paperId?: string | null;
+  venue?: string | null;
+  openAccessPdf?: { url?: string | null } | null;
+}
+
+const PAPER_FIELDS = "paperId,title,authors,year,venue,externalIds,abstract,openAccessPdf,url";
+const S2_API = "https://api.semanticscholar.org/graph/v1/paper";
+
+function toMeta(p: S2PaperRaw): PaperMeta | null {
+  const title = p.title?.trim();
+  if (!title) return null;
+  const { abstract, arxiv, doi, url, year, authors } = toPaper(p, title);
+  const meta: PaperMeta = { title, authors };
+  if (year) meta.year = year;
+  if (p.venue) meta.venue = p.venue;
+  if (arxiv) meta.arxiv = arxiv;
+  if (doi) meta.doi = doi.toLowerCase();
+  if (url) meta.url = url;
+  if (abstract) meta.abstract = abstract;
+  if (p.openAccessPdf?.url) meta.pdfUrl = p.openAccessPdf.url;
+  if (p.paperId) meta.s2Id = p.paperId;
+  return meta;
+}
+
+async function getPaper(http: Http, url: string, apiKey: string | undefined, pick: (json: unknown) => S2PaperRaw | null | undefined): Promise<PaperMeta | null> {
+  try {
+    const res = await http.getJson(url, apiKey ? { "x-api-key": apiKey } : undefined);
+    if (res.status !== 200) return null;
+    const raw = pick(res.json);
+    return raw ? toMeta(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** One paper's metadata from Semantic Scholar, by arXiv id, DOI or S2 id; null if unknown or the lookup failed. */
+export function fetchS2Paper(http: Http, ref: ImportRef, apiKey?: string): Promise<PaperMeta | null> {
+  const id = "arxiv" in ref ? `ARXIV:${ref.arxiv}` : "doi" in ref ? `DOI:${ref.doi}` : ref.s2;
+  return getPaper(http, `${S2_API}/${encodeURI(id)}?fields=${PAPER_FIELDS}`, apiKey, (json) => json as S2PaperRaw | null);
+}
+
+/** The paper Semantic Scholar matches to a title, or null. */
+export function matchS2Title(http: Http, title: string, apiKey?: string): Promise<PaperMeta | null> {
+  const url = `${S2_API}/search/match?query=${encodeURIComponent(title)}&fields=${PAPER_FIELDS}`;
+  return getPaper(http, url, apiKey, (json) => (json as { data?: S2PaperRaw[] } | null)?.data?.[0]);
 }
