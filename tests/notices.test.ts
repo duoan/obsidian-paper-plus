@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { collectNotices, packageDir, renderNotices } from "../scripts/notices";
+import { collectNotices, noticesComment, packageDir, renderNotices } from "../scripts/notices";
 
 test("packageDir: the package an esbuild input belongs to, scoped and nested included", () => {
   expect(packageDir("node_modules/pdfjs-dist/build/pdf.mjs")).toBe("node_modules/pdfjs-dist");
@@ -29,4 +29,11 @@ test("collectNotices: each bundled package once, with its license and license te
 test("renderNotices: a package without a license file points to its declared license's text", () => {
   const md = renderNotices([{ name: "monkey-around", version: "3.0.0", license: "ISC", text: "" }]);
   expect(md).toContain("https://spdx.org/licenses/ISC.html");
+});
+
+test("noticesComment: the notices as one preserved comment that text inside can't close early", () => {
+  const c = noticesComment("Copyright (c) A */ B");
+  expect(c.startsWith("/*!\n")).toBe(true);
+  expect(c.indexOf("*/")).toBe(c.length - 3);
+  expect(c).toContain("Copyright (c) A *\\/ B");
 });

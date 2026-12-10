@@ -169,4 +169,4 @@ obsidian vault=PaperPlusTest open path=Papers/pdf/1706.03762.pdf
 
 ## License
 
-MIT, see [LICENSE](LICENSE). `main.js` bundles third-party packages, including [pdf.js](https://github.com/mozilla/pdf.js) (Apache-2.0) and the Anthropic SDK (Apache-2.0); [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists them with their licenses (`npm run notices` regenerates it).
+MIT, see [LICENSE](LICENSE). `main.js` bundles third-party packages, including [pdf.js](https://github.com/mozilla/pdf.js) (Apache-2.0) and the Anthropic SDK (Apache-2.0); [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) lists them with their licenses, which are also appended to `main.js`. The production build (`npm run build`) regenerates both.

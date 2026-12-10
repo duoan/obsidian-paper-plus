@@ -1,6 +1,7 @@
-// Writes THIRD_PARTY_NOTICES.md: the license of every package bundled into main.js, found from the
-// esbuild metafile that the production build writes to build/meta.json. Run: npm run notices
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+// The licenses of every package bundled into main.js, found from the production build's esbuild
+// metafile. esbuild.config.mjs writes them to THIRD_PARTY_NOTICES.md and appends them to main.js,
+// since Obsidian installs only main.js, manifest.json and styles.css.
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 export interface Notice {
@@ -55,9 +56,8 @@ export function renderNotices(notices: Notice[]): string {
   return [...head, ...body].join("\n");
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
-  const meta = JSON.parse(readFileSync("build/meta.json", "utf8")) as { inputs: Record<string, unknown> };
-  const notices = collectNotices(Object.keys(meta.inputs));
-  writeFileSync("THIRD_PARTY_NOTICES.md", renderNotices(notices));
-  console.log(`THIRD_PARTY_NOTICES.md: ${notices.length} packages`);
+// The notices as one comment that minifiers keep (it opens with "/*!"); a comment closer inside a
+// license text is escaped so it can't end the comment early.
+export function noticesComment(markdown: string): string {
+  return `/*!\n${markdown.replaceAll("*/", "*\\/")}\n*/\n`;
 }
