@@ -512,37 +512,38 @@
   border-radius: 2px;
 }
 
+/* A solid triangle in the window's frame color, just outside the edge facing the link, its tip at the link. */
 .pp-link-preview-arrow {
   position: absolute;
   z-index: var(--layer-popover);
   left: var(--pp-arrow-left, 0);
   top: var(--pp-arrow-top, 0);
-  width: 12px;
-  height: 12px;
-  margin: -6px 0 0 -6px;
-  box-sizing: border-box;
-  background-color: var(--background-primary);
-  border: 1px solid transparent;
-  transform: rotate(45deg);
+  width: 0;
+  height: 0;
+  border: 7px solid transparent;
   pointer-events: none;
 }
 
 .pp-link-preview-arrow[data-side="right"] {
-  border-left-color: var(--background-modifier-border-hover);
-  border-bottom-color: var(--background-modifier-border-hover);
+  margin: -7px 0 0 -7px;
+  border-left-width: 0;
+  border-right-color: var(--background-modifier-border-hover);
 }
 
 .pp-link-preview-arrow[data-side="left"] {
-  border-top-color: var(--background-modifier-border-hover);
-  border-right-color: var(--background-modifier-border-hover);
-}
-
-.pp-link-preview-arrow[data-side="below"] {
-  border-top-color: var(--background-modifier-border-hover);
+  margin: -7px 0 0 0;
+  border-right-width: 0;
   border-left-color: var(--background-modifier-border-hover);
 }
 
-.pp-link-preview-arrow[data-side="above"] {
+.pp-link-preview-arrow[data-side="below"] {
+  margin: -7px 0 0 -7px;
+  border-top-width: 0;
   border-bottom-color: var(--background-modifier-border-hover);
-  border-right-color: var(--background-modifier-border-hover);
+}
+
+.pp-link-preview-arrow[data-side="above"] {
+  margin: 0 0 0 -7px;
+  border-bottom-width: 0;
+  border-top-color: var(--background-modifier-border-hover);
 }

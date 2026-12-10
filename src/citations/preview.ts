@@ -2,7 +2,7 @@ import type { PDFPageProxy, RenderTask } from "pdfjs-dist";
 import type PaperPlusPlugin from "../main";
 import type { PaperView } from "../reader/PaperView";
 import { destFromHref, type Dest } from "./click";
-import { placePreview, previewArrow, previewScroll, previewSize } from "./previewLayout";
+import { placePreview, previewArrow, previewScroll } from "./previewLayout";
 
 const HOVER_DELAY_MS = 350;
 /** Time to move the pointer from the link onto the preview (to scroll it) before it closes. */
@@ -195,22 +195,25 @@ export class LinkPreview {
   }
 
   private place(anchor: HTMLElement, href: string, viewport: Viewport, target: LinkTarget, canvas: HTMLCanvasElement): void {
+    // Placed within the pages' scrolling area (not over the toolbar), positioned in the view's content element.
     const host = this.view.contentEl.getBoundingClientRect();
+    const reader = this.view.container.getBoundingClientRect();
+    const dx = reader.left - host.left;
+    const dy = reader.top - host.top;
     const a = anchor.getBoundingClientRect();
     const page = { width: viewport.width, height: viewport.height };
-    const size = previewSize(page, host);
-    const link = { left: a.left - host.left, top: a.top - host.top, width: a.width, height: a.height };
-    const pos = placePreview(link, host, size);
-    const arrowAt = previewArrow(link, { left: pos.left, top: pos.top, ...size }, pos.side);
+    const link = { left: a.left - reader.left, top: a.top - reader.top, width: a.width, height: a.height };
+    const pos = placePreview(link, reader, page);
+    const arrowAt = previewArrow(link, pos, pos.side);
     const [x, y] = viewport.convertToViewportPoint(target.left ?? 0, target.top ?? 0) as [number, number];
-    const scroll = previewScroll({ x: target.left === null ? null : x, y: target.top === null ? null : y }, page, size);
+    const scroll = previewScroll({ x: target.left === null ? null : x, y: target.top === null ? null : y }, page, pos);
 
     const box = createDiv({ cls: "pp-link-preview" });
     box.setCssProps({
-      "--pp-preview-left": `${pos.left}px`,
-      "--pp-preview-top": `${pos.top}px`,
-      "--pp-preview-width": `${size.width}px`,
-      "--pp-preview-height": `${size.height}px`,
+      "--pp-preview-left": `${pos.left + dx}px`,
+      "--pp-preview-top": `${pos.top + dy}px`,
+      "--pp-preview-width": `${pos.width}px`,
+      "--pp-preview-height": `${pos.height}px`,
     });
     box.appendChild(canvas);
     box.addEventListener("pointerenter", () => window.clearTimeout(this.hideTimer));
@@ -221,7 +224,7 @@ export class LinkPreview {
     box.scrollLeft = scroll.left;
     if (arrowAt) {
       this.arrow = this.view.contentEl.createDiv({ cls: "pp-link-preview-arrow", attr: { "data-side": pos.side } });
-      this.arrow.setCssProps({ "--pp-arrow-left": `${arrowAt.left}px`, "--pp-arrow-top": `${arrowAt.top}px` });
+      this.arrow.setCssProps({ "--pp-arrow-left": `${arrowAt.left + dx}px`, "--pp-arrow-top": `${arrowAt.top + dy}px` });
     }
     this.shaded = anchor.parentElement;
     this.shaded?.addClass(SHADED);
