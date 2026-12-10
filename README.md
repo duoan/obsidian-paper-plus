@@ -30,19 +30,28 @@ An Obsidian plugin for reading academic papers. It has its own PDF reader built 
 - Select text and pick a color to highlight it, or use the underline and comment buttons in the bar that appears. The **Highlight selection** and **Underline selection** commands use the first palette color.
 - Click an annotation to change its color or kind, write a comment, copy a link to it, or delete it.
 - The sticky-note button in the toolbar places a note anywhere on a page.
-- Cmd/Ctrl-Z and Cmd/Ctrl-Shift-Z undo and redo annotation changes.
+- Cmd/Ctrl-Z and Cmd/Ctrl-Shift-Z undo and redo annotation and ink changes (one history per open PDF, for the current session).
 - The first annotation on a paper creates a short paper note in your notes folder (`Papers/` by default). Its `paper-plus` code block lists every annotation by page, each linking back to its place in the PDF, and updates as you annotate.
 - **Copy annotations as markdown** puts the same list on the clipboard, to paste into any note. **Open paper note** opens (or creates) the note for the current PDF.
 - The palette has five colors. You can give each a name (say, yellow = key point, red = question) in settings.
 
-### Sync across devices
-Annotations are stored so that iCloud (or any sync that copies whole files) can't lose them:
+### Ink
+The toolbar's second group holds four tools. Click one to pick it; click it again, or press Esc, to put it down.
 
-- Each device writes only its own file, `Papers/_data/<paper>/annotations.<device>.md`, so two devices never write the same file.
-- Every annotation carries a timestamp. Paper Plus reads all the devices' files for a paper, plus any conflict copies such as `annotations.ipad-7c21 2.md`, and keeps the newest version of each annotation. Deleting an annotation writes a deletion marker, so a deletion on one device wins over an older copy on another.
+- **Pen** draws with your pen's pressure (a mouse draws an even line). **Highlighter** draws a wide, see-through stroke that doesn't hide the text. Both remember their own color (from the palette) and one of three widths, chosen in the bar under the toolbar.
+- **Eraser** removes every stroke it touches. One drag is one undo step.
+- **Laser pointer** leaves a red trail that fades after a moment. Nothing is saved, so it's handy when presenting a paper.
+- While a tool is on, the mouse belongs to it: text selection, links and annotation clicks come back when you put the tool down. A tap draws a dot.
+- Strokes are stored in PDF coordinates, so they stay sharp and in place at any zoom. In dark pages the highlighter blends so the text stays readable.
+
+### Sync across devices
+Annotations and ink are stored so that iCloud (or any sync that copies whole files) can't lose them:
+
+- Each device writes only its own files, `Papers/_data/<paper>/annotations.<device>.md` and `ink.<device>.md`, so two devices never write the same file.
+- Every annotation and stroke carries a timestamp. Paper Plus reads all the devices' files for a paper, plus any conflict copies such as `annotations.ipad-7c21 2.md`, and keeps the newest version of each annotation. Deleting an annotation or erasing a stroke writes a deletion marker, so a deletion on one device wins over an older copy on another, including erasing a stroke drawn on the other device.
 - When sync brings in another device's file, the open PDF and the paper note update on their own.
 
-The data files are ordinary markdown. Each annotation is a callout with the quoted text, your comment and a link back to the PDF, so they stay readable and searchable without the plugin. To keep them out of the graph, add `-path:Papers/_data` to the graph view's search filter.
+The data files are ordinary markdown. Each annotation is a callout with the quoted text, your comment and a link back to the PDF, so they stay readable and searchable without the plugin. Ink files hold one line of JSON per stroke in a `pp-ink` code block; the strokes themselves need Paper Plus to be seen. To keep them out of the graph, add `-path:Papers/_data` to the graph view's search filter.
 
 `<paper>` is the arXiv id when the PDF has one, else a DOI-based name, else the file name.
 
@@ -55,6 +64,7 @@ The data files are ordinary markdown. Each annotation is a callout with the quot
 
 - Citation detection needs the PDF's internal links. LaTeX papers built with `hyperref` have them, as do most arXiv PDFs. Scanned PDFs, and PDFs without links, behave like a plain reader.
 - No OCR for scanned PDFs.
+- On iPad, Apple Pencil drawing (and keeping fingers for scrolling) comes with the iPad adaptation; until then the ink tools are tuned for mouse and trackpad.
 
 ## Development
 
@@ -88,8 +98,9 @@ obsidian vault=PaperPlusTest open path=Papers/pdf/1706.03762.pdf
 | `src/theme/` | Dark pages: pixel recoloring that skips image regions |
 | `src/citations/` | Citation detection, reference-entry extraction, resolving to URLs, click handling, preview card |
 | `src/net/` | HTTP over Obsidian's `requestUrl` |
-| `src/store/` | Per-device record logs: merge (newest wins, deletion markers), vault I/O, device id, paper keys |
-| `src/annotations/` | Annotation model, markdown codec, page layer, selection bar, editor, undo, note block |
+| `src/store/` | Per-device record logs: merge (newest wins, deletion markers), vault I/O, shared per-kind stores, device id, paper keys |
+| `src/annotations/` | Annotation model, markdown codec, page layer, selection bar, editor, undo history, note block |
+| `src/ink/` | Stroke model and codec, outline geometry (perfect-freehand), page layer, tools and pointer input, laser |
 | `src/library/` | Paper notes: finding, creating, file names |
 | `tests/` | Unit tests for the logic modules, with fixtures |
 
