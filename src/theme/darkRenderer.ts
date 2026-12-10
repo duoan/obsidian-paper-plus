@@ -49,7 +49,8 @@ export function attachDarkRenderer(view: PaperView, plugin: PaperPlusPlugin): Da
     view.toolbar.updateDarkButton();
     view.pdfViewer.refresh();
   };
-  view.registerEvent(plugin.app.workspace.on("css-change", refresh));
+  // The theme listener (css-change → refresh) is registered by PaperView.onload, so a view that
+  // is constructed but never loaded can't leave a listener behind.
   view.container.toggleClass("pp-dark", isActive());
 
   return { refresh, isActive };

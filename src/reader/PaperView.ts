@@ -95,6 +95,11 @@ export class PaperView extends FileView {
     return service;
   }
 
+  onload(): void {
+    super.onload();
+    this.registerEvent(this.app.workspace.on("css-change", () => this.dark.refresh()));
+  }
+
   getViewType(): string {
     return VIEW_TYPE;
   }
