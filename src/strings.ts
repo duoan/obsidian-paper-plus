@@ -133,6 +133,8 @@ export const S = {
   settingCitationsHeading: "Citations",
   settingLibraryHeading: "Library",
   settingClaudeKey: "Claude API key",
+  claudeCodeOnApiKey:
+    "Claude Code is signed in with an API key, billed to an Anthropic Console account, not with a Claude subscription. To use your subscription, run `claude auth login --claudeai` in a terminal.",
   settingClaudeKeyDesc:
     "Used when you choose it above, or when no coding agent is installed. Kept in Obsidian's secret storage on this device, never in the plugin's settings file, so each device needs it once.",
   settingSummaryBackend: "Summarize with",

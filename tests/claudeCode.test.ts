@@ -84,6 +84,29 @@ describe("parseClaudeCodeOutput", () => {
     }
   });
 
+  test("no credit while signed in with an API key: says so and how to use a Claude subscription instead", () => {
+    const initKey = line({ type: "system", subtype: "init", tools: ["StructuredOutput"], apiKeySource: "/login managed key" });
+    const out = [initKey, line({ type: "result", subtype: "success", is_error: true, result: "Credit balance is too low", num_turns: 1 })].join("\n");
+    expect(() => parseClaudeCodeOutput(out, "")).toThrow(SummaryError);
+    try {
+      parseClaudeCodeOutput(out, "");
+    } catch (e) {
+      const detail = (e as SummaryError).detail ?? "";
+      expect(detail.startsWith("Credit balance is too low")).toBe(true);
+      expect(detail).toContain("API key");
+      expect(detail).toContain("claude auth login --claudeai");
+    }
+  });
+
+  test("signed in with a Claude subscription, other errors are passed on as they are", () => {
+    const initSub = line({ type: "system", subtype: "init", tools: ["StructuredOutput"], apiKeySource: "none" });
+    const out = [initSub, line({ type: "result", subtype: "success", is_error: true, result: "Credit balance is too low", num_turns: 1 })].join("\n");
+    expect(() => parseClaudeCodeOutput(out, "")).toThrow(expect.objectContaining({ detail: "Credit balance is too low" }) as Error);
+    const initKey = line({ type: "system", subtype: "init", tools: ["StructuredOutput"], apiKeySource: "/login managed key" });
+    const other = [initKey, line({ type: "result", subtype: "success", is_error: true, result: "Invalid API key", num_turns: 1 })].join("\n");
+    expect(() => parseClaudeCodeOutput(other, "")).toThrow(expect.objectContaining({ detail: "Invalid API key" }) as Error);
+  });
+
   test("an error subtype without text (turn or budget limit) is named", () => {
     const out = line({ type: "result", subtype: "error_max_turns", is_error: true, num_turns: 3 });
     expect(() => parseClaudeCodeOutput(out, "")).toThrow(/error_max_turns/);

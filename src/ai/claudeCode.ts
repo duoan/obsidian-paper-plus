@@ -1,5 +1,6 @@
 import { jsonLines, lastLine, parseJson, unixCandidates, type AgentSpec } from "./agent";
 import { SummaryError, SummarySchema, summaryContent, summaryJsonSchema, type PaperSummary } from "./summary";
+import { S } from "../strings";
 
 const SYSTEM_PROMPT = "You summarize research papers for a researcher's knowledge base. Give the answer only as the structured output.";
 
@@ -36,16 +37,22 @@ export function claudeCodeInput(pdfBase64: string, knownConcepts: string[]): str
 /**
  * The summary from Claude Code's final result message. An error result (no credit, not signed in, a turn or
  * budget limit) throws "agent" with Claude Code's own words; with no result at all, its last stderr line says why.
+ * "No credit" while Claude Code uses an API key (its init message's apiKeySource) also says how to switch to a
+ * Claude subscription: a `/login` with the Console leaves an API key that is used even by subscribers.
  */
 export function parseClaudeCodeOutput(stdout: string, stderr: string): PaperSummary {
-  const res = jsonLines(stdout).filter((m) => m.type === "result").pop();
+  const messages = jsonLines(stdout);
+  const res = messages.filter((m) => m.type === "result").pop();
   if (!res) throw new SummaryError("agent", lastLine(stderr) ?? "it stopped without an answer.");
   if (res.stop_reason === "refusal") throw new SummaryError("refusal");
   if (res.stop_reason === "max_tokens") throw new SummaryError("max_tokens");
   if (res.is_error === true || (typeof res.subtype === "string" && res.subtype !== "success")) {
     const said = typeof res.result === "string" ? res.result.trim() : "";
     const errors = Array.isArray(res.errors) ? res.errors.filter((e): e is string => typeof e === "string") : [];
-    throw new SummaryError("agent", said || errors.join("; ") || String(res.subtype));
+    const keySource = messages.find((m) => m.type === "system" && m.subtype === "init")?.apiKeySource;
+    const onApiKey = typeof keySource === "string" && keySource !== "none";
+    const hint = onApiKey && /credit balance/i.test(said) ? ` ${S.claudeCodeOnApiKey}` : "";
+    throw new SummaryError("agent", (said || errors.join("; ") || String(res.subtype)) + hint);
   }
   const parsed = SummarySchema.safeParse(res.structured_output ?? parseJson(res.result));
   if (!parsed.success) throw new SummaryError("unparsable");

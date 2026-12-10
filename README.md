@@ -59,6 +59,7 @@ Paper Plus keeps one note per paper, linked to its PDF, its references and its c
   - Paper Plus can do this with a coding agent you already have and are signed in to: [Claude Code](https://claude.com/claude-code), Codex (also the copy inside the ChatGPT app) or Antigravity's `agy`. Then you don't need an API key in Obsidian. By default it uses the first of these it finds; you can pick one in settings.
   - Claude Code reads the PDF itself. Codex and Antigravity can't take PDFs, so they get the text Paper Plus extracts from it: figures are left out, and a scanned PDF without a text layer can't be summarized that way.
   - If none of them is installed, or if you choose it in settings, Paper Plus uses your Claude API key.
+  - Claude Code bills whatever it is signed in to. If you have a Claude subscription but `claude auth status` shows `"authMethod": "api_key"`, Claude Code is using an API key from an earlier Console sign-in, and summaries are charged to that Console account. `claude auth login --claudeai` switches it to your subscription.
 - **Create concept notes** creates a note in `Concepts/` for each keyword that doesn't have one yet. It never overwrites a note.
 
 A paper note looks like this:
