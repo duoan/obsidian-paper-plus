@@ -123,7 +123,8 @@
   1. 检查标签和 manifest 版本号一致。
   2. 跑类型检查、lint 和测试。
   3. 构建。
-  4. 建一个**草稿** release，附上 `main.js`、`manifest.json`、`styles.css`。
+  4. 给这三个文件生成签名的构建来源证明（GitHub artifact attestation，2026-12-10 加上，目录审核建议的）。任何人都能用 `gh attestation verify main.js --repo duoan/obsidian-paper-plus` 核对文件确实是这个仓库构建的。
+  5. 建一个**草稿** release，附上 `main.js`、`manifest.json`、`styles.css`。
 - `.github/workflows/ci.yml`：每次推送 main 或开 PR 时跑同样的检查。
 
 步骤：
