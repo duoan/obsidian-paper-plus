@@ -133,7 +133,7 @@ export class Toolbar {
   updateSummaryButton(): void {
     const state = summaryButtonState(this.view.annotations?.paperKey, this.view.plugin.summaryRuns);
     this.summaryButton.disabled = state !== "ready";
-    this.summaryButton.toggleClass("is-loading", state === "busy");
+    this.summaryButton.toggleClass("pp-summarizing", state === "busy");
     this.summaryButton.setAttribute("aria-label", state === "busy" ? S.toolbarSummaryBusy : S.toolbarSummary);
   }
 

@@ -69,13 +69,13 @@
 }
 
 /* The summary button while its paper's summary is being written: lit and pulsing, not dimmed like an unavailable one. */
-.pp-toolbar-button.is-loading:disabled {
+.pp-toolbar-button.pp-summarizing:disabled {
   opacity: 1;
   color: var(--interactive-accent);
   cursor: progress;
 }
 
-.pp-toolbar-button.is-loading svg {
+.pp-toolbar-button.pp-summarizing svg {
   animation: pp-busy 1.2s ease-in-out infinite;
 }
 
@@ -86,7 +86,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pp-toolbar-button.is-loading svg {
+  .pp-toolbar-button.pp-summarizing svg {
     animation: none;
   }
 }
