@@ -56,10 +56,14 @@ export function dropInternalLinkTitles(
 /**
  * Many LaTeX papers keep hyperref's default of drawing a coloured box around every link (red for sections and
  * figures, green for citations, cyan for URLs), and pdf.js draws those borders over the page. Paper Plus shows links
- * the way browsers' PDF viewers do, without them; the pointer cursor still marks a link.
+ * the way browsers' PDF viewers do, without them; the pointer cursor still marks a link. pdf.js sets the border as
+ * inline styles; clearing its style (solid, dashed, or underline's bottom edge) leaves none, so nothing is drawn.
  */
-export function hideLinkBorders(sections: Iterable<{ style: { borderWidth: string } }>): void {
-  for (const s of sections) s.style.borderWidth = "0px";
+export function hideLinkBorders(sections: Iterable<Pick<HTMLElement, "style">>): void {
+  for (const s of sections) {
+    s.style.borderStyle = "";
+    s.style.borderBottomStyle = "";
+  }
 }
 
 const num = (v: unknown): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);

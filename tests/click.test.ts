@@ -62,9 +62,18 @@ test("links that leave the PDF keep their URL tooltip", () => {
 });
 
 test("the coloured boxes LaTeX's hyperref draws around links (red, green, cyan) are not shown", () => {
-  const cite = { style: { borderWidth: "1px" } };
-  const figure = { style: { borderWidth: "1px" } };
-  const plain = { style: { borderWidth: "" } };
-  hideLinkBorders([cite, figure, plain]);
-  expect([cite, figure, plain].map((s) => s.style.borderWidth)).toEqual(["0px", "0px", "0px"]);
+  // pdf.js draws them as inline border styles. With the border style cleared it falls back to none: no border.
+  const section = (borderStyle: string, borderBottomStyle = "") =>
+    ({ style: { borderWidth: "1px", borderStyle, borderBottomStyle } }) as unknown as Pick<HTMLElement, "style">;
+  const solid = section("solid");
+  const dashed = section("dashed");
+  const underline = section("", "solid");
+  const plain = section("");
+  hideLinkBorders([solid, dashed, underline, plain]);
+  expect([solid, dashed, underline, plain].map((s) => [s.style.borderStyle, s.style.borderBottomStyle])).toEqual([
+    ["", ""],
+    ["", ""],
+    ["", ""],
+    ["", ""],
+  ]);
 });
