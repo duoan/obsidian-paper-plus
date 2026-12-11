@@ -80,6 +80,14 @@ test("matchS2Title asks the title-match endpoint and reads its first hit", async
   expect(await matchS2Title(http(200, { data: [] }), "nothing")).toBeNull();
 });
 
+test("matchS2Title: a busy or failed lookup is undefined, not \"no match\", so it can be retried", async () => {
+  expect(await matchS2Title(http(429, { message: "Too Many Requests" }), "Dropout")).toBeUndefined();
+  expect(await matchS2Title(http(500, null), "Dropout")).toBeUndefined();
+  const offline = http(200, null);
+  offline.getJson = () => Promise.reject(new Error("offline"));
+  expect(await matchS2Title(offline, "Dropout")).toBeUndefined();
+});
+
 test("fetchS2Paper reads a response captured from the live API", async () => {
   const live: unknown = JSON.parse(readFileSync("tests/fixtures/s2-paper.json", "utf8"));
   const m = await fetchS2Paper(http(200, live), { arxiv: "1706.03762" });

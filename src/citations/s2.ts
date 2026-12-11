@@ -94,8 +94,19 @@ export function fetchS2Paper(http: Http, ref: ImportRef, apiKey?: string): Promi
   return getPaper(http, `${S2_API}/${encodeURI(id)}?fields=${PAPER_FIELDS}`, apiKey, (json) => json as S2PaperRaw | null);
 }
 
-/** The paper Semantic Scholar matches to a title, or null. */
-export function matchS2Title(http: Http, title: string, apiKey?: string): Promise<PaperMeta | null> {
+/**
+ * The paper Semantic Scholar matches to a title; null when it has none (404), undefined when the lookup failed
+ * (busy, as its keyless pool often is, or offline), so a caller can retry.
+ */
+export async function matchS2Title(http: Http, title: string, apiKey?: string): Promise<PaperMeta | null | undefined> {
   const url = `${S2_API}/search/match?query=${encodeURIComponent(title)}&fields=${PAPER_FIELDS}`;
-  return getPaper(http, url, apiKey, (json) => (json as { data?: S2PaperRaw[] } | null)?.data?.[0]);
+  try {
+    const res = await http.getJson(url, apiKey ? { "x-api-key": apiKey } : undefined);
+    if (res.status === 404) return null;
+    if (res.status !== 200) return undefined;
+    const raw = (res.json as { data?: S2PaperRaw[] } | null)?.data?.[0];
+    return raw ? toMeta(raw) : null;
+  } catch {
+    return undefined;
+  }
 }

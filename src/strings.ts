@@ -89,10 +89,18 @@ export const S = {
   commandOpenPaperNote: "Open paper note",
   commandImportPaper: "Import paper",
   importTitle: "Import paper",
-  importDesc: "An arXiv id or link, a DOI, or a Semantic Scholar paper link.",
-  importPlaceholder: "1706.03762 or 10.1038/nature14539",
+  importDesc: "An arXiv id or link, a DOI, a Semantic Scholar paper link, or a link to a paper's PDF or its page (ACL Anthology, NeurIPS, PMLR, CVF, a publisher…).",
+  importPlaceholder: "1706.03762, 10.1038/nature14539 or a link",
   importButton: "Import",
-  importInvalid: "That isn't an arXiv id, a DOI, or a Semantic Scholar paper link.",
+  importInvalid: "That isn't an arXiv id, a DOI, or a web link.",
+  readingLink: "Reading the link…",
+  linkFailed: (reason: string) =>
+    `Couldn't open that link (${reason}). If the site needs a sign-in, download the PDF in your browser, put it in your vault, open it and run "Create note for this PDF".`,
+  linkOpenReview:
+    "OpenReview only lets web browsers in, so Paper Plus can't read it. Import the paper by its arXiv id if it has one, or download the PDF from OpenReview in your browser, put it in your vault, open it and run \"Create note for this PDF\".",
+  linkNoPaper: "That page doesn't say which paper it is, and has no PDF link. Try the paper's arXiv id or DOI, or a link to its PDF.",
+  linkPdfOnly: (path: string) =>
+    `Saved the PDF as ${path}, but couldn't tell which paper it is, so it has no paper note. Annotating it starts a simple note; for a full one, import the paper by its arXiv id or DOI.`,
   importing: (what: string) => `Importing ${what}…`,
   importNoMeta: (what: string) => `Couldn't find ${what} on Semantic Scholar, arXiv or OpenAlex. Check the id, or try again later if you're offline.`,
   importFailed: (what: string, message: string) => `Couldn't import ${what}: ${message}`,

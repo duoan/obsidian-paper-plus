@@ -12,6 +12,12 @@ import { ensureFolder, findNoteForPdf, findPaperNote, freeNotePath, localDate, n
 import { autoNamedPdf, pdfFileName, sanitizeTitle } from "./sanitize";
 import { buildPaperIndex, relinkVault } from "./vaultIndex";
 
+/** A PDF from the user's link: its address, and its bytes when they were already downloaded. */
+export interface PdfSource {
+  url: string;
+  bytes?: ArrayBuffer;
+}
+
 export interface ImportResult {
   note: TFile;
   pdf: TFile | null;
@@ -32,9 +38,10 @@ export class PaperImporter {
 
   /**
    * Import a paper. `use` imports it for a PDF already in the vault: that PDF is used (no download)
-   * and its existing key kept, so its annotations stay attached.
+   * and its existing key kept, so its annotations stay attached. `use.pdfSource` is the PDF the user's
+   * link pointed to: saved in place of the free copy Paper Plus would look for.
    */
-  async import(ref: ImportRef, label: string, use: { pdf?: TFile; key?: string } = {}): Promise<ImportResult> {
+  async import(ref: ImportRef, label: string, use: { pdf?: TFile; key?: string; pdfSource?: PdfSource } = {}): Promise<ImportResult> {
     const { app, settings } = this.plugin;
     const apiKey = this.plugin.s2ApiKey();
     const meta = await lookupPaper(ref, {
@@ -49,7 +56,7 @@ export class PaperImporter {
     const known = use.key ? null : buildPaperIndex(app).entryFor(ids);
     const key = use.key ?? known?.key ?? paperKeyFor(meta, sanitizeTitle(meta.title));
     const existing = findPaperNote(app, key) ?? (known?.path ? app.vault.getFileByPath(known.path) : null);
-    const { pdf: found, problem } = use.pdf ? { pdf: use.pdf, problem: undefined } : await this.ensurePdf(meta, key, existing);
+    const { pdf: found, problem } = use.pdf ? { pdf: use.pdf, problem: undefined } : await this.ensurePdf(meta, key, existing, use.pdfSource);
     const pdf = found ? await this.nameByTitle(found, meta, key) : null;
     const refs = await this.plugin.referenceBlock(ids);
     const references = refs.status === "ok" ? refs.lines : undefined;
@@ -78,9 +85,10 @@ export class PaperImporter {
 
   /**
    * The PDF the note already links to, else <pdfFolder>/<title>.pdf (or <key>.pdf, the name Paper Plus used to
-   * give), downloading it when it's free to. A PDF of that title that belongs to another paper is left alone.
+   * give), else the one from the user's link, else a free copy, downloaded. A PDF of that title that belongs to
+   * another paper is left alone.
    */
-  private async ensurePdf(meta: PaperMeta, key: string, note: TFile | null): Promise<{ pdf: TFile | null; problem?: string }> {
+  private async ensurePdf(meta: PaperMeta, key: string, note: TFile | null, source?: PdfSource): Promise<{ pdf: TFile | null; problem?: string }> {
     const { app, settings, http } = this.plugin;
     const linked = note ? notePdfPath(app, note) : null;
     const linkedFile = linked ? app.vault.getFileByPath(linked) : null;
@@ -92,7 +100,21 @@ export class PaperImporter {
       if (file && (!owner || owner === key)) return { pdf: file };
     }
     const path = freeNotePath(app, settings.pdfFolder, name.replace(/\.pdf$/, ""), "pdf");
+    let sourceProblem = "";
+    if (source) {
+      try {
+        const got = source.bytes ? { status: 200, bytes: source.bytes } : await http.getBytes(source.url);
+        if (got.status === 200 && isPdf(got.bytes)) {
+          await ensureFolder(app, settings.pdfFolder);
+          return { pdf: await app.vault.createBinary(path, got.bytes) };
+        }
+        sourceProblem = got.status === 200 ? S.importNotPdf : `HTTP ${got.status}`;
+      } catch (e) {
+        sourceProblem = e instanceof Error ? e.message : String(e);
+      }
+    }
     const url = pdfDownloadUrl(meta);
+    if (!url && source) return { pdf: null, problem: S.importPdfFailed(sourceProblem, settings.pdfFolder, name, source.url) };
     if (!url) return { pdf: null, problem: S.importNoPdfUrl(settings.pdfFolder, name) };
     const failed = (reason: string) => ({ pdf: null, problem: S.importPdfFailed(reason, settings.pdfFolder, name, url) });
     try {

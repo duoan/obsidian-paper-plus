@@ -28,3 +28,8 @@ export function parseImportInput(input: string): ImportRef | null {
   const id = viaArxiv ? arxivId(viaArxiv) : null;
   return id ? { arxiv: id } : { doi };
 }
+
+/** How to import a paper another service found: by its arXiv id, else DOI, else Semantic Scholar id. */
+export function refForPaper(p: { arxiv?: string; doi?: string; s2Id?: string } | null | undefined): ImportRef | null {
+  return p?.arxiv ? { arxiv: p.arxiv } : p?.doi ? { doi: p.doi } : p?.s2Id ? { s2: p.s2Id } : null;
+}

@@ -18,19 +18,20 @@ import { annotationsToMarkdown } from "./annotations/summary";
 import { paperIds, paperNoteKey, wikilinkTarget } from "./library/frontmatter";
 import { ArxivClient } from "./library/arxiv";
 import { ImportError, PaperImporter } from "./library/importer";
-import type { ImportRef } from "./library/importInput";
+import { refForPaper, type ImportRef } from "./library/importInput";
 import { ImportModal } from "./library/importModal";
+import { linkFileName, resolveLink } from "./library/linkImport";
 import { conceptNames, conceptNote } from "./library/concepts";
 import { managedBlockState, replaceManagedBlock } from "./library/managed";
 import { summaryPending } from "./library/noteTemplate";
-import { cleanName } from "./library/sanitize";
+import { cleanName, sanitizeTitle } from "./library/sanitize";
 import { sameTitle } from "./library/titleMatch";
 import { ensurePaperNote } from "./library/paperNote";
 import { referenceLines, type PaperIds } from "./library/references";
 import { buildPaperIndex } from "./library/vaultIndex";
 import { fetchReferences, matchS2Title } from "./citations/s2";
-import { identifyDocument } from "./reader/identify";
-import { ensureFolder, findNoteForPdf, notePdfPath } from "./library/paperNote";
+import { identifyDocument, pdfTitles } from "./reader/identify";
+import { ensureFolder, findNoteForPdf, freeNotePath, notePdfPath } from "./library/paperNote";
 import type { ImportResult } from "./library/importer";
 import { retryWhileNull } from "./util/retry";
 import { obsidianHttp } from "./net/http";
@@ -90,7 +91,7 @@ export default class PaperPlusPlugin extends Plugin {
     this.addCommand({
       id: "import-paper",
       name: S.commandImportPaper,
-      callback: () => new ImportModal(this.app, (ref, input) => void this.importPaper(ref, input)).open(),
+      callback: () => new ImportModal(this.app, (req, input) => void ("ref" in req ? this.importPaper(req.ref, input) : this.importLink(req.link))).open(),
     });
     this.addCommand({
       id: "create-paper-note",
@@ -247,6 +248,57 @@ export default class PaperPlusPlugin extends Plugin {
     return this.runImport(S.importing(input), input, () => this.importer.import(ref, input));
   }
 
+  /**
+   * Import from any other link: a PDF, or a paper's page. The paper is found from the page's citation tags or the
+   * PDF, and the PDF the link leads to is the one saved. A PDF nobody can identify is saved and opened, without a note.
+   */
+  private importLink(url: string): Promise<void> {
+    return this.runImport(S.readingLink, url, async () => {
+      const found = await resolveLink(url, {
+        get: (u) => this.http.getBytes(u),
+        identifyPdf: (bytes, name) => this.identifyPdfBytes(bytes, name),
+        matchTitle: (title) => this.matchTitle(title),
+      });
+      if (found.kind === "failed") {
+        throw new ImportError(found.reason === "openreview" ? S.linkOpenReview : found.reason === "no-paper" ? S.linkNoPaper : S.linkFailed(found.reason));
+      }
+      if (found.kind === "pdf-only") {
+        await ensureFolder(this.app, this.settings.pdfFolder);
+        const name = sanitizeTitle(found.title ?? linkFileName(found.pdf.url).replace(/\.pdf$/i, ""));
+        const file = await this.app.vault.createBinary(freeNotePath(this.app, this.settings.pdfFolder, name, "pdf"), found.pdf.bytes);
+        await this.app.workspace.getLeaf("tab").openFile(file);
+        throw new ImportError(S.linkPdfOnly(file.path));
+      }
+      return this.importer.import(found.ref, found.title ?? url, found.pdf ? { pdfSource: found.pdf } : {});
+    });
+  }
+
+  /** The paper Semantic Scholar has under this title. It always answers with its closest paper, and PDF titles are often junk ("Microsoft Word - …"), so only an exact match counts. */
+  private async matchTitle(title: string): Promise<ImportRef | null> {
+    // A busy lookup (undefined) is retried; "no match" (null) is an answer.
+    const found = await retryWhileNull(async () => {
+      const best = await matchS2Title(this.http, title, this.s2ApiKey());
+      return best === undefined ? null : { best };
+    }, [1500, 4000]);
+    const best = found?.best;
+    return best && sameTitle(best.title, title) ? refForPaper(best) : null;
+  }
+
+  /** The arXiv id or DOI printed in a downloaded PDF, and guesses at its title. */
+  private async identifyPdfBytes(bytes: ArrayBuffer, fileName: string): Promise<{ arxiv?: string; doi?: string; titles?: string[] }> {
+    if (this.missingFeatures.length) return {};
+    // pdf.js takes over the buffer it is given, so it gets a copy: the bytes are saved to the vault afterwards.
+    const task = getPdfjs().lib.getDocument({ data: new Uint8Array(bytes.slice(0)), enableHWA: false });
+    try {
+      const doc = await task.promise;
+      return { ...((await identifyDocument(doc, fileName)) ?? {}), titles: await pdfTitles(doc) };
+    } catch {
+      return {};
+    } finally {
+      void task.destroy();
+    }
+  }
+
   /** Identify the open PDF (ids in the file, else its title on Semantic Scholar) and import it onto that PDF. */
   private createNoteForPdf(view: PaperView): Promise<void> {
     const pdf = view.file;
@@ -255,13 +307,9 @@ export default class PaperPlusPlugin extends Plugin {
     return this.runImport(S.identifying, pdf.basename, async () => {
       const ids = await identifyDocument(doc, pdf.name);
       let ref: ImportRef | null = ids?.arxiv ? { arxiv: ids.arxiv } : ids?.doi ? { doi: ids.doi } : null;
-      if (!ref) {
-        const info = (await doc.getMetadata().catch(() => null))?.info as Record<string, unknown> | undefined;
-        const title = typeof info?.Title === "string" && info.Title.trim().length > 3 ? info.Title.trim() : null;
-        const best = title ? await matchS2Title(this.http, title, this.s2ApiKey()) : null;
-        // Semantic Scholar always returns its closest paper; PDF titles are often junk ("Microsoft Word - …").
-        const match = best && title && sameTitle(best.title, title) ? best : null;
-        ref = match?.arxiv ? { arxiv: match.arxiv } : match?.doi ? { doi: match.doi } : match?.s2Id ? { s2: match.s2Id } : null;
+      for (const title of ref ? [] : await pdfTitles(doc)) {
+        ref = await this.matchTitle(title);
+        if (ref) break;
       }
       if (!ref) throw new ImportError(S.createNoteNoMatch);
       const key = findNoteForPdf(this.app, pdf)?.key ?? view.annotations?.paperKey ?? undefined;

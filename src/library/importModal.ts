@@ -1,12 +1,16 @@
 import { Modal, Setting, TextComponent, type App } from "obsidian";
 import { S } from "../strings";
 import { parseImportInput, type ImportRef } from "./importInput";
+import { isLink } from "./linkImport";
 
-/** Asks for an arXiv id/link, DOI or Semantic Scholar link; Enter imports. */
+/** What to import: a paper by its id, or whatever a web link leads to. */
+export type ImportRequest = { ref: ImportRef } | { link: string };
+
+/** Asks for an arXiv id/link, DOI, Semantic Scholar link or any other link to a paper; Enter imports. */
 export class ImportModal extends Modal {
   constructor(
     app: App,
-    private readonly onSubmit: (ref: ImportRef, input: string) => void,
+    private readonly onSubmit: (request: ImportRequest, input: string) => void,
   ) {
     super(app);
   }
@@ -21,12 +25,12 @@ export class ImportModal extends Modal {
     const submit = (): void => {
       const input = text.getValue().trim();
       const ref = parseImportInput(input);
-      if (!ref) {
+      if (!ref && !isLink(input)) {
         error.setText(S.importInvalid);
         return;
       }
       this.close();
-      this.onSubmit(ref, input);
+      this.onSubmit(ref ? { ref } : { link: input }, input);
     };
     text.inputEl.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && !e.isComposing) {
