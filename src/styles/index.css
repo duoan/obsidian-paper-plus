@@ -204,6 +204,28 @@
   opacity: 1;
 }
 
+/* Links over citations found in the text of a PDF that has none, built like pdf.js's links, above the text. */
+.pp-text-cites {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.pp-text-cites .linkAnnotation {
+  position: absolute;
+  left: var(--pp-l);
+  top: var(--pp-t);
+  width: var(--pp-w);
+  height: var(--pp-h);
+  pointer-events: auto;
+}
+
+.pp-text-cites .linkAnnotation > a {
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+}
+
 /* Annotation layer: between the page canvas and the text layer; clicks go through to the text. */
 .pp-annot-layer {
   position: absolute;
@@ -442,6 +464,7 @@
 
 .pp-container.pp-tool-ink .textLayer,
 .pp-container.pp-tool-ink .annotationLayer,
+.pp-container.pp-tool-ink .pp-text-cites .linkAnnotation,
 .pp-container.pp-tool-ink .pp-annot-note {
   pointer-events: none;
 }
@@ -523,7 +546,8 @@
 /* While a link's preview is open, the link is shaded and an arrow on the preview points at it. (Comes after the rule
    that keeps a hovered link plain, and matches it while hovered too.) */
 .pp-container .pdfViewer .annotationLayer .linkAnnotation.pp-link-previewing,
-.pp-container .pdfViewer .annotationLayer .linkAnnotation.pp-link-previewing:hover {
+.pp-container .pdfViewer .annotationLayer .linkAnnotation.pp-link-previewing:hover,
+.pp-container .pdfViewer .pp-text-cites .linkAnnotation.pp-link-previewing {
   background-color: var(--text-selection);
   border-radius: 2px;
 }

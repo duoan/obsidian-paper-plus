@@ -34,6 +34,11 @@ export interface RefRegion {
 }
 
 const HEADING = /^(\d+\.?\s*)?(references|bibliography|literature cited|works cited)$/i;
+
+/** Whether a line is the reference list's heading ("References", "7 Bibliography"). */
+export function isReferencesHeading(text: string): boolean {
+  return HEADING.test(text.trim());
+}
 const END_KEYWORD = /^((\d+|[A-Z])(\.\d+)*\.?\s+)?(appendix|appendices|supplementary|supplemental|checklist|neurips paper checklist)\b/i;
 const NUMBERED_HEADING = /^(\d+|[A-Z])(\.\d+)*\.?\s+\S/;
 /** "Attention Visualizations": capitalised, a few words, no year, no closing period. */

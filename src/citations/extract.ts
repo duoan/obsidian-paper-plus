@@ -46,8 +46,13 @@ export function extractEntry(items: TextItemLite[], left: number, top: number, p
     taken.push(line);
   }
 
+  return joinLines(taken);
+}
+
+/** An entry's lines as one string: a broken URL or hyphenated word is rejoined, other line breaks become a space. */
+export function joinLines(lines: Array<{ text: string }>): string {
   let text = "";
-  for (const line of taken) {
+  for (const line of lines) {
     if (!text) text = line.text;
     else if (URL_CUT.test(text)) text += line.text; // https://doi.org/10.18653/v1/ + N19-1423
     else if (text.endsWith("-") && /^[a-z]/.test(line.text)) text = text.slice(0, -1) + line.text; // recog- + nition

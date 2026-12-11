@@ -3,6 +3,7 @@ import type PaperPlusPlugin from "../main";
 import type { PaperView } from "../reader/PaperView";
 import { destFromHref, type Dest } from "./click";
 import { placePreview, previewArrow, previewScroll } from "./previewLayout";
+import { TEXT_LINK_SELECTOR } from "./textLinks";
 
 const HOVER_DELAY_MS = 350;
 /** Time to move the pointer from the link onto the preview (to scroll it) before it closes. */
@@ -13,7 +14,8 @@ const MAX_CANVAS_PIXELS = 16_777_216;
 const CACHE_SIZE = 2;
 /** pdf.js page scale 1 is 72 dpi; the reader's scale is in CSS pixels (96 dpi). */
 const PDF_TO_CSS_UNITS = 96 / 72;
-const LINK_SELECTOR = ".annotationLayer .linkAnnotation > a[href^='#']";
+/** pdf.js's links, and ours over citations in PDFs without links. */
+const LINK_SELECTOR = `.annotationLayer .linkAnnotation > a[href^='#'], ${TEXT_LINK_SELECTOR}`;
 /** On the link while its preview is open. */
 const SHADED = "pp-link-previewing";
 

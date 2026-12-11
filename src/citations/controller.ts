@@ -5,15 +5,19 @@ import { obsidianHttp, type Http } from "../net/http";
 import { identifyDocument } from "../reader/identify";
 import type { PaperView } from "../reader/PaperView";
 import { S } from "../strings";
+import { parseBibliography } from "./bibliography";
 import { decideCitationClick, destPoint, dropInternalLinkTitles, hideLinkBorders, type Dest } from "./click";
 import { classifyNamedDest, destNames, findReferencesRegion, isCitationDestName, isInReferencesRegion, type RefRegion } from "./detect";
 import { extractEntry } from "./extract";
 import { LinkPreview } from "./preview";
 import { CitationResolver, type ResolvedCitation } from "./resolve";
+import { TextCitations, type TextBibliography } from "./textLinks";
 import { toItems, type TextItemLite } from "./types";
 
 /** How many trailing pages are searched for the References heading. */
 const HEADING_SEARCH_PAGES = 15;
+/** How many pages are searched for a link into the reference list before deciding the PDF has none. */
+const LINK_SEARCH_PAGES = 100;
 /** A pointer press this recent supplies the modifier keys for a link click. */
 const MODIFIER_WINDOW_MS = 500;
 const TITLED_LINKS = ".annotationLayer .linkAnnotation > a[title]";
@@ -42,7 +46,9 @@ export class CitationController {
   private readonly entries = new Map<string, Promise<string | null>>();
   private readonly resolved = new Map<string, Promise<ResolvedCitation | null>>();
   private resolver: Promise<CitationResolver> | null = null;
+  private textBib: Promise<TextBibliography | null> | null = null;
   private readonly preview: LinkPreview;
+  private readonly textCites: TextCitations;
 
   constructor(
     private readonly view: PaperView,
@@ -65,6 +71,9 @@ export class CitationController {
     view.eventBus.on("annotationlayerrendered", onLinks);
     view.register(() => view.eventBus.off("annotationlayerrendered", onLinks));
     this.preview = new LinkPreview(view, plugin, (dest) => this.target(dest));
+    this.textCites = new TextCitations(view, () => this.textBibliography(), (dest) => {
+      this.handleDestination(dest);
+    });
   }
 
   /** Forget everything about the previous document. */
@@ -77,6 +86,8 @@ export class CitationController {
     this.entries.clear();
     this.resolved.clear();
     this.resolver = null;
+    this.textBib = null;
+    this.textCites.reset();
   }
 
   /** Whether a destination points into the reference list. */
@@ -89,6 +100,43 @@ export class CitationController {
     if (!target) return false;
     const [region, size] = await Promise.all([this.referencesRegion(), this.pageSize(target.page)]);
     return isInReferencesRegion({ page: target.page, y: target.top ?? size.height, x: target.left }, region, size.width);
+  }
+
+  /**
+   * For a PDF whose citations aren't links (no cite.* names, no link into the reference list): the list read from its
+   * text, to put links on the citations. Null when the PDF has its own links or no list is found.
+   */
+  textBibliography(): Promise<TextBibliography | null> {
+    const doc = this.doc;
+    this.textBib ??= (async () => {
+      if (!doc || (await this.hasCiteNames()) || (await this.hasCitationLinks())) return null;
+      const region = await this.referencesRegion();
+      if (!region) return null;
+      const pages: TextItemLite[][] = Array.from({ length: doc.numPages }, () => []);
+      const widths: number[] = Array.from({ length: doc.numPages }, () => 612);
+      for (let p = region.start.page; p <= (region.end?.page ?? doc.numPages); p++) {
+        pages[p - 1] = await this.itemsOf(p);
+        widths[p - 1] = (await this.pageSize(p)).width;
+      }
+      const bib = parseBibliography(pages, region, widths);
+      return bib ? { bib, region } : null;
+    })().catch((e: unknown) => {
+      if (this.doc === doc) console.warn("Paper+: reading the reference list failed", e); // else: closed while reading
+      return null;
+    });
+    return this.textBib;
+  }
+
+  /** Whether any internal link (in the first pages) points into the reference list. */
+  private async hasCitationLinks(): Promise<boolean> {
+    const doc = this.requireDoc();
+    for (let p = 1; p <= Math.min(doc.numPages, LINK_SEARCH_PAGES); p++) {
+      const annotations = (await (await doc.getPage(p)).getAnnotations()) as Array<{ subtype?: string; dest?: Dest | null }>;
+      for (const a of annotations) {
+        if (a.subtype === "Link" && a.dest && (await this.isCitation(a.dest).catch(() => false))) return true;
+      }
+    }
+    return false;
   }
 
   /** Whether the document names its citation destinations cite.* (hyperref/natbib). */
