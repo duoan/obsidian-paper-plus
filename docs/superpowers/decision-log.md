@@ -132,7 +132,7 @@ Plan: `docs/superpowers/plans/2026-12-10-p2-annotations.md`
 
 ## P3 ink
 
-Plan: `/Users/duoan/Projects/obsidian-paper-plus/docs/superpowers/plans/2026-12-10-p3-ink.md`
+Plan: `docs/superpowers/plans/2026-12-10-p3-ink.md`
 
 
 ### Rulings (11)
@@ -163,7 +163,7 @@ Plan: `/Users/duoan/Projects/obsidian-paper-plus/docs/superpowers/plans/2026-12-
 
 ## P4 library
 
-Plan: `/Users/duoan/Projects/obsidian-paper-plus/docs/superpowers/plans/2026-12-10-p4-library.md`
+Plan: `docs/superpowers/plans/2026-12-10-p4-library.md`
 
 
 ### Rulings (26)
