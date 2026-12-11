@@ -98,6 +98,13 @@ test("canonicalKeywords: trimmed, link-safe, deduped ignoring case, known spelli
   expect(canonicalKeywords(Array.from({ length: 12 }, (_, i) => `k${i}`), [])).toHaveLength(8);
 });
 
+test("summaryMarkdown: a section that is a list starts on the line after its label, so every item renders", () => {
+  const md = summaryMarkdown({ ...summary, results: "- **GLUE:** 80.5\n- **SQuAD:** 93.2", limitations: "1. Slow\n2. Short context" }, []);
+  expect(md).toContain("**Results:**\n- **GLUE:** 80.5\n- **SQuAD:** 93.2");
+  expect(md).toContain("**Limitations:**\n1. Slow\n2. Short context");
+  expect(md).toContain(`**Problem:** ${summary.problem}`);
+});
+
 test("summaryMarkdown: one-liner, summary, labelled sections, keyword links; %% can't end the block", () => {
   const md = summaryMarkdown({ ...summary, results: "Accuracy 90%% (sic)" }, ["Transformer", "Self-Attention"]);
   expect(md.split("\n\n")).toEqual([

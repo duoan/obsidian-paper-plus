@@ -146,13 +146,15 @@ export function canonicalKeywords(raw: string[], known: string[]): string[] {
 /** The AI Summary block's content. `%%` is split so model text can never end the managed block. */
 export function summaryMarkdown(s: PaperSummary, keywords: string[]): string {
   const safe = (text: string): string => text.trim().replace(/%%/g, "% %");
+  // A section the model wrote as a list starts on the next line: after the label, its first item would be prose.
+  const section = (label: string, text: string): string => `**${label}:**${/^([-*+]|\d+[.)])\s/.test(safe(text)) ? "\n" : " "}${safe(text)}`;
   return [
     `*${safe(s.one_line)}*`,
     safe(s.summary),
-    `**Problem:** ${safe(s.problem)}`,
-    `**Method:** ${safe(s.method)}`,
-    `**Results:** ${safe(s.results)}`,
-    `**Limitations:** ${safe(s.limitations)}`,
+    section("Problem", s.problem),
+    section("Method", s.method),
+    section("Results", s.results),
+    section("Limitations", s.limitations),
     ...(keywords.length ? [`**Keywords:** ${keywords.map((k) => `[[${k}]]`).join(" · ")}`] : []),
   ].join("\n\n");
 }
