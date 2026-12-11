@@ -147,3 +147,26 @@ export function mergeSettings(saved: unknown): PaperPlusSettings {
     },
   };
 }
+
+/** A setting by its key, nested ones by dotted path ("agentPaths.codex", "palette.0.color"). */
+export function settingValue(settings: PaperPlusSettings, key: string): unknown {
+  let value: unknown = settings;
+  for (const part of key.split(".")) value = value && typeof value === "object" ? (value as Record<string, unknown>)[part] : undefined;
+  return value;
+}
+
+/** The settings with one value changed (by `settingValue`'s keys), checked and tidied as saved settings are. */
+export function withSetting(settings: PaperPlusSettings, key: string, value: unknown): PaperPlusSettings {
+  const copy = structuredClone(settings) as unknown as Record<string, unknown>;
+  const parts = key.split(".");
+  const last = parts.pop() ?? "";
+  let at = copy;
+  for (const part of parts) {
+    const next = at[part];
+    if (!next || typeof next !== "object") throw new Error(`No setting "${key}"`);
+    at = next as Record<string, unknown>;
+  }
+  if (!(last in at)) throw new Error(`No setting "${key}"`);
+  at[last] = value;
+  return mergeSettings(copy);
+}

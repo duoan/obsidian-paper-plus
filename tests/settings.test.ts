@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { DEFAULT_SETTINGS, mergeSettings } from "../src/settings";
+import { DEFAULT_SETTINGS, mergeSettings, settingValue, withSetting } from "../src/settings";
 
 test("mergeSettings fills defaults", () => {
   expect(mergeSettings(undefined)).toEqual(DEFAULT_SETTINGS);
@@ -100,4 +100,26 @@ test("link previews on hover are on unless turned off", () => {
   expect(mergeSettings({}).linkPreview).toBe(true);
   expect(mergeSettings({ linkPreview: false }).linkPreview).toBe(false);
   expect(mergeSettings({ linkPreview: "no" }).linkPreview).toBe(true);
+});
+
+test("settingValue reads top-level and dotted keys", () => {
+  const s = mergeSettings({ agentPaths: { codex: "/opt/codex" }, palette: [{ color: "#112233", name: "Key idea" }] });
+  expect(settingValue(s, "darkMode")).toBe("auto");
+  expect(settingValue(s, "agentPaths.codex")).toBe("/opt/codex");
+  expect(settingValue(s, "palette.0.name")).toBe("Key idea");
+  expect(settingValue(s, "nope.deeper")).toBeUndefined();
+});
+
+test("withSetting changes one value, tidied as saved settings are, and leaves the input alone", () => {
+  const before = mergeSettings({});
+  expect(withSetting(before, "pdfFolder", " /Library/pdf/ ").pdfFolder).toBe("Library/pdf");
+  expect(withSetting(before, "notesFolder", "").notesFolder).toBe("Papers");
+  expect(withSetting(before, "claudeModel", "  ").claudeModel).toBe("claude-opus-5-5");
+  expect(withSetting(before, "darkMode", "bogus").darkMode).toBe("auto");
+  expect(withSetting(before, "agentPaths.codex", " /opt/codex ").agentPaths).toEqual({ "claude-code": "", codex: "/opt/codex", antigravity: "" });
+  expect(withSetting(before, "agentModels.antigravity", "gemini-3").agentModels.antigravity).toBe("gemini-3");
+  expect(withSetting(before, "palette.2.color", "#ABCDEF").palette[2]).toEqual({ color: "#abcdef", name: "" });
+  expect(withSetting(before, "palette.1.name", "Question").palette[1]?.name).toBe("Question");
+  expect(before).toEqual(DEFAULT_SETTINGS);
+  expect(() => withSetting(before, "nope.deeper", 1)).toThrow();
 });

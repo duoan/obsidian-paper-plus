@@ -134,6 +134,8 @@ Paper Plus needs the Obsidian desktop app, version 1.15.1 or later. It isn't in 
 
 ## Settings
 
+All of these show up in Obsidian's settings search.
+
 - **Open PDFs in Paper Plus** and **Dark pages** (follow the theme, always light, always dark).
 - **Citations**: what clicking a citation does (open the cited paper in the browser, or jump to the reference list), whether hovering a link previews where it goes, and an optional Semantic Scholar API key, which makes lookups faster and more reliable.
 - **Library**: the folders for paper notes, PDFs, concept notes and annotation data.
