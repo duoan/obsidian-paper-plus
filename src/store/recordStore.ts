@@ -151,6 +151,8 @@ export class RecordStore<T extends LogRecord> {
   }
 
   private async write(): Promise<void> {
+    // Nothing of ours and no file yet: opening a paper you don't annotate leaves no file behind.
+    if (this.lastWritten === null && this.own.size === 0) return;
     const text = this.codec.encode([...this.own.values()]);
     if (text === this.lastWritten) return;
     const previous = this.lastWritten;

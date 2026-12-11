@@ -268,3 +268,15 @@ test("an unreadable peer file is skipped; an unreadable own file fails the load"
   const b = store(evicted("mac-aaaa"), "mac-aaaa");
   await expect(b.load()).rejects.toThrow("not downloaded");
 });
+
+test("a paper opened and closed without annotating leaves no file behind", async () => {
+  const io = memoryVault();
+  const s = store(io, "mac-aaaa");
+  await s.load();
+  await s.flush();
+  expect(io.writes).toEqual([]);
+  s.put({ id: "a", ts: 0, v: "x" });
+  s.remove("a");
+  await s.flush();
+  expect(io.writes).toEqual([`${FOLDER}/annotations.mac-aaaa.md`]);
+});
