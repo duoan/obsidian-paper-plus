@@ -63,8 +63,18 @@ test("links that leave the PDF keep their URL tooltip", () => {
 
 test("the coloured boxes LaTeX's hyperref draws around links (red, green, cyan) are not shown", () => {
   // pdf.js draws them as inline border styles. With the border style cleared it falls back to none: no border.
-  const section = (borderStyle: string, borderBottomStyle = "") =>
-    ({ style: { borderWidth: "1px", borderStyle, borderBottomStyle } }) as unknown as Pick<HTMLElement, "style">;
+  // The community directory's scan rejects writing element.style directly, even to clear it, so this style changes
+  // only through setCssStyles, which (as in Obsidian) writes each property onto the element's style.
+  const section = (borderStyle: string, borderBottomStyle = "") => {
+    const css: Record<string, string> = { borderWidth: "1px", borderStyle, borderBottomStyle };
+    const style = new Proxy(css, {
+      set: () => {
+        throw new Error("element.style written directly");
+      },
+    });
+    const setCssStyles = (props: Record<string, string>): void => void Object.assign(css, props);
+    return { style, setCssStyles } as unknown as Pick<HTMLElement, "style" | "setCssStyles">;
+  };
   const solid = section("solid");
   const dashed = section("dashed");
   const underline = section("", "solid");
