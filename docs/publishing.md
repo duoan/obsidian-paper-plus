@@ -55,7 +55,7 @@
 | `LICENSE` | ✓：GitHub 的 license API 识别为 MIT |
 | 遵守打包进来的代码的许可证 | ✓：`THIRD_PARTY_NOTICES.md` 列出所有包，许可证全文附在 `main.js` 末尾 |
 | 没有 `fundingUrl` | ✓（不接受赞助就不要写这个字段） |
-| 官方 ESLint 插件 | ✓：已经用的是最新版 0.6.0（2026-11-14 发布），没有错误，只剩 1 条警告（见下） |
+| 官方 ESLint 插件 | ✓：已经用的是最新版 0.6.0（2026-11-14 发布），没有错误，也没有警告 |
 | 不用 `innerHTML`、不打调试日志、不用全局 `app`、没有默认快捷键、命令 id 不带插件 id | ✓ |
 | **构建可复现（Build verification）** | ✓：本机连续构建两次，加上从干净 clone 执行 `npm ci && npm run build`，三次得到的 `main.js` 完全相同 |
 | `npm run build` 就是生产构建 | ✓：类型检查，然后 esbuild production，然后生成 CSS |
@@ -64,12 +64,13 @@
 | README 说明需要账号或付费 | ✓（2026-12-10 补上）：只有 AI 总结需要 Anthropic、OpenAI 或 Google 的账号；其他功能都不需要账号，也不用付费 |
 | README 说明读写 vault 以外的文件 | ✓（2026-12-10 改正）：原先写着"不读写 vault 以外的文件"，但 agent 路线会在系统临时文件夹里放一份论文副本，还会到常见安装位置查找 agent 程序。现在这两点都写明了 |
 | 用了 Node/Electron API 就必须 `isDesktopOnly: true` | ✓（2026-12-10 改）：agent 路线会加载 `fs`、`os`、`path`、`child_process`。决定只做桌面版以后，manifest 改成了 `true` |
-| 设置页接入声明式设置 API（`getSettingDefinitions()`，Obsidian 1.13+） | ⚠：没接，ESLint 的那条警告就是这个。不影响上架，但 1.13 及以后的设置搜索里搜不到 Paper Plus 的设置项 |
-| `minAppVersion` 合适 | ⚠：写的是 1.11.4（secret storage 从这个版本开始有），但只在 1.15.1 上测过。要么在 1.11.4 上测一遍，要么提到实际测过的最低版本 |
+| 设置页接入声明式设置 API（`getSettingDefinitions()`，Obsidian 1.13+） | ✓（2026-12-10 接入）：所有设置项都改成声明式。在 1.15.1 的设置搜索里搜 "Semantic Scholar"、"codex"、"highlight colors" 都能找到；当前没显示的设置项（比如没选 Codex 时的 Codex 模型）不会出现在搜索结果里 |
+| `minAppVersion` 合适 | ✓（2026-12-10 改）：提到 1.15.1，也就是实际测过的版本，也是当前 Obsidian 正式版。声明式设置 API 需要 1.13 以上，原来写的 1.11.4 已经不够了 |
 | 平台 | ⚠：只在 macOS 上测过。Windows 和 Linux 应该能用（agent 路线对 Windows 的路径做了处理），但没测过，README 里写明了 |
 | 三个 agent 的总结都真实可用 | ✓：Codex、Antigravity 和 Claude Code 都在测试 vault 里真实跑通过。Claude Code 那次（2026-12-10）用的是 Max 订阅，22 秒写好《Attention Is All You Need》的总结和 8 个关键词，临时文件夹删干净了，也没有留下会话记录。只有直接用 Claude API key 这条路还没真实跑过（要按次付费） |
 | README 有演示 | ✓：`docs/demo.gif`（40 秒，0.9 MB） |
-| 仓库公开，或者走"私有源码" | ✗：现在是私有仓库。见第 3 节决定 1 |
+| 仓库公开，或者走"私有源码" | ✓（2026-12-10 公开）：见第 3 节决定 1 |
+| 目录截图 | ✓（2026-12-10）：`docs/screenshots/` 里 4 张 1200×800 的 PNG，每张不到 0.4 MB：暗色阅读和引用预览、从链接导入、高亮和手写、论文笔记和 graph view。都只截了 Obsidian 窗口，内容来自测试 vault |
 
 ## 3. 需要你决定的
 
@@ -81,7 +82,11 @@
 - 本地 agent 路线（Claude Code、Codex、Antigravity）保留；没装 agent，或者在设置里选了 API key 时，用 Claude API key。
 - iPad 专用的文字和 iOS 专用的 CSS 删掉了，iPad 验证清单也删了。触摸、手写笔和双指缩放的代码保留，桌面的触摸屏和数位板也用得上。
 
-### 决定 1：源码公开还是私有
+### 决定 1：源码公开还是私有（已定：公开，2026-12-10）
+
+你选了公开这个仓库，历史保持原样。公开前查过：所有提交的作者和提交者邮箱都是 GitHub 的 noreply 地址；仓库里唯一像密钥的字符串是测试用的假 key；决策日志里的本机绝对路径改成了仓库内的相对路径。设计文档里还留着原来的 vault 路径，作为历史记录保留。
+
+当时的两个方案：
 
 | 方案 | 做法 |
 |---|---|
@@ -97,10 +102,10 @@
 
 按顺序：
 
-1. 确定 `minAppVersion`。
-2. （建议）设置页接入 `getSettingDefinitions()`，消掉最后一条 lint 警告。
-3. 按决定 1 处理仓库。
-4. 准备桌面截图，1200×800：暗色阅读、悬停预览、高亮和手写、论文笔记和 graph view。只做桌面版，不需要手机截图。
+1. ✓ 确定 `minAppVersion`（1.15.1）。
+2. ✓ 设置页接入 `getSettingDefinitions()`，lint 没有警告了。
+3. ✓ 按决定 1 处理仓库（已公开）。
+4. ✓ 准备桌面截图，1200×800：见 `docs/screenshots/`。只做桌面版，不需要手机截图。
 5. 发 `1.0.0`（见第 5 节），然后到 community.obsidian.md 提交。
 6. 看自动审核的结果，有 Error 就修，然后发 `1.0.1`。
 7. 在 Edit listing 里填好图标、描述、分类、付费类型和截图，然后 Publish。
@@ -159,3 +164,4 @@ git push origin main --follow-tags
   - Semantic Scholar 不带 key 时限流比较严。
   - arXiv 要求每 3 秒最多 1 个请求，导入时已经遵守。
   - 这些服务改接口时，引用解析和导入会受影响。失败时插件会提示，不会写坏笔记。
+  - 从链接导入靠的是网页里的 `citation_*` 元数据和 PDF 链接。网站改版，或者加上人机验证（OpenReview 现在就是这样，所以插件对它单独提示），导入就会失败。
