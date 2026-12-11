@@ -75,6 +75,8 @@ export const S = {
   toolbarHighlighter: "Highlighter (freehand)",
   toolbarEraser: "Eraser",
   toolbarLaser: "Laser pointer",
+  toolbarSummary: "Generate AI summary",
+  toolbarSummaryBusy: "Writing the AI summary…",
   inkThin: "Thin",
   inkMedium: "Medium",
   inkThick: "Thick",

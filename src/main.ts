@@ -11,6 +11,7 @@ import { extractPaperText } from "./ai/paperText";
 import { runProcess } from "./ai/process";
 import { AGENTS } from "./ai/registry";
 import type { PaperSummary } from "./ai/summary";
+import { SummaryRuns } from "./ai/summaryRuns";
 import { pdfForKey, pdfLink, registerAnnotationsBlock } from "./annotations/codeBlock";
 import { PaperStores } from "./store/paperStores";
 import { obsidianVaultIO } from "./store/vaultIO";
@@ -60,6 +61,8 @@ export default class PaperPlusPlugin extends Plugin {
   readonly importer = new PaperImporter(this);
   /** JS built-ins our pdf.js needs that this runtime lacks; non-empty disables the reader. */
   missingFeatures: string[] = [];
+  /** Papers whose summary is being written (one run each); their PDF toolbars show it. */
+  readonly summaryRuns = new SummaryRuns(() => this.refreshSummaryButtons());
 
   async onload(): Promise<void> {
     this.settings = mergeSettings(await this.loadData());
@@ -109,7 +112,7 @@ export default class PaperPlusPlugin extends Plugin {
       checkCallback: (checking) => {
         const target = this.paperNoteTarget();
         if (!target) return false;
-        if (!checking) void target.note().then((note) => this.generateSummary(note));
+        if (!checking) void this.summarize(target);
         return true;
       },
     });
@@ -343,10 +346,20 @@ export default class PaperPlusPlugin extends Plugin {
     const key = file?.extension === "md" ? paperNoteKey(this.app.metadataCache.getFileCache(file)?.frontmatter) : null;
     if (file && key) return { key, note: () => Promise.resolve(file) };
     const view = this.app.workspace.getActiveViewOfType(PaperView);
-    const viewKey = view?.annotations?.paperKey;
-    const pdf = view?.file;
+    return view ? this.viewNoteTarget(view) : null;
+  }
+
+  /** The note of the paper open in this PDF view (created when first needed); null until the view knows its paper. */
+  viewNoteTarget(view: PaperView): { key: string; note: () => Promise<TFile> } | null {
+    const viewKey = view.annotations?.paperKey;
+    const pdf = view.file;
     if (!pdf || !viewKey) return null;
     return { key: viewKey, note: () => ensurePaperNote(this.app, this.settings, viewKey, pdf, pdf.basename) };
+  }
+
+  /** Generate summary for the command's or a PDF toolbar's paper; does nothing while that paper's summary is running. */
+  summarize(target: { key: string; note: () => Promise<TFile> }): Promise<boolean> {
+    return this.summaryRuns.run(target.key, () => target.note().then((note) => this.generateSummary(note)));
   }
 
   private async refreshReferences(target: { key: string; note: () => Promise<TFile> }): Promise<void> {
@@ -635,6 +648,13 @@ export default class PaperPlusPlugin extends Plugin {
   refreshDarkMode(): void {
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
       if (leaf.view instanceof PaperView) leaf.view.dark.refresh();
+    }
+  }
+
+  /** Show on each open PDF's toolbar whether its paper's summary is running. */
+  private refreshSummaryButtons(): void {
+    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
+      if (leaf.view instanceof PaperView) leaf.view.toolbar.updateSummaryButton();
     }
   }
 

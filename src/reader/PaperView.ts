@@ -223,6 +223,7 @@ export class PaperView extends FileView {
     if (isAnnotatedCopy(file.path)) return;
     try {
       await this.annotations?.open(doc, file);
+      this.toolbar.updateSummaryButton(); // the paper key is known now
       const key = this.annotations?.paperKey;
       if (key && this.file === file) await this.ink?.open(key, file.path);
     } catch (e) {

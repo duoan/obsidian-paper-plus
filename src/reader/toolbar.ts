@@ -1,4 +1,5 @@
 import type { PDFDocumentProxy } from "pdfjs-dist";
+import { summaryButtonState } from "../ai/summaryRuns";
 import type { ActiveTool } from "../ink/input";
 import type { InkTool } from "../ink/model";
 import { S } from "../strings";
@@ -11,12 +12,13 @@ interface FindMatchesCount {
   total: number;
 }
 
-/** Reader toolbar: history, page number, zoom, search, outline, dark pages. */
+/** Reader toolbar: history, page number, zoom, search, outline, dark pages, ink, AI summary. */
 export class Toolbar {
   readonly el: HTMLDivElement;
   readonly darkButton: HTMLButtonElement;
   readonly noteButton: HTMLButtonElement;
   readonly inkButtons: Record<ActiveTool, HTMLButtonElement>;
+  readonly summaryButton: HTMLButtonElement;
   private readonly inkBar: HTMLDivElement;
 
   private readonly backButton: HTMLButtonElement;
@@ -77,6 +79,13 @@ export class Toolbar {
       eraser: inkButton("eraser", "eraser", S.toolbarEraser),
       laser: inkButton("laser", "pp-laser-pointer", S.toolbarLaser),
     };
+
+    // Exactly what the Generate summary command does for this view's PDF, whichever tab is active.
+    const ai = this.el.createDiv({ cls: "pp-toolbar-group" });
+    this.summaryButton = this.button(ai, "brain", S.toolbarSummary, () => {
+      const target = view.plugin.viewNoteTarget(view);
+      if (target) void view.plugin.summarize(target);
+    });
     this.inkBar = parent.createDiv({ cls: "pp-inkbar" });
 
     this.searchBar = parent.createDiv({ cls: "pp-searchbar" });
@@ -99,6 +108,7 @@ export class Toolbar {
       if (matchesCount) this.showCount(matchesCount);
     });
     this.refresh();
+    this.updateSummaryButton();
   }
 
   /** Called when a document finishes loading (or is closed, with null). */
@@ -109,6 +119,7 @@ export class Toolbar {
     this.outlineEl.empty();
     if (this.body.hasClass("has-outline")) void this.loadOutline();
     this.refresh();
+    this.updateSummaryButton();
   }
 
   /** Show whether this paper uses theme colours or its original colours. */
@@ -116,6 +127,14 @@ export class Toolbar {
     const original = this.view.isOriginalColors();
     this.darkButton.setAttribute("aria-label", original ? S.pageColorsOriginal : S.pageColorsTheme);
     this.darkButton.toggleClass("is-active", original);
+  }
+
+  /** Off until this PDF's paper is known (as the Generate summary command is); busy while its summary is running. */
+  updateSummaryButton(): void {
+    const state = summaryButtonState(this.view.annotations?.paperKey, this.view.plugin.summaryRuns);
+    this.summaryButton.disabled = state !== "ready";
+    this.summaryButton.toggleClass("is-loading", state === "busy");
+    this.summaryButton.setAttribute("aria-label", state === "busy" ? S.toolbarSummaryBusy : S.toolbarSummary);
   }
 
   updateNoteTool(active: boolean): void {
