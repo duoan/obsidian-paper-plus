@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { PDFJS_GLOBALS, withGlobalRestored } from "../src/util/global";
+import { PDFJS_GLOBALS, takeGlobals, withGlobalRestored } from "../src/util/global";
 
 test("restores existing value", () => {
   const g: Record<string, unknown> = { pdfjsLib: "obsidian" };
@@ -43,4 +43,22 @@ test("restores several globals at once (pdf.js also writes pdfjsViewer and _pdfj
     g._pdfjsTestingUtils = {};
   }, g);
   expect(g).toEqual({ pdfjsLib: "obsidian", pdfjsViewer: "obsidian-viewer" });
+});
+
+test("takeGlobals clears the names now and returns what puts them back later (pdf.js evaluated by static imports in between)", () => {
+  const g: Record<string, unknown> = {};
+  const theirs = { version: "5.3.34" };
+  Object.defineProperty(g, "pdfjsLib", { get: () => theirs, set: () => {}, configurable: true, enumerable: true });
+  g.pdfjsViewer = "obsidian-viewer";
+  const restore = takeGlobals(PDFJS_GLOBALS, g);
+  expect("pdfjsLib" in g || "pdfjsViewer" in g).toBe(false);
+  g.pdfjsLib = "ours";
+  g.pdfjsViewer = "ours";
+  g._pdfjsTestingUtils = {};
+  expect(g.pdfjsLib).toBe("ours");
+  restore();
+  expect(g.pdfjsLib).toBe(theirs);
+  expect(typeof Object.getOwnPropertyDescriptor(g, "pdfjsLib")?.get).toBe("function");
+  expect(g.pdfjsViewer).toBe("obsidian-viewer");
+  expect("_pdfjsTestingUtils" in g).toBe(false);
 });

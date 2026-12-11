@@ -22,6 +22,25 @@ const rawPlugin = {
   },
 };
 
+// Obsidian's guidelines ask plugins to load Node's modules with a dynamic import(), but Obsidian's renderer can only
+// require() them: a native import("fs") fails to resolve. So an import() of a Node module is bundled as a small module
+// whose require() runs when the import() does. Every other import() stays native (pdf.js loads its worker that way).
+const nodeImportPlugin = {
+  name: "node-import",
+  setup(build) {
+    const builtins = new Set(builtinModules);
+    build.onResolve({ filter: /^[a-z_:/]+$/ }, (args) =>
+      args.kind === "dynamic-import" && builtins.has(args.path.replace(/^node:/, ""))
+        ? { path: args.path, namespace: "node-import" }
+        : undefined,
+    );
+    build.onLoad({ filter: /.*/, namespace: "node-import" }, (args) => ({
+      contents: `module.exports = require(${JSON.stringify(args.path)});`,
+      loader: "js",
+    }));
+  },
+};
+
 const context = await esbuild.context({
   entryPoints: ["src/main.ts"],
   bundle: true,
@@ -34,7 +53,7 @@ const context = await esbuild.context({
   treeShaking: true,
   minify: prod,
   define: { "process.env.NODE_ENV": JSON.stringify(prod ? "production" : "development") },
-  plugins: [rawPlugin],
+  plugins: [rawPlugin, nodeImportPlugin],
   outfile: "main.js",
   banner: { js: "/*! Paper+ (MIT). Bundles third-party code, including pdf.js (Apache-2.0); their licenses are at the end of this file. */" },
   metafile: prod,

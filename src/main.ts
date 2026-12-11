@@ -40,6 +40,7 @@ import { UnsupportedPaperView } from "./reader/UnsupportedView";
 import { missingPdfjsFeatures, staleLeaves } from "./reader/viewHelpers";
 import { PaperView, VIEW_TYPE } from "./reader/PaperView";
 import { getPdfjs, type PdfjsBundle } from "./reader/pdfjs";
+import { loadNodeModules, type NodeModules } from "./ai/node";
 import { installOpenRedirect, openWithDefaultViewer } from "./reader/redirect";
 import { mergeSettings, type PaperPlusSettings } from "./settings";
 import { PaperPlusSettingTab } from "./settingsTab";
@@ -63,8 +64,11 @@ export default class PaperPlusPlugin extends Plugin {
   missingFeatures: string[] = [];
   /** Papers whose summary is being written (one run each); their PDF toolbars show it. */
   readonly summaryRuns = new SummaryRuns(() => this.refreshSummaryButtons());
+  /** Node's fs, os, path and child_process, for running local agents; loaded first thing in onload. */
+  private node!: NodeModules;
 
   async onload(): Promise<void> {
+    this.node = await loadNodeModules();
     this.settings = mergeSettings(await this.loadData());
     this.deviceId = getDeviceId(this.app, platformLabel(Platform));
     this.addSettingTab(new PaperPlusSettingTab(this.app, this));
@@ -571,8 +575,7 @@ export default class PaperPlusPlugin extends Plugin {
 
   /** An agent's program on this computer (its settings path, else the usual install places); null when absent. */
   findAgent(id: AgentId): string | null {
-    const fs = require("fs") as typeof import("fs");
-    const os = require("os") as typeof import("os");
+    const { fs, os } = this.node;
     return findAgent(AGENTS[id], this.settings.agentPaths[id], os.homedir(), (p) => fs.existsSync(p), process.platform);
   }
 
@@ -595,10 +598,8 @@ export default class PaperPlusPlugin extends Plugin {
     paper: { pdf: ArrayBuffer; pages?: number; text: () => Promise<string> },
     knownConcepts: string[],
   ): Promise<PaperSummary> {
-    const fs = require("fs") as typeof import("fs");
-    const os = require("os") as typeof import("os");
-    const path = require("path") as typeof import("path");
-    const { spawn } = require("child_process") as typeof import("child_process");
+    const { fs, os, path } = this.node;
+    const { spawn } = this.node.childProcess;
     const env = agentEnv(process.env, bin, process.platform);
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "paper-plus-"));
     const host: AgentHost = {

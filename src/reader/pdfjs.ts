@@ -1,5 +1,5 @@
 import workerSrc from "pdfjs-dist/build/pdf.worker.min.mjs?raw";
-import { PDFJS_GLOBALS, withGlobalRestored } from "../util/global";
+import { lib, viewer } from "./pdfjsBundle";
 
 export interface PdfjsBundle {
   lib: typeof import("pdfjs-dist");
@@ -8,20 +8,11 @@ export interface PdfjsBundle {
 
 let bundle: PdfjsBundle | null = null;
 
-/**
- * Lazily evaluate our own copy of pdf.js. pdf.mjs assigns `globalThis.pdfjsLib` (and
- * `_pdfjsTestingUtils`), pdf_viewer.mjs reads `pdfjsLib` and assigns `pdfjsViewer`, and
- * Obsidian's built-in viewer uses the same names. So both are required — not imported, which
- * would be hoisted — inside withGlobalRestored, in this order.
- */
+/** Our copy of pdf.js (evaluated when the plugin loads, see pdfjsBundle.ts); its worker starts on first use. */
 export function getPdfjs(): PdfjsBundle {
   if (bundle) return bundle;
-  bundle = withGlobalRestored(PDFJS_GLOBALS, () => {
-    const lib = require("pdfjs-dist") as PdfjsBundle["lib"];
-    const viewer = require("pdfjs-dist/web/pdf_viewer.mjs") as PdfjsBundle["viewer"];
-    return { lib, viewer };
-  });
-  setUpWorker(bundle.lib);
+  bundle = { lib, viewer };
+  setUpWorker(lib);
   return bundle;
 }
 

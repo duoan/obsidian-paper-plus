@@ -15,6 +15,22 @@ export function withGlobalRestored<T>(
   load: () => T,
   g: Record<string, unknown> = window as unknown as Record<string, unknown>,
 ): T {
+  const restore = takeGlobals(keys, g);
+  try {
+    return load();
+  } finally {
+    restore();
+  }
+}
+
+/**
+ * The two halves of withGlobalRestored, for code that loads between them by static imports: replace each `g[key]`
+ * by a plain writable slot now, and return the function that puts every original property back as it was.
+ */
+export function takeGlobals(
+  keys: string | string[],
+  g: Record<string, unknown> = window as unknown as Record<string, unknown>,
+): () => void {
   const originals = new Map<string, PropertyDescriptor | undefined>();
   for (const key of typeof keys === "string" ? [keys] : keys) {
     const original = Object.getOwnPropertyDescriptor(g, key);
@@ -22,12 +38,10 @@ export function withGlobalRestored<T>(
     originals.set(key, original);
     delete g[key];
   }
-  try {
-    return load();
-  } finally {
+  return () => {
     for (const [key, original] of originals) {
       if (original) Object.defineProperty(g, key, original);
       else delete g[key];
     }
-  }
+  };
 }
