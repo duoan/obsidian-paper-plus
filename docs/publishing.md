@@ -51,12 +51,13 @@
 | 要求 | 结果 |
 |---|---|
 | id `paper-plus` 和名字没被占用 | ✓（2026-12-10 的目录里没有重名） |
-| 显示名改成 `Paper+` | ✓（2026-12-10 按你的决定改）：manifest 的 `name`、界面文字和 README 都改了，id 仍是 `paper-plus`（上架后 id 不能改）。名字合规（不含 Obsidian、不含 Plugin），11,493 个已上架插件里没有叫 Paper+ 的。随 1.0.1 发布 |
+| 显示名改成 `Paper+` | ✓（2026-12-10 按你的决定改）：manifest 的 `name`、界面文字和 README 都改了，id 仍是 `paper-plus`（上架后 id 不能改）。名字合规（不含 Obsidian、不含 Plugin），11,493 个已上架插件里没有叫 Paper+ 的。随 1.0.1 发布。⚠ 预览扫描对此给出 Warning：manifest 的名字（Paper+）和目录条目现有的名字（Paper Plus）不一致。条目名是 1.0.0 提交时定下的，Edit listing 里没有改名的地方，文档也没写怎么改；可能发 1.0.1 后条目名会跟着 manifest 更新，不然就要在 Discord `#community-directory` 请管理员改，或者删掉草稿重新提交（条目还是草稿，0 下载） |
 | id、名字、描述的格式 | ✓：描述 185 字符，以动词开头，以句号结尾，没有 emoji |
 | `LICENSE` | ✓：GitHub 的 license API 识别为 MIT |
 | 遵守打包进来的代码的许可证 | ✓：`THIRD_PARTY_NOTICES.md` 列出所有包，许可证全文附在 `main.js` 末尾 |
 | 没有 `fundingUrl` | ✓（不接受赞助就不要写这个字段） |
-| 官方 ESLint 插件 | ✓：已经用的是最新版 0.6.0（2026-11-14 发布），没有错误，也没有警告 |
+| 官方 ESLint 插件 | ✓：已经用的是最新版 0.6.0（2026-11-14 发布），没有错误，也没有警告。目录扫描用的规则比本地 0.6.0 严：1.0.0 审核报了 1 个 Error（`click.ts` 直接写 `element.style`，连清空也不行，改用 `setCssStyles`）和 8 个 Warning（`require()`，改成 import 和 `import()`）。2026-12-11 对 c2fc73c 的预览扫描：源代码部分已经没有任何问题 |
+| 行为（Behavior）扫描 | ⚠：只在发版审核里跑，预览扫描不跑。1.0.0 有 2 个 Warning：用 `fs` 直接访问文件系统、用 `child_process` 执行命令。两个都来自 agent 路线（用本机的 Claude Code、Codex、agy 写总结），不改功能就去不掉；另外打包进来的 pdf.js 里也有 `getBuiltinModule("fs")`。还有 2 个 Recommendation：枚举 vault 文件（论文索引）、读写剪贴板（复制标注）。都不影响上架 |
 | 不用 `innerHTML`、不打调试日志、不用全局 `app`、没有默认快捷键、命令 id 不带插件 id | ✓ |
 | **构建可复现（Build verification）** | ✓：本机连续构建两次，加上从干净 clone 执行 `npm ci && npm run build`，三次得到的 `main.js` 完全相同 |
 | `npm run build` 就是生产构建 | ✓：类型检查，然后 esbuild production，然后生成 CSS |
