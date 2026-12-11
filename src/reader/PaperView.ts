@@ -20,9 +20,13 @@ import { InkController } from "../ink/controller";
 import { InkTools } from "../ink/input";
 import { midpoint, pinchPair, pinchScale, type TouchPair } from "./pinch";
 import { isAnnotatedCopy } from "../export/name";
+import { PageInit } from "./pageInit";
 
 export { VIEW_TYPE };
 
+
+/** How long closing a paper waits for pdf.js to finish fetching its pages (normally a few milliseconds). */
+const PAGE_INIT_WAIT_MS = 2000;
 
 export class PaperView extends FileView {
   pdfDocument: PDFDocumentProxy | null = null;
@@ -51,6 +55,7 @@ export class PaperView extends FileView {
   private ready = false;
   private readyCallbacks: (() => void)[] = [];
   private pendingPage: number | null = null;
+  private readonly pageInit = new PageInit();
 
   constructor(leaf: WorkspaceLeaf, readonly plugin: PaperPlusPlugin) {
     super(leaf);
@@ -91,6 +96,8 @@ export class PaperView extends FileView {
     this.linkService.setViewer(this.pdfViewer);
     body.appendChild(this.container);
     this.eventBus.on("pagesinit", this.onPagesInit);
+    this.eventBus.on("pagerendered", this.onPageRendered);
+    this.eventBus.on("pagesloaded", this.onPagesLoaded);
     // Saved with the layout (getState), so a restart or tab history returns to the same page.
     this.eventBus.on("pagechanging", () => this.app.workspace.requestSaveLayout());
     this.toolbar = new Toolbar(this, toolbarHost, body, outlineEl);
@@ -250,8 +257,9 @@ export class PaperView extends FileView {
     try {
       doc = await task.promise;
     } catch (e) {
+      if (token !== this.loadToken) return; // closed or replaced while loading, which cancels the load
       console.error("Paper+: could not open", file.path, e);
-      if (token === this.loadToken) this.showMessage(S.pdfLoadFailed);
+      this.showMessage(S.pdfLoadFailed);
       return;
     }
     if (token !== this.loadToken) {
@@ -261,6 +269,8 @@ export class PaperView extends FileView {
     this.pdfDocument = doc;
     this.dark.refresh(); // the per-paper "original colours" choice depends on the file
     this.pdfViewer.setDocument(doc);
+    this.pageInit.loading();
+    void this.pagesPromise()?.catch(() => undefined); // pdf.js itself logs why a document fails to open
     this.linkService.setDocument(doc, null);
     this.citations?.reset(doc);
     void this.openPaperData(doc, file);
@@ -268,6 +278,9 @@ export class PaperView extends FileView {
 
   async onUnloadFile(_file: TFile): Promise<void> {
     this.loadToken++;
+    // Destroying the document while pdf.js fetches its pages makes pdf.js log an error per page; it takes ms.
+    await this.pageInit.settle(() => this.pagesPromise(), PAGE_INIT_WAIT_MS);
+    this.pageInit.cleared();
     this.ready = false;
     this.pendingPage = null;
     this.pdfViewer.setDocument(null);
@@ -285,6 +298,8 @@ export class PaperView extends FileView {
 
   async onClose(): Promise<void> {
     this.eventBus.off("pagesinit", this.onPagesInit);
+    this.eventBus.off("pagerendered", this.onPageRendered);
+    this.eventBus.off("pagesloaded", this.onPagesLoaded);
     await super.onClose();
   }
 
@@ -393,7 +408,17 @@ export class PaperView extends FileView {
     else this.readyCallbacks.push(cb);
   }
 
+  /** Resolves once pdf.js has fetched every page of the shown document; rejects if the document fails to open. */
+  private pagesPromise(): Promise<void> | null {
+    return this.pdfViewer.pagesPromise as Promise<void> | null;
+  }
+
+  private readonly onPageRendered = (): void => this.pageInit.pageRendered();
+  private readonly onPagesLoaded = (): void => this.pageInit.pagesLoaded();
+
   private readonly onPagesInit = (): void => {
+    // pdf.js now fetches every page: at once if the viewer is hidden, else after the first page renders.
+    this.pageInit.started(activeDocument.visibilityState === "hidden" || !this.container.offsetParent);
     this.pdfViewer.currentScaleValue = "page-width";
     this.ready = true;
     this.toolbar.documentChanged(this.pdfDocument);
