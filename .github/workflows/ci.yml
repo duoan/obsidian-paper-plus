@@ -25,3 +25,21 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+
+  # Obsidian desktop also runs on Windows and macOS: run the unit tests there too (paths, line endings).
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
