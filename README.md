@@ -38,6 +38,7 @@ An Obsidian plugin for reading academic papers. It has its own PDF reader built 
   4. A Google Scholar search, if nothing else matches.
 - To jump to the reference list instead, choose that under **Clicking a citation** in settings. Cmd/Ctrl-click always does the other one; after a jump, the toolbar's Back button returns you to where you were reading.
 - Figure, section, equation and appendix links jump as usual, including ones that come after the reference list.
+- In a PDF without links (some publishers' and printed PDFs), Paper+ reads the reference list from the page text and turns the citations it finds into links: numbered ones like `[12]` or `[3, 7–9]`, and author-year ones like `(Gehring et al., 2016)`, `Wu et al. (2016a, 2016b)` or `(Hochreiter & Schmidhuber, 1997)`. They work like any other citation link. A citation becomes a link only when it matches an entry of the list.
 - Resting the mouse on a link inside the paper (a citation, or a link to a table, figure, equation or section) shows the page where it goes, at the reader's zoom and colors, in a small window you can scroll, much like Zotero. While it's open the link is shaded and the window points at it. Moving onto the window keeps it open; moving away, clicking anywhere or scrolling the paper closes it. Your own highlights and ink aren't drawn in it. Turn it off under **Preview links on hover**.
 
 ### Annotations
@@ -158,7 +159,7 @@ All of these show up in Obsidian's settings search.
 
 ## Known limitations
 
-- Citation detection needs the PDF's internal links. LaTeX papers built with `hyperref` have them, as do most arXiv PDFs. Scanned PDFs, and PDFs without links, behave like a plain reader.
+- Citations work best with the PDF's internal links, which LaTeX papers built with `hyperref` and most arXiv PDFs have. Without them, Paper+ finds numbered and author-year citations in the text; other styles (`[BMR+20]`, superscript numbers) stay plain text. Scanned PDFs behave like a plain reader.
 - No OCR for scanned PDFs.
 
 ## Development
@@ -193,7 +194,7 @@ obsidian vault=PaperPlusTest open path=Papers/pdf/1706.03762.pdf
 |---|---|
 | `src/reader/` | `PaperView` (a `FileView` around pdf.js's `PDFViewer`), toolbar, history, opening redirect |
 | `src/theme/` | Dark pages: pixel recoloring that skips image regions |
-| `src/citations/` | Citation detection, reference-entry extraction, resolving to URLs, click handling |
+| `src/citations/` | Citation detection, reference-entry extraction, resolving to URLs, click handling, links for citations in PDFs without them |
 | `src/net/` | HTTP over Obsidian's `requestUrl` |
 | `src/store/` | Per-device record logs: merge (newest wins, deletion markers), vault I/O, shared per-kind stores, device id, paper keys |
 | `src/annotations/` | Annotation model, markdown codec, page layer, selection bar, editor, undo history, note block |

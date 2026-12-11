@@ -160,7 +160,7 @@ git push origin main --follow-tags
 ## 8. 风险
 
 - **体积**：`main.js` 约 3.5 MB，主要是 pdf.js。在桌面上加载很快，但下载和更新比一般插件大。
-- **Windows 和 Linux 没测过**：有人报问题时，需要在那两个平台上复现。
+- **Windows 和 Linux 没在 Obsidian 里测过**：单元测试从 2026-12-11 起在 CI 里跑 Linux、Windows、macOS 三个平台，但真实的界面只在 macOS 上试过。有人报问题时，需要在那两个平台上复现。
 - **Claude 模型**：默认模型 id 写在设置里。Anthropic 下线这个模型后，用户要手动改，或者等插件更新默认值。
 - **本地 agent 路线**：
   - **订阅额度**：用户的 agent 如果登录的是订阅（Claude Pro/Max、ChatGPT、Google），这个插件就是让第三方工具使用订阅额度。Anthropic 对第三方产品使用 claude.ai 登录有限制：Agent SDK 文档写过，未经批准，第三方开发者不能在自己的产品里提供 claude.ai 登录或它的额度。OpenAI 和 Google 的条款也要各查一遍，确认是否适用于"运行用户自己装的 agent"。
@@ -170,3 +170,13 @@ git push origin main --follow-tags
   - arXiv 要求每 3 秒最多 1 个请求，导入时已经遵守。
   - 这些服务改接口时，引用解析和导入会受影响。失败时插件会提示，不会写坏笔记。
   - 从链接导入靠的是网页里的 `citation_*` 元数据和 PDF 链接。网站改版，或者加上人机验证（OpenReview 现在就是这样，所以插件对它单独提示），导入就会失败。
+
+## 9. 下一版：main 上还没发布的改动
+
+1.0.1 之后提交到 main、还没发版的：
+
+- **修复**：快速切换论文时，控制台不再出现 pdf.js 的报错（`Unable to initialize viewer`、`Transport destroyed`）。
+- **新功能**：没有内部链接的 PDF（如 Segment Anything、部分出版社或打印出来的 PDF），也能点引用了。插件从页面文字里读出参考文献列表，把 `[12]` 和 `(Gehring et al., 2016)` 这类引用变成链接，点击、⌘ 点击、悬停预览都和普通引用一样。有内部链接的 PDF 不受影响。
+- **CI**：单元测试也在 Windows 和 macOS 上跑。
+
+有新功能，所以下一版按语义化版本应该是 `1.1.0`。打标签和发布前要你点头。
