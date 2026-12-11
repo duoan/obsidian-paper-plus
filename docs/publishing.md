@@ -59,6 +59,7 @@
 | 官方 ESLint 插件 | ✓：已经用的是最新版 0.6.0（2026-11-14 发布），没有错误，也没有警告。目录扫描用的规则比本地 0.6.0 严：1.0.0 审核报了 1 个 Error（`click.ts` 直接写 `element.style`，连清空也不行，改用 `setCssStyles`）和 8 个 Warning（`require()`，改成 import 和 `import()`）。2026-12-11 对标签 1.0.1 的预览扫描：Completed，只有一项 Dependencies Pass，没有 Error、Warning |
 | 行为（Behavior）扫描 | ⚠（保留，2026-12-11 决定）：只在发版审核里跑，预览扫描不跑。1.0.1 的发版审核和 1.0.0 一样，有 2 个 Warning：用 `fs` 直接访问文件系统、用 `child_process` 执行命令。两个都来自 agent 路线（用本机的 Claude Code、Codex、agy 写总结），README 的 Privacy 节都写明了；去掉它们就得去掉这个功能，你选择保留。另有 2 个 Recommendation：枚举 vault 文件（论文索引）、读写剪贴板（复制标注）。都不影响上架 |
 | **1.0.1 发版审核**（2026-12-11） | ✓ Completed：Releases（main.js、styles.css 的 artifact attestation 都验证通过）、Dependencies、Build verification（main.js 逐字节复现）都是 Pass；Manifest 和 Source code 没有任何问题；只剩上面那 2 个 Behavior Warning |
+| **目录条目公开** | ✓（2026-12-11 你点了 Publish）：https://community.obsidian.md/plugins/paper-plus 。README 的安装说明改成从 Obsidian 的社区插件里装 |
 | 不用 `innerHTML`、不打调试日志、不用全局 `app`、没有默认快捷键、命令 id 不带插件 id | ✓ |
 | **构建可复现（Build verification）** | ✓：本机连续构建两次，加上从干净 clone 执行 `npm ci && npm run build`，三次得到的 `main.js` 完全相同 |
 | `npm run build` 就是生产构建 | ✓：类型检查，然后 esbuild production，然后生成 CSS |

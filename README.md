@@ -6,6 +6,15 @@ An Obsidian plugin for reading academic papers. It has its own PDF reader built 
 
 *Resting on a citation and on a figure link, highlighting a sentence, circling a phrase with the pen, the laser pointer, and showing the page in its original colors and back.*
 
+<p>
+<img src="docs/screenshots/01-dark-citation-preview.png" width="49%" alt="A paper in dark mode, with the preview of a cited paper">
+<img src="docs/screenshots/02-import-from-link.png" width="49%" alt="Importing a paper from a link to its page">
+<img src="docs/screenshots/03-highlights-and-ink.png" width="49%" alt="Highlights, an underline, highlighter and pen strokes on a page">
+<img src="docs/screenshots/04-paper-note-and-graph.png" width="49%" alt="A paper note with its AI summary, beside the graph of papers and concepts">
+</p>
+
+**Install it from Obsidian:** Settings → Community plugins → Browse, search for **Paper+**. It's also on its [page in the community directory](https://community.obsidian.md/plugins/paper-plus).
+
 ## Features
 
 ### Reader
@@ -130,7 +139,12 @@ Everything except AI summaries works without an account or payment. Generate sum
 
 ## Installing
 
-Paper+ needs the Obsidian desktop app, version 1.15.1 or later. It isn't in the community plugin list yet. To install it by hand, download `main.js`, `manifest.json` and `styles.css` from a release and put them in `<vault>/.obsidian/plugins/paper-plus/`, then turn on Paper+ under Settings → Community plugins. With the [BRAT](https://github.com/TfTHacker/obsidian42-brat) plugin you can instead add the repository and get updates automatically.
+Paper+ needs the Obsidian desktop app, version 1.15.1 or later.
+
+- **From Obsidian:** open Settings → Community plugins, turn off Restricted mode if it's on, choose Browse, and search for **Paper+**. Install it, then enable it. The Install button on its [page in the community directory](https://community.obsidian.md/plugins/paper-plus) does the same.
+- **By hand:** download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/duoan/obsidian-paper-plus/releases/latest) and put them in `<vault>/.obsidian/plugins/paper-plus/`, then turn on Paper+ under Settings → Community plugins.
+
+Each release's files carry signed build provenance: `gh attestation verify main.js --repo duoan/obsidian-paper-plus` checks that a downloaded `main.js` was built by this repository's release workflow.
 
 ## Settings
 
