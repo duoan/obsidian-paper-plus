@@ -19,6 +19,8 @@ export interface PdfSource {
 }
 
 export interface ImportResult {
+  /** The paper's key (its note's pp-key). */
+  key: string;
   note: TFile;
   pdf: TFile | null;
   created: boolean;
@@ -80,7 +82,7 @@ export class PaperImporter {
       created = true;
     }
     await relinkVault(app, ids, note);
-    return { note, pdf, created, meta, ...extra };
+    return { key, note, pdf, created, meta, ...extra };
   }
 
   /**

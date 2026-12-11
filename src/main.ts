@@ -333,7 +333,10 @@ export default class PaperPlusPlugin extends Plugin {
       const problems = !!result.pdfProblem || !!result.referencesLater;
       finish(message.filter(Boolean).join(" "), problems ? 15000 : 5000);
       await this.app.workspace.getLeaf("tab").openFile(result.note);
-      if (this.settings.summarizeOnImport && result.pdf) await this.generateSummary(result.note, { onlyIfPending: true });
+      if (this.settings.summarizeOnImport && result.pdf) {
+        // Through summaryRuns, like the command and the toolbar button: one run per paper, shown on its toolbar.
+        await this.summaryRuns.run(result.key, () => this.generateSummary(result.note, { onlyIfPending: true }));
+      }
     } catch (e) {
       const message = e instanceof ImportError ? e.message : S.importFailed(input, e instanceof Error ? e.message : String(e));
       finish(message, 15000);
