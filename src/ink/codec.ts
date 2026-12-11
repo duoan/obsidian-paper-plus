@@ -25,7 +25,7 @@ export function encodeInk(records: Stroke[], ctx: { paperKey: string; deviceId: 
     `device: ${ctx.deviceId}`,
     "---",
     "",
-    "Pen strokes written by Paper Plus on one device. Draw and erase them in the PDF.",
+    "Pen strokes written by Paper+ on one device. Draw and erase them in the PDF.",
     "",
     FENCE + "pp-ink",
     ...lines,

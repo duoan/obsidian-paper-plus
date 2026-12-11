@@ -1,6 +1,6 @@
 # Third-party notices
 
-Paper Plus's `main.js` bundles the following packages. Their licenses follow.
+Paper+'s `main.js` bundles the following packages. Their licenses follow.
 
 - @anthropic-ai/sdk 1.19.0 (Apache-2.0)
 - @cantoo/pdf-lib 2.11.1 (MIT)

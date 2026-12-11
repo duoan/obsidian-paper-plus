@@ -66,7 +66,7 @@ export async function exportAnnotatedPdf(
 ): Promise<ExportResult> {
   const doc = await load(pdf);
   const pages = doc.getPages();
-  const author = opts.author ?? "Paper Plus";
+  const author = opts.author ?? "Paper+";
   let written = 0;
   let skipped = 0;
   const place = (pageNumber: number, build: (page: PDFPage) => PDFDict): void => {

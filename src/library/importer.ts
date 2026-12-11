@@ -41,7 +41,7 @@ export class PaperImporter {
   /**
    * Import a paper. `use` imports it for a PDF already in the vault: that PDF is used (no download)
    * and its existing key kept, so its annotations stay attached. `use.pdfSource` is the PDF the user's
-   * link pointed to: saved in place of the free copy Paper Plus would look for.
+   * link pointed to: saved in place of the free copy Paper+ would look for.
    */
   async import(ref: ImportRef, label: string, use: { pdf?: TFile; key?: string; pdfSource?: PdfSource } = {}): Promise<ImportResult> {
     const { app, settings } = this.plugin;
@@ -86,7 +86,7 @@ export class PaperImporter {
   }
 
   /**
-   * The PDF the note already links to, else <pdfFolder>/<title>.pdf (or <key>.pdf, the name Paper Plus used to
+   * The PDF the note already links to, else <pdfFolder>/<title>.pdf (or <key>.pdf, the name Paper+ used to
    * give), else the one from the user's link, else a free copy, downloaded. A PDF of that title that belongs to
    * another paper is left alone.
    */
@@ -131,7 +131,7 @@ export class PaperImporter {
   }
 
   /**
-   * A PDF that still has a made-up name (its key or arXiv id, as Paper Plus used to save PDFs and arXiv names
+   * A PDF that still has a made-up name (its key or arXiv id, as Paper+ used to save PDFs and arXiv names
    * downloads) is renamed to the paper's title, when that name is free. Its annotations follow it: they are
    * kept under the paper's key, not the file name.
    */

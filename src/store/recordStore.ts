@@ -115,7 +115,7 @@ export class RecordStore<T extends LogRecord> {
     try {
       text = await this.io.read(path);
     } catch (e) {
-      console.warn("Paper Plus: could not read", path, e);
+      console.warn("Paper+: could not read", path, e);
       return true;
     }
     if (path === this.ownPath) {
@@ -175,7 +175,7 @@ export class RecordStore<T extends LogRecord> {
     try {
       return await this.io.read(path);
     } catch (e) {
-      console.warn("Paper Plus: skipped a file that could not be read", path, e);
+      console.warn("Paper+: skipped a file that could not be read", path, e);
       return null;
     }
   }
@@ -213,7 +213,7 @@ export class RecordStore<T extends LogRecord> {
       try {
         cb();
       } catch (e) {
-        console.error("Paper Plus: store listener failed", e);
+        console.error("Paper+: store listener failed", e);
       }
     }
   }

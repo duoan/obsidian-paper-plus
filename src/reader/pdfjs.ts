@@ -34,6 +34,6 @@ function setUpWorker(lib: PdfjsBundle["lib"]): void {
   try {
     lib.GlobalWorkerOptions.workerPort = new Worker(url, { type: "module" });
   } catch (e) {
-    console.warn("Paper Plus: PDF worker unavailable, parsing on the main thread", e);
+    console.warn("Paper+: PDF worker unavailable, parsing on the main thread", e);
   }
 }

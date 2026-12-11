@@ -1,4 +1,4 @@
-/** What Paper Plus knows about a paper, from whichever source answered. */
+/** What Paper+ knows about a paper, from whichever source answered. */
 export interface PaperMeta {
   title: string;
   authors: string[];

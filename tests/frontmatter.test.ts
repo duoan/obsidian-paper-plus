@@ -15,7 +15,7 @@ test("frontmatterKey accepts strings and numbers", () => {
   expect(frontmatterKey("")).toBeNull();
 });
 
-test("paperNoteKey ignores Paper Plus data files, which also carry pp-key", () => {
+test("paperNoteKey ignores Paper+ data files, which also carry pp-key", () => {
   expect(paperNoteKey({ "pp-key": "1706.03762", title: "Attention" })).toBe("1706.03762");
   expect(paperNoteKey({ "pp-key": "1706.03762", "pp-data": "annotations" })).toBeNull();
   expect(paperNoteKey(undefined)).toBeNull();

@@ -142,7 +142,7 @@ export class LinkPreview {
       this.place(anchor, href, viewport, target, canvas);
     } catch (e) {
       // A newer hover or a hide cancels the render on purpose.
-      if (generation === this.generation) console.warn("Paper Plus: link preview failed", e);
+      if (generation === this.generation) console.warn("Paper+: link preview failed", e);
     }
   }
 

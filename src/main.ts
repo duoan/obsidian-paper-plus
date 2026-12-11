@@ -71,7 +71,7 @@ export default class PaperPlusPlugin extends Plugin {
     if (process.env.NODE_ENV !== "production") this.debugGetPdfjs = getPdfjs;
 
     this.missingFeatures = missingPdfjsFeatures(window);
-    if (this.missingFeatures.length) console.warn("Paper Plus: reader disabled, this runtime lacks", this.missingFeatures);
+    if (this.missingFeatures.length) console.warn("Paper+: reader disabled, this runtime lacks", this.missingFeatures);
     this.registerView(VIEW_TYPE, (leaf) => (this.missingFeatures.length ? new UnsupportedPaperView(leaf, this.missingFeatures) : new PaperView(leaf, this)));
     installOpenRedirect(this);
     // After the plugin is disabled and re-enabled, its tabs keep a placeholder view; rebuild them.
@@ -83,7 +83,7 @@ export default class PaperPlusPlugin extends Plugin {
         leaf
           .setViewState({ type: "empty" })
           .then(() => leaf.setViewState(state))
-          .catch((e) => console.error("Paper Plus: could not rebuild a tab", e));
+          .catch((e) => console.error("Paper+: could not rebuild a tab", e));
       }
     });
 
@@ -635,7 +635,7 @@ export default class PaperPlusPlugin extends Plugin {
     await this.app.workspace.getLeaf("tab").openFile(note);
   }
 
-  /** checkCallback helper: available when the active Paper Plus view has a text selection. */
+  /** checkCallback helper: available when the active Paper+ view has a text selection. */
   private withSelection(checking: boolean, run: (view: PaperView) => void): boolean {
     const view = this.app.workspace.getActiveViewOfType(PaperView);
     if (!view?.annotations?.hasSelection()) return false;

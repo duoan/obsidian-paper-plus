@@ -117,7 +117,7 @@ export class PaperStores {
   watchVault(plugin: PaperPlusPlugin): void {
     const changed = (path: string) => {
       if (!path.startsWith(plugin.settings.dataFolder + "/")) return;
-      this.fileChanged(path).catch((e) => console.error("Paper Plus: could not reload", path, e));
+      this.fileChanged(path).catch((e) => console.error("Paper+: could not reload", path, e));
     };
     plugin.app.workspace.onLayoutReady(() => {
       plugin.registerEvent(plugin.app.vault.on("create", (file) => changed(file.path)));

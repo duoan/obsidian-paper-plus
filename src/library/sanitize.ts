@@ -21,7 +21,7 @@ export function cleanName(title: string): string {
 }
 
 /**
- * Whether a paper note still has a name Paper Plus made up before it knew the paper: its PDF's file
+ * Whether a paper note still has a name Paper+ made up before it knew the paper: its PDF's file
  * name or its key (plus a " 2"-style suffix added to avoid a clash). Such notes may be renamed to
  * the paper's title; any other name is the user's.
  */
@@ -40,7 +40,7 @@ const ID_NAME = /^(\d{4}\.\d{4,5}|[a-z]+(-[a-z]+)*(\.[a-z]{2})?-\d{7}|doi-.+)$/i
 
 /**
  * Whether a paper's PDF still has a made-up name: its key or arXiv id, with an arXiv version ("v7") or a
- * " 2"-style clash suffix. Paper Plus used to save PDFs that way, and arXiv's downloads are named so. Such
+ * " 2"-style clash suffix. Paper+ used to save PDFs that way, and arXiv's downloads are named so. Such
  * PDFs may be renamed to the paper's title; any other name (including a file-name key like "main") is the user's.
  */
 export function autoNamedPdf(basename: string, key: string, arxiv?: string): boolean {

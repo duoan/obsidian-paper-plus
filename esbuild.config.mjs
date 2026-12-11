@@ -36,7 +36,7 @@ const context = await esbuild.context({
   define: { "process.env.NODE_ENV": JSON.stringify(prod ? "production" : "development") },
   plugins: [rawPlugin],
   outfile: "main.js",
-  banner: { js: "/*! Paper Plus (MIT). Bundles third-party code, including pdf.js (Apache-2.0); their licenses are at the end of this file. */" },
+  banner: { js: "/*! Paper+ (MIT). Bundles third-party code, including pdf.js (Apache-2.0); their licenses are at the end of this file. */" },
   metafile: prod,
 });
 

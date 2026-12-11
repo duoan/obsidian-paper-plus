@@ -21,7 +21,7 @@ export function requestUrlFetch(requestUrl: RequestUrlLike): (input: string | UR
       headers[name] = value;
     });
     if (init.body !== undefined && init.body !== null && typeof init.body !== "string") {
-      throw new TypeError("Paper Plus: only text request bodies are supported");
+      throw new TypeError("Paper+: only text request bodies are supported");
     }
     const res = await requestUrl({ url, method, headers, ...(typeof init.body === "string" ? { body: init.body } : {}), throw: false });
     const noBody = [101, 204, 205, 304].includes(res.status);

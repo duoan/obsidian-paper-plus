@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { bumpVersion } from "../scripts/version-bump";
 
-const manifest = { id: "paper-plus", name: "Paper Plus", version: "0.1.0", minAppVersion: "1.11.4", isDesktopOnly: false };
+const manifest = { id: "paper-plus", name: "Paper+", version: "0.1.0", minAppVersion: "1.11.4", isDesktopOnly: false };
 
 test("bumpVersion: sets the manifest version and records its minAppVersion for that version", () => {
   const out = bumpVersion(manifest, { "0.1.0": "1.11.4" }, "0.2.0");

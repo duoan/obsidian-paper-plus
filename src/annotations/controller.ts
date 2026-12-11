@@ -240,7 +240,7 @@ export class AnnotationController {
       }
       const note = await ensurePaperNote(this.plugin.app, this.plugin.settings, key, file, title);
       new Notice(S.noteCreated(note.basename));
-    })().catch((e) => console.error("Paper Plus: could not create the paper note", e));
+    })().catch((e) => console.error("Paper+: could not create the paper note", e));
     await this.creatingNote;
     this.creatingNote = null;
   }

@@ -2,7 +2,7 @@ import { setIcon } from "obsidian";
 
 type Shape = [tag: "path" | "rect" | "circle", attr: Record<string, string>];
 
-/** Paper Plus's own icons, drawn the way Obsidian draws its Lucide icons: 24×24, stroked, round ends. */
+/** Paper+'s own icons, drawn the way Obsidian draws its Lucide icons: 24×24, stroked, round ends. */
 const ICONS: Record<string, Shape[]> = {
   // A laser pointer as note apps draw theirs (Notability, GoodNotes): the pointer with its button, the beam, the dot.
   "pp-laser-pointer": [
@@ -13,7 +13,7 @@ const ICONS: Record<string, Shape[]> = {
   ],
 };
 
-/** Like Obsidian's setIcon, also knowing Paper Plus's own icons (ids starting "pp-"). */
+/** Like Obsidian's setIcon, also knowing Paper+'s own icons (ids starting "pp-"). */
 export function setToolIcon(el: HTMLElement, id: string): void {
   const shapes = ICONS[id];
   if (!shapes) {

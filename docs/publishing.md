@@ -1,6 +1,6 @@
-# Paper Plus 发布计划
+# Paper+ 发布计划
 
-目标：把 Paper Plus 放进 Obsidian 社区插件目录（community.obsidian.md），让别人能在 Obsidian 里直接搜索安装。
+目标：把 Paper+ 放进 Obsidian 社区插件目录（community.obsidian.md），让别人能在 Obsidian 里直接搜索安装。
 
 依据是 2026-12-10 时 Obsidian 官方文档的这几页：
 
@@ -51,6 +51,7 @@
 | 要求 | 结果 |
 |---|---|
 | id `paper-plus` 和名字没被占用 | ✓（2026-12-10 的目录里没有重名） |
+| 显示名改成 `Paper+` | ✓（2026-12-10 按你的决定改）：manifest 的 `name`、界面文字和 README 都改了，id 仍是 `paper-plus`（上架后 id 不能改）。名字合规（不含 Obsidian、不含 Plugin），11,493 个已上架插件里没有叫 Paper+ 的。随 1.0.1 发布 |
 | id、名字、描述的格式 | ✓：描述 185 字符，以动词开头，以句号结尾，没有 emoji |
 | `LICENSE` | ✓：GitHub 的 license API 识别为 MIT |
 | 遵守打包进来的代码的许可证 | ✓：`THIRD_PARTY_NOTICES.md` 列出所有包，许可证全文附在 `main.js` 末尾 |

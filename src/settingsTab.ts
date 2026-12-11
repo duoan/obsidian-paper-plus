@@ -7,7 +7,7 @@ import { S } from "./strings";
 
 type FolderKey = "notesFolder" | "pdfFolder" | "conceptsFolder" | "dataFolder";
 
-/** Paper Plus's settings, declared so Obsidian draws them and finds them in its settings search. */
+/** Paper+'s settings, declared so Obsidian draws them and finds them in its settings search. */
 export class PaperPlusSettingTab extends PluginSettingTab {
   constructor(app: App, private readonly plugin: PaperPlusPlugin) {
     super(app, plugin);

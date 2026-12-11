@@ -158,7 +158,7 @@ export class CitationController {
     try {
       citation = await this.isCitation(dest);
     } catch (e) {
-      console.warn("Paper Plus: citation check failed", e);
+      console.warn("Paper+: citation check failed", e);
     }
     if (decideCitationClick(citation, mods, this.plugin.settings.citationClick) === "jump") this.view.jumpTo(dest);
     else await this.openInBrowser(dest);

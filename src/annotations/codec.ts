@@ -42,7 +42,7 @@ export function encodeAnnotations(records: Annotation[], ctx: AnnotationFileCont
     `device: ${ctx.deviceId}`,
     "---",
     "",
-    "This file is written by Paper Plus on one device. Edit annotations in the PDF.",
+    "This file is written by Paper+ on one device. Edit annotations in the PDF.",
     "",
   ];
   for (const a of [...records].sort(compare)) {

@@ -47,7 +47,7 @@ export function renderNotices(notices: Notice[]): string {
   const head = [
     "# Third-party notices",
     "",
-    "Paper Plus's `main.js` bundles the following packages. Their licenses follow.",
+    "Paper+'s `main.js` bundles the following packages. Their licenses follow.",
     "",
     ...notices.map((n) => `- ${n.name} ${n.version} (${n.license})`),
     "",

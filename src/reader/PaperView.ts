@@ -79,7 +79,7 @@ export class PaperView extends FileView {
       findController: this.findController,
       textLayerMode: 1,
       annotationMode: lib.AnnotationMode.ENABLE,
-      // Paper Plus draws its own annotations. pdf.js's editor would listen for drags and drops on the whole Obsidian
+      // Paper+ draws its own annotations. pdf.js's editor would listen for drags and drops on the whole Obsidian
       // window, throwing on each drag and pasting images dropped anywhere (a note, the ribbon) onto this PDF.
       annotationEditorMode: lib.AnnotationEditorType.DISABLE,
       // Record image positions for the dark-mode pass without adding right-click image elements.
@@ -238,7 +238,7 @@ export class PaperView extends FileView {
     try {
       data = await this.app.vault.readBinary(file);
     } catch (e) {
-      console.error("Paper Plus: could not read", file.path, e);
+      console.error("Paper+: could not read", file.path, e);
       if (token === this.loadToken) this.showMessage(S.fileNotAvailable);
       return;
     }
@@ -250,7 +250,7 @@ export class PaperView extends FileView {
     try {
       doc = await task.promise;
     } catch (e) {
-      console.error("Paper Plus: could not open", file.path, e);
+      console.error("Paper+: could not open", file.path, e);
       if (token === this.loadToken) this.showMessage(S.pdfLoadFailed);
       return;
     }
