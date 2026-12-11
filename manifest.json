@@ -1,7 +1,7 @@
 {
   "id": "paper-plus",
   "name": "Paper+",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "minAppVersion": "1.15.1",
   "description": "Read academic papers with a theme-aware PDF reader, highlights, notes and ink that live in your vault, citations that open in your browser, and a linked paper library with AI summaries.",
   "author": "Duo An",
