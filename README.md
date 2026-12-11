@@ -130,7 +130,7 @@ Everything except AI summaries works without an account or payment. Generate sum
 
 ## Installing
 
-Paper Plus isn't in the community plugin list yet. To install it by hand, download `main.js`, `manifest.json` and `styles.css` from a release and put them in `<vault>/.obsidian/plugins/paper-plus/`, then turn on Paper Plus under Settings → Community plugins. With the [BRAT](https://github.com/TfTHacker/obsidian42-brat) plugin you can instead add the repository and get updates automatically.
+Paper Plus needs the Obsidian desktop app, version 1.15.1 or later. It isn't in the community plugin list yet. To install it by hand, download `main.js`, `manifest.json` and `styles.css` from a release and put them in `<vault>/.obsidian/plugins/paper-plus/`, then turn on Paper Plus under Settings → Community plugins. With the [BRAT](https://github.com/TfTHacker/obsidian42-brat) plugin you can instead add the repository and get updates automatically.
 
 ## Settings
 
