@@ -1,5 +1,6 @@
 import { AGENT_IDS, type AgentId, type SummaryBackendSetting } from "./agentIds";
 import type { AgentsState } from "./bridge";
+import { S } from "../strings";
 
 export type SummaryBackend =
   | { kind: "agent"; agent: AgentId; path: string }
@@ -31,15 +32,24 @@ export function chooseSummaryBackend(
     }
     return env.apiKey ? { kind: "api" } : { kind: "missing", what: "either" };
   }
+  // Paper+ Agents is installed but doesn't match: its agents may be what "auto" meant, so say so rather than bill the key.
+  if (env.agents === "outdated" && !env.mobile) return { kind: "missing", what: "outdated" };
   if (env.apiKey) return { kind: "api" };
   if (env.mobile) return { kind: "missing", what: "key" };
-  return env.agents === "outdated" ? { kind: "missing", what: "outdated" } : { kind: "missing", what: "add-on", agent: null };
+  return { kind: "missing", what: "add-on", agent: null };
 }
 
 /**
- * Whether to show, once per device, that local agents moved to Paper+ Agents: on desktop, without the add-on,
- * when summaries may have used an agent (a chosen one, or "auto"), and not shown before.
+ * Whether to show, once per device, that local agents moved to Paper+ Agents: on desktop, without the add-on
+ * (one that doesn't match is already installed), when summaries may have used an agent (a chosen one, or "auto"),
+ * and not shown before.
  */
 export function agentsNoticeDue(env: { mobile: boolean; agents: AgentsState; setting: SummaryBackendSetting; shown: boolean }): boolean {
-  return !env.mobile && env.agents !== "connected" && env.setting !== "api" && !env.shown;
+  return !env.mobile && env.agents === "missing" && env.setting !== "api" && !env.shown;
+}
+
+/** The settings hint about Paper+ Agents (desktop only: it doesn't run on a phone or tablet); null when none is due. */
+export function agentsHint(env: { mobile: boolean; agents: AgentsState }): string | null {
+  if (env.mobile || env.agents === "connected") return null;
+  return env.agents === "outdated" ? S.summaryAddOnOutdated : S.settingAgentsAddOn;
 }

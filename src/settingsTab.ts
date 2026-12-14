@@ -1,5 +1,6 @@
 import { App, Platform, PluginSettingTab, type SettingDefinition, type SettingDefinitionItem } from "obsidian";
 import { AGENT_IDS, AGENT_LABELS, type AgentId } from "./ai/agentIds";
+import { agentsHint } from "./ai/route";
 import type PaperPlusPlugin from "./main";
 import { DEFAULT_SETTINGS, settingValue, withSetting, type PaperPlusSettings } from "./settings";
 import { S } from "./strings";
@@ -65,7 +66,7 @@ export class PaperPlusSettingTab extends PluginSettingTab {
             },
           },
           // Paper+ Agents is desktop-only: Obsidian doesn't load it on a phone or tablet (nor on a Mac emulating one).
-          { name: S.settingLocalAgents, desc: S.settingAgentsAddOn, visible: () => !Platform.isMobile && !this.agentsConnected() },
+          { name: S.settingLocalAgents, desc: this.agentsHint() ?? "", visible: () => this.agentsHint() !== null },
           ...AGENT_IDS.flatMap((id) => this.agentSettings(id)),
           { name: S.settingClaudeKey, desc: S.settingClaudeKeyDesc, control: { type: "secret", key: "claudeApiKeySecret" } },
           {
@@ -87,6 +88,10 @@ export class PaperPlusSettingTab extends PluginSettingTab {
   /** Paper+ Agents came or went: the agent choices and rows follow. */
   refreshAgents(): void {
     this.update();
+  }
+
+  private agentsHint(): string | null {
+    return agentsHint({ mobile: Platform.isMobile, agents: this.plugin.agents?.state ?? "missing" });
   }
 
   private agentsConnected(): boolean {

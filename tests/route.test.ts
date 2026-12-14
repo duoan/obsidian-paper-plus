@@ -35,4 +35,8 @@ describe("chooseSummaryBackend", () => {
     expect(chooseSummaryBackend("auto", env("missing", false, false))).toEqual({ kind: "missing", what: "add-on", agent: null });
     expect(chooseSummaryBackend("auto", env("outdated", false, false))).toEqual({ kind: "missing", what: "outdated" });
   });
+  test("auto with a Paper+ Agents that doesn't match, on desktop: reported, not swapped for the key (billed per call)", () => {
+    expect(chooseSummaryBackend("auto", env("outdated", true, false))).toEqual({ kind: "missing", what: "outdated" });
+    expect(chooseSummaryBackend("auto", env("outdated", true, true))).toEqual({ kind: "api" });
+  });
 });
