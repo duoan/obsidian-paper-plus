@@ -17,7 +17,7 @@ class FakeEvents {
   on(name: string, cb: (...data: unknown[]) => unknown): EventRef {
     const ref = { name, cb };
     this.handlers.push(ref);
-    return ref as unknown as EventRef;
+    return ref;
   }
   trigger(name: string, ...data: unknown[]): void {
     for (const h of this.handlers.filter((x) => x.name === name)) h.cb(...data);
