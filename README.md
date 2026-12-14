@@ -1,6 +1,6 @@
 # Paper+
 
-An Obsidian plugin for reading academic papers. It has its own PDF reader built on [pdf.js](https://mozilla.github.io/pdf.js/), and runs in Obsidian's desktop app. It's developed and tested on macOS; Windows and Linux should work but haven't been tested.
+An Obsidian plugin for reading academic papers. It has its own PDF reader built on [pdf.js](https://mozilla.github.io/pdf.js/), and targets Obsidian on macOS and iPadOS, where it's developed and tested. Windows and Linux should work but haven't been tested.
 
 ![Paper+ demo: hovering a citation and a figure link, highlighting, the pen, the laser pointer, and original page colors](docs/demo.gif)
 
@@ -40,6 +40,7 @@ An Obsidian plugin for reading academic papers. It has its own PDF reader built 
 - Figure, section, equation and appendix links jump as usual, including ones that come after the reference list.
 - In a PDF without links (some publishers' and printed PDFs), Paper+ reads the reference list from the page text and turns the citations it finds into links: numbered ones like `[12]` or `[3, 7–9]`, and author-year ones like `(Gehring et al., 2016)`, `Wu et al. (2016a, 2016b)` or `(Hochreiter & Schmidhuber, 1997)`. They work like any other citation link. A citation becomes a link only when it matches an entry of the list.
 - Resting the mouse on a link inside the paper (a citation, or a link to a table, figure, equation or section) shows the page where it goes, at the reader's zoom and colors, in a small window you can scroll, much like Zotero. While it's open the link is shaded and the window points at it. Moving onto the window keeps it open; moving away, clicking anywhere or scrolling the paper closes it. Your own highlights and ink aren't drawn in it. Turn it off under **Preview links on hover**.
+- On a touchscreen, rest a finger on the link for half a second to see the same preview. It stays when you lift your finger, so you can scroll it; tap anywhere else to close it. A quick tap follows the link as usual.
 
 ### Annotations
 - Select text and pick a color to highlight it, or use the underline and comment buttons in the bar that appears. The **Highlight selection** and **Underline selection** commands use the first palette color.
@@ -58,6 +59,13 @@ The toolbar's second group holds four tools. Click one to pick it; click it agai
 - **Laser pointer** leaves a red trail that fades after a moment. Nothing is saved, so it's handy when presenting a paper.
 - While a tool is on, the mouse belongs to it: text selection, links and annotation clicks come back when you put the tool down. A tap draws a dot.
 - Strokes are stored in PDF coordinates, so they stay sharp and in place at any zoom. In dark pages the highlighter blends so the text stays readable.
+- On iPad, Apple Pencil draws and fingers keep scrolling, even with a tool on. While a stroke is in progress, a palm resting on the screen doesn't move the page. If the Pencil writes text instead of drawing, turn off Scribble in the iPad's Settings → Apple Pencil.
+
+### Touch
+- Pinch with two fingers to zoom; it centers on your fingers.
+- Select text with the iOS selection handles: the highlight bar appears under the selection and follows it as you drag the handles.
+- Rest a finger on a link to preview where it goes (see Citations).
+- On a phone the toolbar is a single row that scrolls sideways.
 
 ### Library
 Paper+ keeps one note per paper, linked to its PDF, its references and its concepts, so the graph view shows how your papers connect.
@@ -68,9 +76,9 @@ Paper+ keeps one note per paper, linked to its PDF, its references and its conce
 - **Create note for this PDF** does the same for the PDF you have open. It finds the paper from the arXiv id or DOI printed in the PDF, or else by the PDF's title on Semantic Scholar (from its metadata, or the largest text on page 1). A note still named after the PDF file is renamed to the paper's title, and so is a PDF named only by its arXiv id (as arXiv names downloads, and as older versions of Paper+ saved them). Annotations stay with the paper when its PDF is renamed.
 - **Refresh references** fills the note's References section from Semantic Scholar. Papers you already have link to their notes. Others get a link to the note they would have (`[[Paper Title]]`, shown as an unresolved link) plus their arXiv or DOI link. When you import one of them later, the links in other notes start working; where the names differ, Paper+ updates the matching lines.
 - **Generate summary** asks Claude for an English summary (one line, summary, problem, method, results, limitations) and 3–8 keywords. The summary goes in the AI Summary section and the keywords become links in the note's `keywords` property, like `[[Mixture of Experts]]`. Claude is shown the concept names you already have so it reuses them. You can turn on **Summarize on import** in settings.
-  - Paper+ can do this with a coding agent you already have and are signed in to: [Claude Code](https://claude.com/claude-code), Codex (also the copy inside the ChatGPT app) or Antigravity's `agy`. Then you don't need an API key in Obsidian. By default it uses the first of these it finds; you can pick one in settings.
+  - On a computer with the [Paper+ Agents](https://github.com/duoan/obsidian-paper-plus-agents) add-on, Paper+ can do this with a coding agent you already have and are signed in to: [Claude Code](https://claude.com/claude-code), Codex (also the copy inside the ChatGPT app) or Antigravity's `agy`. Then you don't need an API key in Obsidian. By default it uses the first of these it finds; you can pick one in settings. Paper+ Agents is a separate plugin because a plugin that runs programs can only be offered for desktop, and Paper+ also runs on iPad.
   - Claude Code reads the PDF itself. Codex and Antigravity can't take PDFs, so they get the text Paper+ extracts from it: figures are left out, and a scanned PDF without a text layer can't be summarized that way.
-  - If none of them is installed, or if you choose it in settings, Paper+ uses your Claude API key.
+  - On iPad, without Paper+ Agents, when none of the agents is installed, or if you choose it in settings, Paper+ uses your Claude API key. On iPad, a summary set to an agent uses the key and says so; on a computer it tells you what's missing instead.
   - Claude Code bills whatever it is signed in to. If you have a Claude subscription but `claude auth status` shows `"authMethod": "api_key"`, Claude Code is using an API key from an earlier Console sign-in, and summaries are charged to that Console account. `claude auth login --claudeai` switches it to your subscription.
   - The brain button at the end of the reader's toolbar runs Generate summary for that PDF in one click. It pulses while the summary is being written.
 - **Create concept notes** creates a note in `Concepts/` for each keyword that doesn't have one yet. It never overwrites a note.
@@ -115,7 +123,7 @@ Graph tips: filter with `tag:#paper OR tag:#concept` to see papers and concepts 
 Annotations and ink are stored so that iCloud (or any sync that copies whole files) can't lose them:
 
 - Each device writes only its own files, `Papers/_data/<paper>/annotations.<device>.md` and `ink.<device>.md`, so two devices never write the same file.
-- Every annotation and stroke carries a timestamp. Paper+ reads all the devices' files for a paper, plus any conflict copies such as `annotations.mac-7c21 2.md`, and keeps the newest version of each annotation. Deleting an annotation or erasing a stroke writes a deletion marker, so a deletion on one device wins over an older copy on another, including erasing a stroke drawn on the other device.
+- Every annotation and stroke carries a timestamp. Paper+ reads all the devices' files for a paper, plus any conflict copies such as `annotations.ipad-7c21 2.md`, and keeps the newest version of each annotation. Deleting an annotation or erasing a stroke writes a deletion marker, so a deletion on one device wins over an older copy on another, including erasing a stroke drawn on the other device.
 - When sync brings in another device's file, the open PDF and the paper note update on their own.
 
 The data files are ordinary markdown. Each annotation is a callout with the quoted text, your comment and a link back to the PDF, so they stay readable and searchable without the plugin. Ink files hold one line of JSON per stroke in a `pp-ink` code block; the strokes themselves need Paper+ to be seen.
@@ -126,14 +134,14 @@ The data folder is hidden in Obsidian's file list; turn on **Show annotation dat
 
 ## Privacy
 
-Paper+ works offline for reading, annotating, ink and export. It goes online only for the features below, only when you use them, and has no telemetry or background requests. It doesn't read or write files outside your vault, with one exception: Generate summary with a coding agent (below) looks for the agent's program in its usual install folders, and puts a copy of the paper in a temporary folder that it deletes afterwards.
+Paper+ works offline for reading, annotating, ink and export. It goes online only for the features below, only when you use them, and has no telemetry or background requests. It doesn't read or write files outside your vault, and runs no programs. Summaries with a coding agent are made by the separate Paper+ Agents add-on (below), which looks for the agent's program in its usual install folders and puts a copy of the paper in a temporary folder that it deletes afterwards.
 
 Everything except AI summaries works without an account or payment. Generate summary needs an account with the company whose model writes it (Anthropic, OpenAI or Google), either pay-as-you-go API billing or a subscription that includes its coding agent.
 
 - Citation lookups (clicking a citation) send the reference text, and the open paper's arXiv id or DOI, to Semantic Scholar and Crossref. Clicking a citation opens the cited paper in your browser; when it can't be matched to an arXiv id, DOI or Semantic Scholar paper, that's a Google Scholar search for the reference text.
 - Import, Create note for this PDF and Refresh references send arXiv ids, DOIs and paper titles to arXiv, Semantic Scholar and OpenAlex, and download PDFs from arXiv or the open-access link. Importing a link also downloads that link, and the paper's page at the same site when the link is its PDF. No name, email or other personal information is sent.
 - **Generate summary sends the paper to the company whose model writes the summary**: the whole PDF to Anthropic (through Claude Code, or to Anthropic's API with your own Claude API key), or its text to OpenAI (Codex) or Google (Antigravity). Only run it on papers you are allowed to share with them.
-- **Generate summary with a coding agent runs that agent's program** (`claude`, `codex` or `agy`), and only then. Each run starts in a new empty folder under the system's temp folder, which holds a copy of the paper and is deleted afterwards, and the paper is marked as data, not instructions:
+- **With Paper+ Agents, Generate summary runs a coding agent's program** (`claude`, `codex` or `agy`), and only then. Each run starts in a new empty folder under the system's temp folder, which holds a copy of the paper and is deleted afterwards, and the paper is marked as data, not instructions:
   - Claude Code gets no tools, MCP servers, settings files or hooks, and doesn't save the session.
   - Codex runs read-only, with its shell, browser, computer-use, apps and plugin tools and web search switched off, without your `config.toml` (so without its MCP servers), and doesn't save the session.
   - Antigravity runs with its terminal sandboxed and slash commands off. `agy` always saves the conversation, so Paper+ deletes it afterwards.
@@ -142,7 +150,7 @@ Everything except AI summaries works without an account or payment. Generate sum
 
 ## Installing
 
-Paper+ needs the Obsidian desktop app, version 1.15.1 or later.
+Paper+ needs Obsidian 1.15.1 or later, on a computer or an iPad. To summarize with a coding agent on a computer, also install **Paper+ Agents** the same way.
 
 - **From Obsidian:** open Settings → Community plugins, turn off Restricted mode if it's on, choose Browse, and search for **Paper+**. Install it, then enable it. The Install button on its [page in the community directory](https://community.obsidian.md/plugins/paper-plus) does the same.
 - **By hand:** download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/duoan/obsidian-paper-plus/releases/latest) and put them in `<vault>/.obsidian/plugins/paper-plus/`, then turn on Paper+ under Settings → Community plugins.
@@ -154,15 +162,17 @@ Each release's files carry signed build provenance: `gh attestation verify main.
 All of these show up in Obsidian's settings search.
 
 - **Open PDFs in Paper+** and **Dark pages** (follow the theme, always light, always dark).
-- **Citations**: what clicking a citation does (open the cited paper in the browser, or jump to the reference list), whether hovering a link previews where it goes, and an optional Semantic Scholar API key, which makes lookups faster and more reliable.
+- **Citations**: what clicking a citation does (open the cited paper in the browser, or jump to the reference list), whether hovering a link (or resting a finger on it) previews where it goes, and an optional Semantic Scholar API key, which makes lookups faster and more reliable.
 - **Library**: the folders for paper notes, PDFs, concept notes and annotation data.
-- **AI summary**: what to summarize with (the first agent found, Claude Code, Codex, Antigravity, or the Claude API key), where each agent is if it isn't found on its own, the model for Codex and Antigravity, the Claude API key and model, and whether to summarize on import.
+- **AI summary**: what to summarize with (the first agent found, Claude Code, Codex, Antigravity, or the Claude API key; the agents need Paper+ Agents), where each agent is if it isn't found on its own, the model for Codex and Antigravity, the Claude API key and model, and whether to summarize on import.
 - **Colors**: the five-color palette and a name for each color.
 
 ## Known limitations
 
 - Citations work best with the PDF's internal links, which LaTeX papers built with `hyperref` and most arXiv PDFs have. Without them, Paper+ finds numbered and author-year citations in the text; other styles (`[BMR+20]`, superscript numbers) stay plain text. Scanned PDFs behave like a plain reader.
 - No OCR for scanned PDFs.
+- Apple Pencil's double-tap and squeeze aren't available to plugins, so switching to the eraser is done on the toolbar.
+- Summaries with a coding agent need a computer with Paper+ Agents; on iPad, summaries use your Claude API key.
 
 ## Development
 
@@ -172,9 +182,10 @@ npm test          # unit tests (vitest)
 npm run lint      # eslint with eslint-plugin-obsidianmd
 npm run build     # typecheck + production bundle + scoped CSS
 npm run deploy    # build and copy main.js, manifest.json and styles.css into the test vault
+npm run deploy:mobile  # the same, with the deployed manifest marked not desktop-only, for the iPad
 ```
 
-`npm run deploy` copies into `$PP_VAULT/.obsidian/plugins/paper-plus/`. `PP_VAULT` defaults to `~/Library/Mobile Documents/iCloud~md~obsidian/Documents/PaperPlusTest`, an iCloud vault. Files are copied rather than symlinked because iCloud doesn't sync symlinks.
+`npm run deploy` copies into `$PP_VAULT/.obsidian/plugins/paper-plus/`. `PP_VAULT` defaults to `~/Library/Mobile Documents/iCloud~md~obsidian/Documents/PaperPlusTest`, an iCloud vault that also opens on iPad. Files are copied rather than symlinked because iCloud doesn't sync symlinks.
 
 `npm run deploy:dev` deploys a development build. That build also exposes `app.plugins.plugins["paper-plus"].debugGetPdfjs()`.
 
@@ -203,7 +214,7 @@ obsidian vault=PaperPlusTest open path=Papers/pdf/1706.03762.pdf
 | `src/ink/` | Stroke model and codec, outline geometry (perfect-freehand), page layer, tools and pointer input, laser |
 | `src/library/` | Paper notes and the knowledge base: import (arXiv, Semantic Scholar, OpenAlex), note template and managed blocks, references and relinking, concept notes |
 | `src/export/` | Annotated PDF export: annotation dictionaries and appearance streams (`@cantoo/pdf-lib`), copy naming |
-| `src/ai/` | Summaries: the Claude API request, answer checks, keywords; local agents (Claude Code, Codex, Antigravity): finding them, their arguments and output, running them; the PDF's text for agents that read text; a `fetch` over `requestUrl` |
+| `src/ai/` | Summaries: the Claude API request, answer checks, keywords; the route (API key or a local agent) and the bridge to Paper+ Agents, which runs the agents; the PDF's text for agents that read text; a `fetch` over `requestUrl` |
 | `tests/` | Unit tests for the logic modules, with fixtures |
 
 ## License
