@@ -1,13 +1,8 @@
 import type { ProcessResult } from "./process";
 import { checkPdfLimits, SummaryError, toBase64, type PaperSummary } from "./summary";
 
-/** Local agents that can write a summary with the account they are signed in to. */
-export type AgentId = "claude-code" | "codex" | "antigravity";
-export const AGENT_IDS: readonly AgentId[] = ["claude-code", "codex", "antigravity"];
-
-/** How summaries reach a model: "auto" uses the first installed agent, else the Claude API key. */
-export type SummaryBackendSetting = "auto" | AgentId | "api";
-export const SUMMARY_BACKENDS: readonly SummaryBackendSetting[] = ["auto", ...AGENT_IDS, "api"];
+import { AGENT_IDS, type AgentId, type SummaryBackendSetting } from "./agentIds";
+export { AGENT_IDS, SUMMARY_BACKENDS, type AgentId, type SummaryBackendSetting } from "./agentIds";
 
 export type SummaryBackend = { kind: "agent"; agent: AgentId; path: string } | { kind: "api" } | { kind: "missing"; what: AgentId | "key" | "either" };
 

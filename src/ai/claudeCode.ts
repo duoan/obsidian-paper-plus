@@ -1,8 +1,7 @@
 import { jsonLines, lastLine, parseJson, unixCandidates, type AgentSpec } from "./agent";
-import { SummaryError, SummarySchema, summaryContent, summaryJsonSchema, type PaperSummary } from "./summary";
+import { SUMMARY_SYSTEM_PROMPT as SYSTEM_PROMPT, SummaryError, SummarySchema, summaryContent, summaryJsonSchema, type PaperSummary } from "./summary";
 import { S } from "../strings";
 
-const SYSTEM_PROMPT = "You summarize research papers for a researcher's knowledge base. Give the answer only as the structured output.";
 
 /**
  * Claude Code's arguments for one summary: a single print-mode turn over stream-json, answering in the summary
