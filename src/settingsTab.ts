@@ -64,7 +64,8 @@ export class PaperPlusSettingTab extends PluginSettingTab {
               },
             },
           },
-          { name: S.settingLocalAgents, desc: S.settingAgentsAddOn, visible: () => Platform.isDesktopApp && !this.agentsConnected() },
+          // Paper+ Agents is desktop-only: Obsidian doesn't load it on a phone or tablet (nor on a Mac emulating one).
+          { name: S.settingLocalAgents, desc: S.settingAgentsAddOn, visible: () => !Platform.isMobile && !this.agentsConnected() },
           ...AGENT_IDS.flatMap((id) => this.agentSettings(id)),
           { name: S.settingClaudeKey, desc: S.settingClaudeKeyDesc, control: { type: "secret", key: "claudeApiKeySecret" } },
           {

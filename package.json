@@ -14,6 +14,7 @@
     "deploy": "npm run build && node scripts/deploy.mjs",
     "build:dev": "tsc --noEmit -skipLibCheck && node esbuild.config.mjs development-once && node scripts/build-css.mjs",
     "deploy:dev": "npm run build:dev && node scripts/deploy.mjs",
+    "deploy:mobile": "npm run build && node scripts/deploy.mjs --mobile",
     "version": "node scripts/version-bump.ts && git add manifest.json versions.json"
   },
   "license": "MIT",
