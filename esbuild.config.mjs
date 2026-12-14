@@ -1,6 +1,8 @@
 import esbuild from "esbuild";
-import { appendFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { builtinModules } from "node:module";
+import { nodeModuleUses } from "./scripts/nodeFree.ts";
 import { collectNotices, noticesComment, renderNotices } from "./scripts/notices.ts";
 
 const mode = process.argv[2]; // "production" | "development-once" | undefined (watch)
@@ -22,22 +24,17 @@ const rawPlugin = {
   },
 };
 
-// Obsidian's guidelines ask plugins to load Node's modules with a dynamic import(), but Obsidian's renderer can only
-// require() them: a native import("fs") fails to resolve. So an import() of a Node module is bundled as a small module
-// whose require() runs when the import() does. Every other import() stays native (pdf.js loads its worker that way).
-const nodeImportPlugin = {
-  name: "node-import",
+// Node's process.getBuiltinModule loads fs, crypto … at run time. Paper+ also runs on iPad, so in bundled packages
+// it becomes a property no runtime has: code that probes for it takes its other path (pdf-lib's pure-JS crypto), and
+// pdf.js's Node-only branches, never taken in Obsidian, could only throw. A fixed rename: the build stays reproducible.
+const noBuiltinModulePlugin = {
+  name: "no-builtin-module",
   setup(build) {
-    const builtins = new Set(builtinModules);
-    build.onResolve({ filter: /^[a-z_:/]+$/ }, (args) =>
-      args.kind === "dynamic-import" && builtins.has(args.path.replace(/^node:/, ""))
-        ? { path: args.path, namespace: "node-import" }
-        : undefined,
-    );
-    build.onLoad({ filter: /.*/, namespace: "node-import" }, (args) => ({
-      contents: `module.exports = require(${JSON.stringify(args.path)});`,
-      loader: "js",
-    }));
+    build.onLoad({ filter: /[\\/]node_modules[\\/].*\.[cm]?js$/ }, async (args) => {
+      const text = await readFile(args.path, "utf8");
+      if (!text.includes("getBuiltinModule")) return undefined;
+      return { contents: text.replaceAll("getBuiltinModule", "ppNoBuiltinModules"), loader: "js" };
+    });
   },
 };
 
@@ -53,7 +50,7 @@ const context = await esbuild.context({
   treeShaking: true,
   minify: prod,
   define: { "process.env.NODE_ENV": JSON.stringify(prod ? "production" : "development") },
-  plugins: [rawPlugin, nodeImportPlugin],
+  plugins: [rawPlugin, noBuiltinModulePlugin],
   outfile: "main.js",
   banner: { js: "/*! Paper+ (MIT). Bundles third-party code, including pdf.js (Apache-2.0); their licenses are at the end of this file. */" },
   metafile: prod,
@@ -62,6 +59,13 @@ const context = await esbuild.context({
 if (once) {
   const result = await context.rebuild();
   await context.dispose();
+  // Paper+ also runs on iPad: main.js must not load Node or Electron modules (see scripts/nodeFree.ts).
+  const uses = nodeModuleUses(readFileSync("main.js", "utf8"), builtinModules);
+  if (uses.length) {
+    const message = `main.js loads Node or Electron modules, which the iPad doesn't have:\n${uses.map((u) => `  … ${u} …`).join("\n")}`;
+    if (prod) throw new Error(message);
+    console.warn(message);
+  }
   // The production build lists the packages it bundled, with their licenses, in the repository and in main.js.
   if (prod && result.metafile) {
     const notices = renderNotices(collectNotices(Object.keys(result.metafile.inputs)));
