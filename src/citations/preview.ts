@@ -2,6 +2,7 @@ import type { PDFPageProxy, RenderTask } from "pdfjs-dist";
 import type PaperPlusPlugin from "../main";
 import type { PaperView } from "../reader/PaperView";
 import { destFromHref, type Dest } from "./click";
+import { isHoverPointer, LongPress, pressPreviews } from "./longPress";
 import { placePreview, previewArrow, previewScroll } from "./previewLayout";
 import { TEXT_LINK_SELECTOR } from "./textLinks";
 
@@ -29,10 +30,10 @@ export interface LinkTarget {
 type Viewport = ReturnType<PDFPageProxy["getViewport"]>;
 
 /**
- * Zotero-style link preview: resting the mouse on a link inside the paper (a citation, "Table 3", a section) shows the
- * page where it goes, at the reader's zoom and colours, in a small window that scrolls. While it's open the link is
- * shaded and an arrow on the window points at it. Mouse only; nothing in it to click, and clicking the link still does
- * what it always does.
+ * Zotero-style link preview: resting the mouse on a link inside the paper (a citation, "Table 3", a section), or a
+ * long press on it with a finger, shows the page where it goes, at the reader's zoom and colours, in a small window
+ * that scrolls. While it's open the link is shaded and an arrow on the window points at it. Nothing in it to click;
+ * clicking or tapping the link still does what it always does (the click that ends a long press is dropped).
  */
 export class LinkPreview {
   private el: HTMLDivElement | null = null;
@@ -45,6 +46,7 @@ export class LinkPreview {
   private generation = 0;
   private task: RenderTask | null = null;
   private readonly cache = new Map<string, HTMLCanvasElement>();
+  private readonly press = new LongPress<{ anchor: HTMLAnchorElement; href: string; dest: Dest }>((link) => void this.show(link.anchor, link.href, link.dest));
 
   constructor(
     private readonly view: PaperView,
@@ -54,6 +56,21 @@ export class LinkPreview {
     const container = view.container;
     view.registerDomEvent(container, "pointerover", (e) => this.onOver(e));
     view.registerDomEvent(container, "pointerout", (e) => this.onOut(e));
+    view.registerDomEvent(container, "pointerdown", (e) => this.onDown(e));
+    view.registerDomEvent(container, "pointermove", (e) => this.press.move(e.pointerId, e.clientX, e.clientY));
+    view.registerDomEvent(container, "pointerup", (e) => this.press.up(e.pointerId));
+    view.registerDomEvent(container, "pointercancel", () => this.press.cancel());
+    // Capture phase, before pdf.js's onclick and the found citations' handler: the long press's own click doesn't follow the link.
+    view.registerDomEvent(
+      container,
+      "click",
+      (e) => {
+        if (!this.press.swallowsClick()) return;
+        e.preventDefault();
+        e.stopPropagation();
+      },
+      { capture: true },
+    );
     view.registerDomEvent(container, "scroll", () => this.hide());
     view.registerDomEvent(activeDocument, "keydown", (e) => {
       if (e.key === "Escape") this.hide();
@@ -85,6 +102,7 @@ export class LinkPreview {
   }
 
   hide(): void {
+    this.press.cancel();
     this.generation++;
     window.clearTimeout(this.showTimer);
     window.clearTimeout(this.hideTimer);
@@ -104,8 +122,8 @@ export class LinkPreview {
   }
 
   private onOver(e: PointerEvent): void {
-    // No preview while dragging (selecting text, drawing) or for touch and pencil.
-    if (e.pointerType !== "mouse" || e.buttons !== 0 || !this.plugin.settings.linkPreview) return;
+    // No hover preview while dragging (selecting text, drawing); touch and pencil use a long press.
+    if (!isHoverPointer(e.pointerType) || e.buttons !== 0 || !this.plugin.settings.linkPreview) return;
     const link = linkFrom(e.target);
     if (!link) return;
     window.clearTimeout(this.hideTimer);
@@ -116,9 +134,16 @@ export class LinkPreview {
   }
 
   private onOut(e: PointerEvent): void {
-    if (!linkFrom(e.target)) return;
+    // A finger or pen "leaves" the link when it lifts, which mustn't close what its long press opened.
+    if (!isHoverPointer(e.pointerType) || !linkFrom(e.target)) return;
     window.clearTimeout(this.showTimer);
     if (this.el) this.scheduleHide();
+  }
+
+  private onDown(e: PointerEvent): void {
+    const link = this.plugin.settings.linkPreview && pressPreviews(e.pointerType, this.view.inkTools?.tool != null) ? linkFrom(e.target) : null;
+    if (link) this.press.down(e.pointerId, e.clientX, e.clientY, link);
+    else this.press.cancel();
   }
 
   private scheduleHide(): void {
@@ -218,8 +243,12 @@ export class LinkPreview {
       "--pp-preview-height": `${pos.height}px`,
     });
     box.appendChild(canvas);
-    box.addEventListener("pointerenter", () => window.clearTimeout(this.hideTimer));
-    box.addEventListener("pointerleave", () => this.scheduleHide());
+    box.addEventListener("pointerenter", (e) => {
+      if (isHoverPointer(e.pointerType)) window.clearTimeout(this.hideTimer);
+    });
+    box.addEventListener("pointerleave", (e) => {
+      if (isHoverPointer(e.pointerType)) this.scheduleHide();
+    });
     this.clearShown();
     this.view.contentEl.appendChild(box);
     box.scrollTop = scroll.top;

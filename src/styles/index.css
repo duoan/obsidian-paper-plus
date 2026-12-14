@@ -231,6 +231,12 @@
   cursor: pointer;
 }
 
+/* A long press on a link previews it instead of opening iOS's link menu (which would offer to open "#cite.…"). */
+.pp-container .annotationLayer .linkAnnotation > a,
+.pp-text-cites .linkAnnotation > a {
+  -webkit-touch-callout: none;
+}
+
 /* Annotation layer: between the page canvas and the text layer; clicks go through to the text. */
 .pp-annot-layer {
   position: absolute;
@@ -464,6 +470,8 @@
 .pp-container.pp-tool-ink {
   user-select: none;
   -webkit-user-select: none;
+  /* No iOS callout or magnifier when the Pencil rests on the page. */
+  -webkit-touch-callout: none;
   cursor: crosshair;
 }
 
