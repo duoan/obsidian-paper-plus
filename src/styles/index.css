@@ -1,4 +1,4 @@
-@import "pdfjs-dist/web/pdf_viewer.css";
+@import "pdfjs-dist/legacy/web/pdf_viewer.css";
 
 /* Our own rules. Every selector here is scoped under .pp-view by scripts/build-css.mjs. */
 .pp-view-content {

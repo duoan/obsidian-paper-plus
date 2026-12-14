@@ -28,14 +28,34 @@ export function pageFromState(state: unknown): number | undefined {
 const REQUIRED: Array<[string, string[]]> = [
   ["Map.prototype.getOrInsertComputed", ["Map", "prototype", "getOrInsertComputed"]],
   ["Map.prototype.getOrInsert", ["Map", "prototype", "getOrInsert"]],
+  ["WeakMap.prototype.getOrInsertComputed", ["WeakMap", "prototype", "getOrInsertComputed"]],
+  ["WeakMap.prototype.getOrInsert", ["WeakMap", "prototype", "getOrInsert"]],
   ["Promise.withResolvers", ["Promise", "withResolvers"]],
   ["Promise.try", ["Promise", "try"]],
   ["RegExp.escape", ["RegExp", "escape"]],
+  ["URL.parse", ["URL", "parse"]],
+  ["AbortSignal.any", ["AbortSignal", "any"]],
+  ["Math.sumPrecise", ["Math", "sumPrecise"]],
+  ["Uint8Array.fromBase64", ["Uint8Array", "fromBase64"]],
+  ["Uint8Array.prototype.toBase64", ["Uint8Array", "prototype", "toBase64"]],
+  ["Uint8Array.prototype.toHex", ["Uint8Array", "prototype", "toHex"]],
+  ["ArrayBuffer.prototype.transferToFixedLength", ["ArrayBuffer", "prototype", "transferToFixedLength"]],
+  ["Iterator.prototype.filter", ["Iterator", "prototype", "filter"]],
+  ["Iterator.prototype.find", ["Iterator", "prototype", "find"]],
+  ["Iterator.prototype.some", ["Iterator", "prototype", "some"]],
+  ["Iterator.prototype.toArray", ["Iterator", "prototype", "toArray"]],
+  ["Set.prototype.intersection", ["Set", "prototype", "intersection"]],
+  ["Array.prototype.toReversed", ["Array", "prototype", "toReversed"]],
+  ["Array.prototype.toSpliced", ["Array", "prototype", "toSpliced"]],
+  ["Array.prototype.findLast", ["Array", "prototype", "findLast"]],
+  ["structuredClone", ["structuredClone"]],
 ];
 
 /**
- * Built-ins our pdf.js build calls unconditionally that this JS runtime lacks. builtins.ts fills in all of these
- * where missing, so this only catches a runtime where that failed.
+ * Built-ins our pdf.js calls unconditionally that this JS runtime lacks, checked after pdf.js has loaded. Its legacy
+ * build fills in most of them where missing (core-js); the rest (AbortSignal.any, Promise.withResolvers,
+ * ArrayBuffer.prototype.transferToFixedLength, structuredClone …) need a newer browser. tests/pdfjsFeatures.test.ts
+ * keeps this list in step with what pdf.js calls.
  */
 export function missingPdfjsFeatures(g: object): string[] {
   return REQUIRED.filter(([, path]) => {

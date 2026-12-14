@@ -26,14 +26,20 @@ test("pageFromState reads a saved page number, ignoring junk", () => {
 });
 
 test("missingPdfjsFeatures lists the built-ins our pdf.js needs and this runtime lacks", () => {
-  const modern = {
-    Map: { prototype: { getOrInsertComputed() {}, getOrInsert() {} } },
-    Promise: { withResolvers() {}, try() {} },
-    RegExp: { escape() {} },
+  const all = missingPdfjsFeatures({});
+  const runtime = (lacking: string[]): Record<string, unknown> => {
+    const g: Record<string, unknown> = {};
+    for (const name of all) {
+      if (lacking.includes(name)) continue;
+      const path = name.split(".");
+      let at = g;
+      for (const key of path.slice(0, -1)) at = (at[key] ??= {}) as Record<string, unknown>;
+      at[path[path.length - 1] ?? ""] = () => undefined;
+    }
+    return g;
   };
-  expect(missingPdfjsFeatures(modern)).toEqual([]);
-  const old = { Map: { prototype: {} }, Promise: { withResolvers() {} }, RegExp: {} };
-  expect(missingPdfjsFeatures(old)).toEqual(["Map.prototype.getOrInsertComputed", "Map.prototype.getOrInsert", "Promise.try", "RegExp.escape"]);
+  expect(missingPdfjsFeatures(runtime([]))).toEqual([]);
+  expect(missingPdfjsFeatures(runtime(["Promise.try", "AbortSignal.any"]))).toEqual(["Promise.try", "AbortSignal.any"]);
 });
 
 test("resizeAction: a hidden view (no size) is left alone; fit modes re-fit, other scales just update", () => {
