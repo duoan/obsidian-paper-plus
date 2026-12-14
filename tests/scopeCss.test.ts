@@ -4,6 +4,8 @@ import { scopeSelector } from "../scripts/scope";
 test("scopeSelector: plugin rules go under .pp-view; modals and the scope itself stay as they are", () => {
   expect(scopeSelector(".pp-toolbar")).toBe(".pp-view .pp-toolbar");
   expect(scopeSelector(".pp-modal .setting-item")).toBe(".pp-modal .setting-item");
+  expect(scopeSelector(".nav-folder.pp-hidden-folder")).toBe(".nav-folder.pp-hidden-folder");
+  expect(scopeSelector(".pp-hidden-folder")).toBe(".pp-hidden-folder");
   expect(scopeSelector(".pp-view.is-dark .page")).toBe(".pp-view.is-dark .page");
   expect(scopeSelector("body")).toBe(".pp-view");
   expect(scopeSelector(":root")).toBe(".pp-view");

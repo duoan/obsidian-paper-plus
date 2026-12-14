@@ -204,6 +204,11 @@
   opacity: 1;
 }
 
+/* The annotation data folder's entry in Obsidian's file list, unless "Show annotation data in the file list" is on. */
+.nav-folder.pp-hidden-folder {
+  display: none;
+}
+
 /* Links over citations found in the text of a PDF that has none, built like pdf.js's links, above the text. */
 .pp-text-cites {
   position: absolute;

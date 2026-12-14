@@ -25,6 +25,7 @@ test("DEFAULT_SETTINGS match the spec defaults", () => {
     darkMode: "auto",
     citationClick: "browser",
     linkPreview: true,
+    showDataInFileList: false,
     originalColorPaths: [],
     s2ApiKeySecret: "",
     dataFolder: "Papers/_data",

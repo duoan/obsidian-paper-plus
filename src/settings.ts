@@ -24,6 +24,8 @@ export interface PaperPlusSettings {
   citationClick: CitationClick;
   /** Hovering an internal link shows the PDF where it goes. */
   linkPreview: boolean;
+  /** Show the annotation data folder in Obsidian's file list (hidden by default). */
+  showDataInFileList: boolean;
   originalColorPaths: string[];
   /** Name of the Semantic Scholar key in Obsidian's secret storage (the key itself never enters data.json). */
   s2ApiKeySecret: string;
@@ -62,6 +64,7 @@ export const DEFAULT_SETTINGS: PaperPlusSettings = {
   darkMode: "auto",
   citationClick: "browser",
   linkPreview: true,
+  showDataInFileList: false,
   originalColorPaths: [],
   s2ApiKeySecret: "",
   dataFolder: "Papers/_data",
@@ -126,6 +129,7 @@ export function mergeSettings(saved: unknown): PaperPlusSettings {
     darkMode: pick(raw.darkMode, DARK_MODES, DEFAULT_SETTINGS.darkMode),
     citationClick: pick(raw.citationClick, CITATION_CLICKS, DEFAULT_SETTINGS.citationClick),
     linkPreview: typeof raw.linkPreview === "boolean" ? raw.linkPreview : DEFAULT_SETTINGS.linkPreview,
+    showDataInFileList: typeof raw.showDataInFileList === "boolean" ? raw.showDataInFileList : DEFAULT_SETTINGS.showDataInFileList,
     originalColorPaths: Array.isArray(raw.originalColorPaths)
       ? raw.originalColorPaths.filter((p): p is string => typeof p === "string")
       : [],

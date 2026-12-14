@@ -42,6 +42,7 @@ export class PaperPlusSettingTab extends PluginSettingTab {
           this.folder("pdfFolder", S.settingPdfFolder, S.settingPdfFolderDesc),
           this.folder("conceptsFolder", S.settingConceptsFolder, S.settingConceptsFolderDesc),
           this.folder("dataFolder", S.settingDataFolder, S.settingDataFolderDesc),
+          { name: S.settingShowDataInFileList, desc: S.settingShowDataInFileListDesc, control: { type: "toggle", key: "showDataInFileList" } },
         ],
       },
       {

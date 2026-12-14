@@ -57,6 +57,8 @@ export const S = {
   commandUnderline: "Underline selection",
   settingDataFolder: "Annotation data folder",
   settingDataFolderDesc: "Each paper gets a subfolder with one annotation file per device, so iCloud never has to merge a file.",
+  settingShowDataInFileList: "Show annotation data in the file list",
+  settingShowDataInFileListDesc: "Off: the annotation data folder is hidden in Obsidian's file list. Its files stay in the vault and still sync.",
   settingNotesFolder: "Paper notes folder",
   settingNotesFolderDesc: "Where Paper+ creates a note for each paper.",
   settingPalette: "Highlight colors",

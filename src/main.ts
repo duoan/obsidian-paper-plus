@@ -41,6 +41,7 @@ import { missingPdfjsFeatures, staleLeaves } from "./reader/viewHelpers";
 import { PaperView, VIEW_TYPE } from "./reader/PaperView";
 import { getPdfjs, type PdfjsBundle } from "./reader/pdfjs";
 import { loadNodeModules, type NodeModules } from "./ai/node";
+import { DataFolderHider, folderToHide } from "./store/fileListHiding";
 import { installOpenRedirect, openWithDefaultViewer } from "./reader/redirect";
 import { mergeSettings, type PaperPlusSettings } from "./settings";
 import { PaperPlusSettingTab } from "./settingsTab";
@@ -64,6 +65,8 @@ export default class PaperPlusPlugin extends Plugin {
   missingFeatures: string[] = [];
   /** Papers whose summary is being written (one run each); their PDF toolbars show it. */
   readonly summaryRuns = new SummaryRuns(() => this.refreshSummaryButtons());
+  /** Keeps the annotation data folder out of the file list (unless the setting shows it). */
+  private dataHider: DataFolderHider | null = null;
   /** Node's fs, os, path and child_process, for running local agents; loaded first thing in onload. */
   private node!: NodeModules;
 
@@ -72,6 +75,7 @@ export default class PaperPlusPlugin extends Plugin {
     this.settings = mergeSettings(await this.loadData());
     this.deviceId = getDeviceId(this.app, platformLabel(Platform));
     this.addSettingTab(new PaperPlusSettingTab(this.app, this));
+    this.dataHider = new DataFolderHider(this, () => folderToHide(this.settings));
     if (process.env.NODE_ENV !== "production") this.debugGetPdfjs = getPdfjs;
 
     this.missingFeatures = missingPdfjsFeatures(window);
@@ -646,6 +650,7 @@ export default class PaperPlusPlugin extends Plugin {
 
   async saveSettings(): Promise<void> {
     await this.saveData(this.settings);
+    this.dataHider?.refresh(); // the data folder, or whether it shows, may have changed
   }
 
   /** Re-render open papers after a colour setting changes. */

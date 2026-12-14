@@ -10,6 +10,8 @@ export function scopeSelector(selector: string, scope = SCOPE): string {
   if (selector.startsWith(scope) && !/^[\w-]/.test(selector.slice(scope.length))) return selector;
   // Our modals live outside any view; their rules start with .pp-modal and stay global.
   if (/^\.pp-modal(?![\w-])/.test(selector)) return selector;
+  // The data folder's entry in Obsidian's file list is hidden by a class on it, outside any view.
+  if (/^[^\s>+~]*\.pp-hidden-folder(?![\w-])/.test(selector)) return selector;
   if (selector === ":root" || selector === "html" || selector === "body") return scope;
   if (/^(:root|html|body)\b/.test(selector)) return scope + selector.replace(/^(:root|html|body)/, "");
   const body = BODY_CLASS.exec(selector);

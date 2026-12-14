@@ -102,7 +102,7 @@ tags: ["paper"]
 
 The parts between `%% pp:begin … %%` and `%% pp:end %%` belong to Paper+ and are rewritten only when you run Import, Create note for this PDF, Refresh references or Generate summary. Everything else is yours: write anywhere outside those markers and it is never touched. Paper+ only ever changes notes that have a `pp-key`, and never replaces an existing file.
 
-Graph tips: filter with `tag:#paper OR tag:#concept` to see papers and concepts only, and add `-path:Papers/_data` to hide the annotation data files. Unresolved reference links show papers you cite but haven't imported; turn on **Existing files only** to hide them.
+Graph tips: filter with `tag:#paper OR tag:#concept` to see papers and concepts only. Unresolved reference links show papers you cite but haven't imported; turn on **Existing files only** to hide them.
 
 ### Export
 **Export annotated PDF** (in the command palette, and in a PDF's file menu) writes a copy next to the PDF, `paper.annotated.pdf`, with your highlights, underlines, notes and ink saved as standard PDF annotations. Preview, Acrobat, Chrome, Firefox and Obsidian's own viewer show them, and comments appear as the annotations' notes. The original PDF is never changed; exporting again replaces the copy.
@@ -118,7 +118,9 @@ Annotations and ink are stored so that iCloud (or any sync that copies whole fil
 - Every annotation and stroke carries a timestamp. Paper+ reads all the devices' files for a paper, plus any conflict copies such as `annotations.mac-7c21 2.md`, and keeps the newest version of each annotation. Deleting an annotation or erasing a stroke writes a deletion marker, so a deletion on one device wins over an older copy on another, including erasing a stroke drawn on the other device.
 - When sync brings in another device's file, the open PDF and the paper note update on their own.
 
-The data files are ordinary markdown. Each annotation is a callout with the quoted text, your comment and a link back to the PDF, so they stay readable and searchable without the plugin. Ink files hold one line of JSON per stroke in a `pp-ink` code block; the strokes themselves need Paper+ to be seen. To keep them out of the graph, add `-path:Papers/_data` to the graph view's search filter.
+The data files are ordinary markdown. Each annotation is a callout with the quoted text, your comment and a link back to the PDF, so they stay readable and searchable without the plugin. Ink files hold one line of JSON per stroke in a `pp-ink` code block; the strokes themselves need Paper+ to be seen.
+
+The data folder is hidden in Obsidian's file list; turn on **Show annotation data in the file list** to see it. It's still in the vault (Finder and the Files app show it), it syncs like any note, and it shows again if Paper+ is turned off. To keep it out of search and the graph as well, add it under **Settings → Files and links → Excluded files**; your comments then stop showing up in search.
 
 `<paper>` is the arXiv id when the PDF has one, else a DOI-based name, else the file name.
 
