@@ -2,7 +2,7 @@ import esbuild from "esbuild";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { builtinModules } from "node:module";
-import { nodeModuleUses } from "./scripts/nodeFree.ts";
+import { nodeModuleUses, stripNodeNames } from "./scripts/nodeFree.ts";
 import { collectNotices, noticesComment, renderNotices } from "./scripts/notices.ts";
 
 const mode = process.argv[2]; // "production" | "development-once" | undefined (watch)
@@ -24,16 +24,13 @@ const rawPlugin = {
   },
 };
 
-// Node's process.getBuiltinModule loads fs, crypto … at run time. Paper+ also runs on iPad, so in bundled packages
-// it becomes a property no runtime has: code that probes for it takes its other path (pdf-lib's pure-JS crypto), and
-// pdf.js's Node-only branches, never taken in Obsidian, could only throw. A fixed rename: the build stays reproducible.
-const noBuiltinModulePlugin = {
-  name: "no-builtin-module",
+// Paper+ also runs on iPad: bundled packages' Node module loads and names come out (see stripNodeNames).
+const noNodeNamesPlugin = {
+  name: "no-node-names",
   setup(build) {
     build.onLoad({ filter: /[\\/]node_modules[\\/].*\.[cm]?js$/ }, async (args) => {
-      const text = await readFile(args.path, "utf8");
-      if (!text.includes("getBuiltinModule")) return undefined;
-      return { contents: text.replaceAll("getBuiltinModule", "ppNoBuiltinModules"), loader: "js" };
+      const contents = stripNodeNames(args.path, await readFile(args.path, "utf8"));
+      return contents === undefined ? undefined : { contents, loader: "js" };
     });
   },
 };
@@ -50,7 +47,7 @@ const context = await esbuild.context({
   treeShaking: true,
   minify: prod,
   define: { "process.env.NODE_ENV": JSON.stringify(prod ? "production" : "development") },
-  plugins: [rawPlugin, noBuiltinModulePlugin],
+  plugins: [rawPlugin, noNodeNamesPlugin],
   outfile: "main.js",
   banner: { js: "/*! Paper+ (MIT). Bundles third-party code, including pdf.js (Apache-2.0); their licenses are at the end of this file. */" },
   metafile: prod,
