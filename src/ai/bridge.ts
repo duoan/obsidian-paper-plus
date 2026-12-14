@@ -31,8 +31,13 @@ export interface AgentRequest {
   schema: Record<string, unknown>;
 }
 
-/** The agent's structured answer (checked by Paper+), or why there is none: "agent" carries the agent's own words. */
-export type AgentResult = { ok: true; output: unknown } | { ok: false; failure: "agent" | "agent-start" | "timeout"; message: string };
+/**
+ * The agent's structured answer (checked by Paper+), or why there is none: "agent" carries the agent's own words;
+ * "refusal" and "max_tokens" are the model declining or its answer being cut off, which Paper+ words itself.
+ */
+export type AgentResult =
+  | { ok: true; output: unknown }
+  | { ok: false; failure: "agent" | "agent-start" | "timeout" | "refusal" | "max_tokens"; message: string };
 
 export interface AgentsBridge {
   version: 1;

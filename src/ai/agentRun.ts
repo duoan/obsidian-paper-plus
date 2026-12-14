@@ -25,7 +25,7 @@ export async function summarizeWithAgent(
   }
   const result = await bridge.run(agent.id, path, request);
   if (!result.ok) {
-    if (result.failure === "timeout") throw new SummaryError("timeout");
+    if (result.failure === "timeout" || result.failure === "refusal" || result.failure === "max_tokens") throw new SummaryError(result.failure);
     if (result.failure === "agent-start") throw new SummaryError("agent-start", S.summaryAgentStart(agent.name, path, result.message));
     throw new SummaryError("agent", result.message);
   }

@@ -59,3 +59,8 @@ test("the agent's output is checked: anything but a valid summary is unparsable"
     expect((e as SummaryError).reason).toBe("unparsable");
   }
 });
+
+test("an agent's refusal and cut-off answer keep Paper+'s own messages", async () => {
+  await expect(summarizeWithAgent(bridge({ ok: false, failure: "refusal", message: "" }), PDF_AGENT, "/c", paper(), opts)).rejects.toMatchObject({ reason: "refusal" });
+  await expect(summarizeWithAgent(bridge({ ok: false, failure: "max_tokens", message: "" }), PDF_AGENT, "/c", paper(), opts)).rejects.toMatchObject({ reason: "max_tokens" });
+});
