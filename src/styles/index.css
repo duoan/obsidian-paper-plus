@@ -231,10 +231,23 @@
   cursor: pointer;
 }
 
-/* A long press on a link previews it instead of opening iOS's link menu (which would offer to open "#cite.…"). */
+/* A long press on a link previews it. Without these, iOS also opens its link menu (which would offer to open
+   "#cite.…"), lifts the link to drag it about 150 ms after the preview opens, and, over a citation found in the
+   text, selects the words under it (which brings up the highlight bar). */
 .pp-container .annotationLayer .linkAnnotation > a,
 .pp-text-cites .linkAnnotation > a {
   -webkit-touch-callout: none;
+}
+
+.is-mobile .pp-container .annotationLayer .linkAnnotation > a,
+.is-mobile .pp-text-cites .linkAnnotation > a {
+  -webkit-user-drag: none;
+}
+
+/* As pdf.js's own link sections. */
+.pp-text-cites .linkAnnotation {
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 /* Annotation layer: between the page canvas and the text layer; clicks go through to the text. */

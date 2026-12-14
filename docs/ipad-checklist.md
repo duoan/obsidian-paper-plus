@@ -21,7 +21,7 @@ Run this before the release that brings iPad support (Paper+ 1.2.0). Each step s
 - [ ] 2.2 Long-press a word: iOS selects it and the highlight bar appears under it. Drag the handles: the bar follows. Pick a color: it's highlighted.
 - [ ] 2.3 Tap a highlight: its editor opens; write a comment, close, tap again: the comment is there.
 - [ ] 2.4 Tap a citation like `[12]`: the cited paper opens in the browser (or the reader jumps to the reference list, if that's the setting).
-- [ ] 2.5 Rest a finger on a citation for half a second: the preview of the reference opens, with no iOS link menu. Lift the finger: it stays. Scroll inside it. Tap elsewhere: it closes.
+- [ ] 2.5 Rest a finger on a citation for half a second: the preview of the reference opens, with no iOS link menu, and the link doesn't lift off the page as if to be dragged. Lift the finger: it stays. Scroll inside it. Tap elsewhere: it closes.
 - [ ] 2.6 Rest a finger on a citation, then tap the same citation within a second of the preview opening: the link is followed.
 - [ ] 2.7 Long-press a figure or section link: the preview shows the figure or section.
 - [ ] 2.8 Open a PDF without links of its own (an older or publisher PDF), where Paper+ turns the citations it finds in the text into links. A long press on one of them previews it too, and no text gets selected.
