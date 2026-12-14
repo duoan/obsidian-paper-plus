@@ -1,4 +1,5 @@
 import workerSrc from "pdfjs-dist/build/pdf.worker.min.mjs?raw";
+import { BUILTINS_SOURCE } from "./builtins";
 import { lib, viewer } from "./pdfjsBundle";
 
 export interface PdfjsBundle {
@@ -17,7 +18,8 @@ export function getPdfjs(): PdfjsBundle {
 }
 
 function setUpWorker(lib: PdfjsBundle["lib"]): void {
-  const url = URL.createObjectURL(new Blob([workerSrc], { type: "text/javascript" }));
+  // The worker is its own global: it gets the same filled-in built-ins first.
+  const url = URL.createObjectURL(new Blob([BUILTINS_SOURCE, workerSrc], { type: "text/javascript" }));
   // workerSrc doubles as the source pdf.js imports for its main-thread fallback.
   lib.GlobalWorkerOptions.workerSrc = url;
   // rendererSrc is deliberately left unset: pages must render on main-thread canvases
