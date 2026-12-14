@@ -122,6 +122,14 @@ export const S = {
     `${name} wasn't found on this computer. Set its path in Paper+ settings (AI summary), or choose another way to summarize there.`,
   summaryNoBackend:
     "To write AI summaries, install Claude Code, Codex or Antigravity (agy) and sign in to it, or add your Claude API key in Paper+ settings (AI summary).",
+  summaryNeedsAddOn: (name: string) =>
+    `${name} summaries now come from the Paper+ Agents plugin (desktop). Install it from Community plugins, or switch AI summary to the Claude API key.`,
+  summaryNeedsKeyOrAddOn:
+    "Add your Claude API key in Paper+ settings (AI summary), or install the Paper+ Agents plugin (desktop) to summarize with Claude Code, Codex or Antigravity.",
+  summaryAddOnOutdated: "Paper+ and Paper+ Agents don't match. Update both in Community plugins.",
+  viaApiInstead: (name: string) => `the Claude API (${name} isn't available on this device)`,
+  agentsMoved:
+    "Paper+ no longer runs Claude Code, Codex or Antigravity itself. To keep summarizing with them, install the Paper+ Agents plugin (desktop) from Community plugins. Without it, AI summaries use your Claude API key, which is billed per call.",
   summaryAgentSaid: (name: string, said: string) => `${name} said: ${said}`,
   summaryAgentStart: (name: string, bin: string, why: string) => `${name} didn't start (${bin}): ${why}`,
   summaryTimeout: (name: string) => `${name} didn't finish within 10 minutes.`,
@@ -153,6 +161,10 @@ export const S = {
   settingSummaryBackendDesc:
     "Claude Code, Codex and Antigravity use the account each is signed in to on this computer, so no key is needed here. Claude Code reads the PDF itself; Codex and Antigravity get its text, without figures.",
   summaryBackendAuto: "First installed: Claude Code, Codex, Antigravity; else API key",
+  summaryBackendAutoNoAgents: "Automatic (Claude API key)",
+  settingSummaryBackendDescNoAgents: "Summaries use your Claude API key, set below.",
+  settingLocalAgents: "Local agents",
+  settingAgentsAddOn: "To summarize with Claude Code, Codex or Antigravity, install the Paper+ Agents plugin (desktop).",
   summaryBackendApi: "Claude API key",
   settingAgentPath: (name: string) => `${name} path`,
   settingAgentFound: (path: string) => `Using ${path}. Leave empty to look in the usual places.`,

@@ -1,6 +1,5 @@
-import { App, PluginSettingTab, type SettingDefinition, type SettingDefinitionItem } from "obsidian";
-import { AGENT_IDS, type AgentId } from "./ai/agent";
-import { AGENTS } from "./ai/registry";
+import { App, Platform, PluginSettingTab, type SettingDefinition, type SettingDefinitionItem } from "obsidian";
+import { AGENT_IDS, AGENT_LABELS, type AgentId } from "./ai/agentIds";
 import type PaperPlusPlugin from "./main";
 import { DEFAULT_SETTINGS, settingValue, withSetting, type PaperPlusSettings } from "./settings";
 import { S } from "./strings";
@@ -51,13 +50,21 @@ export class PaperPlusSettingTab extends PluginSettingTab {
         items: [
           {
             name: S.settingSummaryBackend,
-            desc: S.settingSummaryBackendDesc,
+            desc: this.agentsConnected() ? S.settingSummaryBackendDesc : S.settingSummaryBackendDescNoAgents,
             control: {
               type: "dropdown",
               key: "summaryBackend",
-              options: { auto: S.summaryBackendAuto, ...Object.fromEntries(AGENT_IDS.map((id) => [id, AGENTS[id].name])), api: S.summaryBackendApi },
+              options: {
+                auto: this.agentsConnected() ? S.summaryBackendAuto : S.summaryBackendAutoNoAgents,
+                // Agents while Paper+ Agents is there; a saved one stays listed so the choice still shows.
+                ...Object.fromEntries(
+                  AGENT_IDS.filter((id) => this.agentsConnected() || id === this.plugin.settings.summaryBackend).map((id) => [id, AGENT_LABELS[id].name]),
+                ),
+                api: S.summaryBackendApi,
+              },
             },
           },
+          { name: S.settingLocalAgents, desc: S.settingAgentsAddOn, visible: () => Platform.isDesktopApp && !this.agentsConnected() },
           ...AGENT_IDS.flatMap((id) => this.agentSettings(id)),
           { name: S.settingClaudeKey, desc: S.settingClaudeKeyDesc, control: { type: "secret", key: "claudeApiKeySecret" } },
           {
@@ -74,6 +81,15 @@ export class PaperPlusSettingTab extends PluginSettingTab {
         items: this.plugin.settings.palette.map((_, i) => this.paletteColor(i)),
       },
     ];
+  }
+
+  /** Paper+ Agents came or went: the agent choices and rows follow. */
+  refreshAgents(): void {
+    this.update();
+  }
+
+  private agentsConnected(): boolean {
+    return this.plugin.agents?.state === "connected";
   }
 
   getControlValue(key: string): unknown {
@@ -103,13 +119,13 @@ export class PaperPlusSettingTab extends PluginSettingTab {
    * and Antigravity, its model (shown when that agent is chosen).
    */
   private agentSettings(id: AgentId): SettingDefinition[] {
-    const agent = AGENTS[id];
+    const agent = AGENT_LABELS[id];
     const backend = (): PaperPlusSettings["summaryBackend"] => this.plugin.settings.summaryBackend;
     const rows: SettingDefinition[] = [
       {
         name: S.settingAgentPath(agent.name),
         aliases: [agent.command],
-        visible: () => backend() === "auto" || backend() === id,
+        visible: () => this.agentsConnected() && (backend() === "auto" || backend() === id),
         render: (setting) => {
           const showFound = (): void => {
             const found = this.plugin.findAgent(id);
@@ -132,7 +148,7 @@ export class PaperPlusSettingTab extends PluginSettingTab {
       rows.push({
         name: S.settingAgentModel(agent.name),
         desc: S.settingAgentModelDesc(agent.name, id === "codex" ? S.settingCodexModelHint : S.settingAntigravityModelHint),
-        visible: () => backend() === id,
+        visible: () => this.agentsConnected() && backend() === id,
         control: { type: "text", key: `agentModels.${id}` },
       });
     }

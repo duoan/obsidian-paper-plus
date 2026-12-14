@@ -35,3 +35,11 @@ export function chooseSummaryBackend(
   if (env.mobile) return { kind: "missing", what: "key" };
   return env.agents === "outdated" ? { kind: "missing", what: "outdated" } : { kind: "missing", what: "add-on", agent: null };
 }
+
+/**
+ * Whether to show, once per device, that local agents moved to Paper+ Agents: on desktop, without the add-on,
+ * when summaries may have used an agent (a chosen one, or "auto"), and not shown before.
+ */
+export function agentsNoticeDue(env: { mobile: boolean; agents: AgentsState; setting: SummaryBackendSetting; shown: boolean }): boolean {
+  return !env.mobile && env.agents !== "connected" && env.setting !== "api" && !env.shown;
+}

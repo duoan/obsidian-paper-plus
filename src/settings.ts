@@ -1,4 +1,4 @@
-import { AGENT_IDS, SUMMARY_BACKENDS, type AgentId, type SummaryBackendSetting } from "./ai/agent";
+import { AGENT_IDS, SUMMARY_BACKENDS, type AgentId, type SummaryBackendSetting } from "./ai/agentIds";
 
 export type DarkMode = "auto" | "light" | "dark";
 export type CitationClick = "browser" | "jump";

@@ -6,11 +6,11 @@ import { annotatedPath, isAnnotatedCopy } from "./export/name";
 import { exportFailureMessage, exportOutcome } from "./export/outcome";
 import { exportAnnotatedPdf } from "./export/pdf";
 import { canonicalKeywords, mergeKeywordLinks, summarizePaper, SummaryError, summaryMarkdown, type SummaryFailure } from "./ai/summary";
-import { AGENT_IDS, AGENT_TIMEOUT_MS, agentEnv, chooseSummaryBackend, findAgent, summarizeWithAgent, type AgentHost, type AgentId, type AgentSpec } from "./ai/agent";
+import { AGENT_LABELS, type AgentId } from "./ai/agentIds";
+import { summarizeWithAgent } from "./ai/agentRun";
+import { AgentsLink } from "./ai/bridge";
+import { agentsNoticeDue, chooseSummaryBackend, type SummaryBackend } from "./ai/route";
 import { extractPaperText } from "./ai/paperText";
-import { runProcess } from "./ai/process";
-import { AGENTS } from "./ai/registry";
-import type { PaperSummary } from "./ai/summary";
 import { SummaryRuns } from "./ai/summaryRuns";
 import { pdfForKey, pdfLink, registerAnnotationsBlock } from "./annotations/codeBlock";
 import { PaperStores } from "./store/paperStores";
@@ -40,7 +40,6 @@ import { UnsupportedPaperView } from "./reader/UnsupportedView";
 import { missingPdfjsFeatures, staleLeaves } from "./reader/viewHelpers";
 import { PaperView, VIEW_TYPE } from "./reader/PaperView";
 import { getPdfjs, type PdfjsBundle } from "./reader/pdfjs";
-import { loadNodeModules, type NodeModules } from "./ai/node";
 import { DataFolderHider, folderToHide } from "./store/fileListHiding";
 import { installOpenRedirect, openWithDefaultViewer } from "./reader/redirect";
 import { mergeSettings, type PaperPlusSettings } from "./settings";
@@ -67,14 +66,20 @@ export default class PaperPlusPlugin extends Plugin {
   readonly summaryRuns = new SummaryRuns(() => this.refreshSummaryButtons());
   /** Keeps the annotation data folder out of the file list (unless the setting shows it). */
   private dataHider: DataFolderHider | null = null;
-  /** Node's fs, os, path and child_process, for running local agents; loaded first thing in onload. */
-  private node!: NodeModules;
+  /** Paper+ Agents (a desktop plugin that runs Claude Code, Codex and Antigravity), when it's there. */
+  agents: AgentsLink | null = null;
+  private settingTab!: PaperPlusSettingTab;
 
   async onload(): Promise<void> {
-    this.node = await loadNodeModules();
     this.settings = mergeSettings(await this.loadData());
     this.deviceId = getDeviceId(this.app, platformLabel(Platform));
-    this.addSettingTab(new PaperPlusSettingTab(this.app, this));
+    this.settingTab = new PaperPlusSettingTab(this.app, this);
+    // Before the tab is added (which reads the agents' state); a change while the link is being made is already in it.
+    this.agents = new AgentsLink(this.app.workspace, (ref) => this.registerEvent(ref), () => {
+      if (this.agents) this.settingTab.refreshAgents();
+    });
+    this.addSettingTab(this.settingTab);
+    this.app.workspace.onLayoutReady(() => window.setTimeout(() => this.noticeAgentsMoved(), AGENTS_NOTICE_DELAY_MS));
     this.dataHider = new DataFolderHider(this, () => folderToHide(this.settings));
     if (process.env.NODE_ENV !== "production") this.debugGetPdfjs = getPdfjs;
 
@@ -523,22 +528,31 @@ export default class PaperPlusPlugin extends Plugin {
     }
     const secret = this.settings.claudeApiKeySecret;
     const apiKey = secret ? this.app.secretStorage.getSecret(secret) : null;
+    const mobile = !Platform.isDesktopApp;
     const backend = chooseSummaryBackend(this.settings.summaryBackend, {
-      found: this.settings.summaryBackend === "api" ? {} : this.findAgents(),
+      agents: this.agents?.state ?? "missing",
+      found: this.settings.summaryBackend === "api" || mobile ? {} : this.findAgents(),
       apiKey: !!apiKey,
+      mobile,
     });
     if (backend.kind === "missing") {
-      new Notice(backend.what === "key" ? S.summaryNoKey : backend.what === "either" ? S.summaryNoBackend : S.summaryAgentMissing(AGENTS[backend.what].name), 10000);
+      new Notice(missingBackendText(backend), 10000);
       return;
     }
-    const agent = backend.kind === "agent" ? AGENTS[backend.agent] : null;
+    const bridge = this.agents?.bridge ?? null;
+    const agent = backend.kind === "agent" ? (bridge?.agents.find((a) => a.id === backend.agent) ?? null) : null;
+    if (backend.kind === "agent" && !(bridge && agent)) {
+      new Notice(S.summaryAgentMissing(AGENT_LABELS[backend.agent].name), 10000);
+      return;
+    }
     const pdfPath = notePdfPath(this.app, note);
     const pdf = pdfPath ? this.app.vault.getFileByPath(pdfPath) : null;
     if (!pdf) {
       new Notice(S.summaryNoPdf, 10000);
       return;
     }
-    const notice = new Notice(S.summarizing(note.basename, agent?.name ?? "Claude"), 0);
+    const via = agent?.name ?? (backend.kind === "api" && backend.instead ? S.viaApiInstead(AGENT_LABELS[backend.instead].name) : "Claude");
+    const notice = new Notice(S.summarizing(note.basename, via), 0);
     const finish = (message: string, ms: number): void => {
       notice.setMessage(message);
       window.setTimeout(() => notice.hide(), ms);
@@ -549,8 +563,11 @@ export default class PaperPlusPlugin extends Plugin {
       const known = this.knownConcepts();
       const bytes = await this.app.vault.readBinary(pdf);
       const summary =
-        backend.kind === "agent" && agent
-          ? await this.summarizeWithAgent(agent, backend.path, { pdf: bytes, ...(pages ? { pages } : {}), text: () => this.pdfText(bytes, open) }, known)
+        backend.kind === "agent" && agent && bridge
+          ? await summarizeWithAgent(bridge, agent, backend.path, { pdf: bytes, ...(pages ? { pages } : {}), text: () => this.pdfText(bytes, open) }, {
+              model: agent.id === "claude-code" ? this.settings.claudeModel : this.settings.agentModels[agent.id],
+              knownConcepts: known,
+            })
           : await summarizePaper(claudeClient(apiKey ?? "", requestUrlFetch(requestUrl)), bytes, {
               model: this.settings.claudeModel,
               knownConcepts: known,
@@ -577,50 +594,30 @@ export default class PaperPlusPlugin extends Plugin {
     }
   }
 
-  /** An agent's program on this computer (its settings path, else the usual install places); null when absent. */
+  /** An agent's program on this computer, found by Paper+ Agents (its settings path, else the usual places); null without it. */
   findAgent(id: AgentId): string | null {
-    const { fs, os } = this.node;
-    return findAgent(AGENTS[id], this.settings.agentPaths[id], os.homedir(), (p) => fs.existsSync(p), process.platform);
+    const bridge = this.agents?.bridge;
+    return bridge?.agents.some((a) => a.id === id) ? bridge.find(id, this.settings.agentPaths[id]) : null;
   }
 
   private findAgents(): Partial<Record<AgentId, string>> {
     const found: Partial<Record<AgentId, string>> = {};
-    for (const id of AGENT_IDS) {
-      const path = this.findAgent(id);
-      if (path) found[id] = path;
+    for (const agent of this.agents?.bridge?.agents ?? []) {
+      const path = this.findAgent(agent.id);
+      if (path) found[agent.id] = path;
     }
     return found;
   }
 
   /**
-   * One summary through a local agent, run in a fresh empty folder under the system temp folder (no project
-   * files, CLAUDE.md or AGENTS.md there) with a PATH that can find it; the folder is removed afterwards.
+   * Once per device, after updating: Paper+ no longer runs local agents itself. Shown on desktop when Paper+ Agents
+   * isn't there and summaries may have used an agent (a chosen one, or "auto", the default).
    */
-  private async summarizeWithAgent(
-    agent: AgentSpec,
-    bin: string,
-    paper: { pdf: ArrayBuffer; pages?: number; text: () => Promise<string> },
-    knownConcepts: string[],
-  ): Promise<PaperSummary> {
-    const { fs, os, path } = this.node;
-    const { spawn } = this.node.childProcess;
-    const env = agentEnv(process.env, bin, process.platform);
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "paper-plus-"));
-    const host: AgentHost = {
-      dir,
-      run: (args, stdin, files) => {
-        for (const [name, content] of Object.entries(files)) fs.writeFileSync(path.join(dir, name), content);
-        return runProcess(spawn, bin, args, stdin, { cwd: dir, env, timeoutMs: AGENT_TIMEOUT_MS }).catch((e: unknown) => {
-          throw new SummaryError("agent-start", S.summaryAgentStart(agent.name, bin, e instanceof Error ? e.message : String(e)));
-        });
-      },
-    };
-    const model = agent.id === "claude-code" ? this.settings.claudeModel : this.settings.agentModels[agent.id];
-    try {
-      return await summarizeWithAgent(agent, host, paper, { model, knownConcepts });
-    } finally {
-      fs.rmSync(dir, { recursive: true, force: true });
-    }
+  private noticeAgentsMoved(): void {
+    const shown = this.app.loadLocalStorage(AGENTS_NOTICE_KEY) === "1";
+    if (!agentsNoticeDue({ mobile: !Platform.isDesktopApp, agents: this.agents?.state ?? "missing", setting: this.settings.summaryBackend, shown })) return;
+    this.app.saveLocalStorage(AGENTS_NOTICE_KEY, "1");
+    new Notice(S.agentsMoved, 0);
   }
 
   /** The PDF's text for agents that read text: from the open reader's document, else a copy loaded just for this. */
@@ -687,6 +684,20 @@ const SUMMARY_FAILURES: Record<SummaryFailure, string> = {
 };
 
 /** A summary failure in words. API errors never carry the key; only their status and message are shown. */
+/** Remembered per device (local storage): the notice about Paper+ Agents was shown. */
+const AGENTS_NOTICE_KEY = "paper-plus-agents-notice-shown";
+/** Paper+ Agents may load after Paper+; give it a moment to announce itself before the notice. */
+const AGENTS_NOTICE_DELAY_MS = 2000;
+
+/** Why a summary can't start, and what to do. */
+function missingBackendText(backend: Extract<SummaryBackend, { kind: "missing" }>): string {
+  if (backend.what === "key") return S.summaryNoKey;
+  if (backend.what === "either") return S.summaryNoBackend;
+  if (backend.what === "outdated") return S.summaryAddOnOutdated;
+  if (backend.what === "add-on") return backend.agent ? S.summaryNeedsAddOn(AGENT_LABELS[backend.agent].name) : S.summaryNeedsKeyOrAddOn;
+  return S.summaryAgentMissing(AGENT_LABELS[backend.what].name);
+}
+
 function summaryErrorText(e: unknown, via: string): string {
   if (e instanceof SummaryError) {
     if (e.reason === "agent" && e.detail) return S.summaryAgentSaid(via, e.detail);
