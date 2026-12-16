@@ -16,6 +16,7 @@ import { fractionsFromPdfRect, hitTest, pdfPointFromFraction, type Viewport } fr
 import { annotationLayer, drawAnnotations } from "./layer";
 import type { Annotation, AnnotationKind, PdfRect } from "./model";
 import { AnnotationMover } from "./mover";
+import { PathQueue } from "./pathQueue";
 import { currentRange, selectionByPage, SelectionBar } from "./selection";
 import { TextBoxEditor } from "./textBox";
 import { TextTool } from "./textTool";
@@ -46,7 +47,7 @@ export class AnnotationController {
   private unsubscribe: (() => void) | null = null;
   private readonly listeners = new Set<() => void>();
   /** Area images being written, by path: each write waits for the one before. */
-  private readonly imageJobs = new Map<string, Promise<void>>();
+  private readonly imageQueue = new PathQueue();
   /** The selected area (opened by a click): it shows corner handles and can be dragged. */
   private selected: string | null = null;
   /** Hooks for later features (editor, notes) to react to created annotations. */
@@ -139,19 +140,14 @@ export class AnnotationController {
 
   /**
    * Render an area's PNG from its current rect and save it: only if it's missing, or (`replace`, after a move or a
-   * resize) over the old one. Writes of one image run one after another, each with the area as it is by then.
+   * resize) over the old one. Writes and trashes of one image run one after another (imageQueue), each with the area
+   * as it is by then.
    */
   private writeAreaImage(a: Annotation, replace: boolean): Promise<void> {
     const key = this.paperKey;
     if (a.kind !== "image" || !key) return Promise.resolve();
     const path = imagePath(this.plugin.settings.dataFolder, key, a.id);
-    const job = (this.imageJobs.get(path) ?? Promise.resolve())
-      .then(() => this.saveAreaImage(key, a.id, path, replace))
-      .finally(() => {
-        if (this.imageJobs.get(path) === job) this.imageJobs.delete(path);
-      });
-    this.imageJobs.set(path, job);
-    return job;
+    return this.imageQueue.run(path, () => this.saveAreaImage(key, a.id, path, replace));
   }
 
   private async saveAreaImage(key: string, id: string, path: string, replace: boolean): Promise<void> {
@@ -174,7 +170,7 @@ export class AnnotationController {
       }
       // Deleted while it rendered: don't leave the image behind.
       const now = this.store?.get(id);
-      if (now?.kind !== "image") await this.trashAreaImage(a);
+      if (now?.kind !== "image") await this.trashImageAt(path);
       else {
         this.editor.imageSaved(now);
         this.changed();
@@ -228,10 +224,27 @@ export class AnnotationController {
     this.editor.show(a, at, opts);
   }
 
-  /** An area was deleted (or its making undone): its image goes to the trash. */
-  private async trashAreaImage(a: Annotation): Promise<void> {
-    const file = this.areaImage(a);
-    if (file) await this.plugin.app.fileManager.trashFile(file);
+  /**
+   * An area was deleted (or its making undone): its image goes to the trash, in turn with the image's writes, and not
+   * if the area is back (undone again) by then.
+   */
+  private trashAreaImage(a: Annotation): Promise<void> {
+    const key = this.paperKey;
+    if (a.kind !== "image" || !key) return Promise.resolve();
+    const path = imagePath(this.plugin.settings.dataFolder, key, a.id);
+    return this.imageQueue.run(path, async () => {
+      if (this.paperKey === key && this.store?.get(a.id)?.kind === "image") return;
+      try {
+        await this.trashImageAt(path);
+      } catch (e) {
+        console.error("Paper+: could not move an area's image to the trash", e);
+      }
+    });
+  }
+
+  private async trashImageAt(path: string): Promise<void> {
+    const file = this.plugin.app.vault.getAbstractFileByPath(path);
+    if (file instanceof TFile) await this.plugin.app.fileManager.trashFile(file);
   }
 
   private createArea(page: number, rect: PdfRect): void {
