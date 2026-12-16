@@ -6,6 +6,7 @@ import { pdfForKey, pdfLink, registerAnnotationsBlock } from "./annotations/code
 import { PaperStores } from "./store/paperStores";
 import { obsidianVaultIO } from "./store/vaultIO";
 import { imagePath } from "./annotations/areaImage";
+import type { Annotation } from "./annotations/model";
 import { annotationsToMarkdown } from "./annotations/summary";
 import { paperIds, paperNoteKey } from "./library/frontmatter";
 import { ArxivClient } from "./library/arxiv";
@@ -225,12 +226,25 @@ export default class PaperPlusPlugin extends Plugin {
   }
 
   private async copyAnnotations(key: string, sourcePath: string): Promise<void> {
+    const markdown = (records: Annotation[]): string => {
+      const pdf = pdfForKey(this, key, sourcePath);
+      return annotationsToMarkdown(records, { link: (a) => pdfLink(this, pdf, sourcePath, a), image: (a) => imagePath(this.settings.dataFolder, key, a.id) });
+    };
+    const copy = async (md: string): Promise<void> => {
+      try {
+        await navigator.clipboard.writeText(md);
+        new Notice(md ? S.annotationsCopied : S.blockNoAnnotations);
+      } catch (e) {
+        console.error("Paper+: could not copy annotations", e);
+        new Notice(S.copyFailed);
+      }
+    };
+    // A paper that's open is copied within the tap: iPad refuses the clipboard after a wait.
+    const open = this.stores.open("annotations", key);
+    if (open) return copy(markdown(open.all()));
     const store = await this.stores.acquire("annotations", key);
     try {
-      const pdf = pdfForKey(this, key, sourcePath);
-      const md = annotationsToMarkdown(store.all(), { link: (a) => pdfLink(this, pdf, sourcePath, a), image: (a) => imagePath(this.settings.dataFolder, key, a.id) });
-      await navigator.clipboard.writeText(md);
-      new Notice(md ? S.annotationsCopied : S.blockNoAnnotations);
+      await copy(markdown(store.all()));
     } finally {
       await this.stores.release("annotations", key);
     }

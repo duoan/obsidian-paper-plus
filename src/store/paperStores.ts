@@ -25,6 +25,8 @@ export interface KindRecord {
 interface Entry {
   store: RecordStore<LogRecord>;
   loaded: Promise<void>;
+  /** Set once `loaded` has resolved. */
+  ready: boolean;
   refs: number;
 }
 
@@ -53,7 +55,12 @@ export class PaperStores {
     if (!entry) {
       const store = new RecordStore<LogRecord>(this.io, `${this.host.settings.dataFolder}/${key}`, kind, this.host.deviceId, this.codec(kind, key));
       store.onWriteError = (e) => this.onWriteError?.(e, kind, key);
-      entry = { store, loaded: store.load(), refs: 0 };
+      const created: Entry = { store, loaded: store.load(), ready: false, refs: 0 };
+      created.loaded.then(
+        () => (created.ready = true),
+        () => undefined,
+      );
+      entry = created;
       this.entries.set(id, entry);
     }
     entry.refs++;
@@ -65,6 +72,12 @@ export class PaperStores {
       throw e;
     }
     return entry.store as unknown as RecordStore<KindRecord[K]>;
+  }
+
+  /** A paper's store right now, if a view already has it open and loaded; null otherwise. */
+  open<K extends LogKind>(kind: K, key: string): RecordStore<KindRecord[K]> | null {
+    const entry = this.entries.get(`${kind}:${key}`);
+    return entry?.ready ? (entry.store as unknown as RecordStore<KindRecord[K]>) : null;
   }
 
   async release(kind: LogKind, key: string): Promise<void> {

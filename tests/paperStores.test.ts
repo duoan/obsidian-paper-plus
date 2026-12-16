@@ -39,3 +39,15 @@ test("renaming the PDF updates the path written into annotation links", async ()
   expect(io.files.get(OWN)).not.toContain("a.pdf");
   expect(stores.pdfPath("k")).toBe("Papers/pdf/b.pdf");
 });
+
+test("open() gives a paper's store at once (for copying within a tap) only when it's already loaded", async () => {
+  const io = memoryVault();
+  const stores = new PaperStores(host, io);
+  expect(stores.open("annotations", "k")).toBeNull();
+  const pending = stores.acquire("annotations", "k", "a.pdf");
+  expect(stores.open("annotations", "k")).toBeNull();
+  const store = await pending;
+  expect(stores.open("annotations", "k")).toBe(store);
+  await stores.release("annotations", "k");
+  expect(stores.open("annotations", "k")).toBeNull();
+});

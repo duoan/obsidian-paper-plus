@@ -127,6 +127,7 @@ export const S = {
   blockNoKey: "This note has no pp-key, so Paper+ doesn't know which paper it is.",
   blockUnknown: "Unknown paper-plus block. Try \"annotations\".",
   annotationsCopied: "Annotations copied as markdown",
+  copyFailed: "Couldn't copy to the clipboard. Try again.",
   commandCopyAnnotations: "Copy annotations as markdown",
   commandOpenPaperNote: "Open paper note",
   commandImportPaper: "Import paper",
