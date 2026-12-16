@@ -781,6 +781,7 @@ body:not(.is-mobile) .pp-edit-steps {
 .pp-text-bar {
   position: absolute;
   left: 0;
+  transform: translateX(var(--pp-bar-shift, 0px));
   bottom: calc(100% + 8px);
   display: flex;
   align-items: center;

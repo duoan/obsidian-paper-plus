@@ -5,6 +5,7 @@ import { toolColor } from "../reader/tools";
 import { TEXT_SIZES } from "../settings";
 import { newId } from "../store/log";
 import { S } from "../strings";
+import { barShift } from "./barPlacement";
 import { colorLabel } from "./colors";
 import type { AnnotationController } from "./controller";
 import { fractionsFromPdfRect, pdfRectFromFractions, type FractionRect } from "./geometry";
@@ -148,6 +149,7 @@ export class TextBoxEditor {
     this.ctl.drawPage(box.page);
     const top = el.getBoundingClientRect().top - this.view.container.getBoundingClientRect().top;
     el.toggleClass("is-below", top < 56);
+    this.placeBar(s);
     input.focus();
     // Caret at the end of an old box's text.
     const sel = activeDocument.getSelection();
@@ -186,6 +188,18 @@ export class TextBoxEditor {
     });
     bar.createDiv({ cls: "pp-editor-sep" });
     setIcon(button("", S.editorDelete, () => this.remove()), "trash-2");
+    this.placeBar(s);
+  }
+
+  /** Keep the bar inside the view: a box near the right margin would push its sizes and delete off the screen. */
+  private placeBar(s: Session): void {
+    const bar = s.el.querySelector<HTMLElement>(":scope > .pp-text-bar");
+    if (!bar || !s.el.isConnected) return;
+    bar.setCssProps({ "--pp-bar-shift": "0px" });
+    const b = bar.getBoundingClientRect();
+    const view = this.view.container;
+    const shift = barShift({ left: b.left, width: b.width }, { left: view.getBoundingClientRect().left, width: view.clientWidth });
+    bar.setCssProps({ "--pp-bar-shift": `${shift}px` });
   }
 
   private restyle(s: Session, patch: Partial<Pick<Annotation, "color" | "fontSize">>): void {
@@ -222,6 +236,7 @@ export class TextBoxEditor {
       if (drag?.id !== e.pointerId) return;
       drag = null;
       if (grip.hasPointerCapture(e.pointerId)) grip.releasePointerCapture(e.pointerId);
+      this.placeBar(s);
     };
     grip.addEventListener("pointerup", end);
     grip.addEventListener("pointercancel", end);
