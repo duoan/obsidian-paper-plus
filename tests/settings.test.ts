@@ -32,12 +32,6 @@ test("DEFAULT_SETTINGS match the spec defaults", () => {
     notesFolder: "Papers",
     pdfFolder: "Papers/pdf",
     conceptsFolder: "Concepts",
-    claudeApiKeySecret: "",
-    claudeModel: "claude-opus-5-5",
-    summaryBackend: "auto",
-    agentPaths: { "claude-code": "", codex: "", antigravity: "" },
-    agentModels: { codex: "", antigravity: "" },
-    summarizeOnImport: false,
     palette: [
       { color: "#ffd400", name: "" },
       { color: "#ff6666", name: "" },
@@ -76,25 +70,19 @@ test("mergeSettings: PDF and concept folders default to Papers/pdf and Concepts 
   expect(mergeSettings({ pdfFolder: "", conceptsFolder: 7 })).toMatchObject({ pdfFolder: "Papers/pdf", conceptsFolder: "Concepts" });
 });
 
-test("mergeSettings: Claude settings keep the secret's name only, the model id, and summarize-on-import (off)", () => {
-  expect(mergeSettings({})).toMatchObject({ claudeApiKeySecret: "", claudeModel: "claude-opus-5-5", summarizeOnImport: false });
-  expect(mergeSettings({ claudeApiKeySecret: "claude", claudeModel: " claude-sonnet-5-5 ", summarizeOnImport: true })).toMatchObject({ claudeApiKeySecret: "claude", claudeModel: "claude-sonnet-5-5", summarizeOnImport: true });
-  expect(mergeSettings({ claudeApiKeySecret: 1, claudeModel: "", summarizeOnImport: "yes" })).toMatchObject({ claudeApiKeySecret: "", claudeModel: "claude-opus-5-5", summarizeOnImport: false });
-});
-
-test("mergeSettings: summaries go through the first installed agent by default; the route, agent paths and models are kept", () => {
-  expect(mergeSettings({}).summaryBackend).toBe("auto");
-  expect(mergeSettings({ summaryBackend: "antigravity" }).summaryBackend).toBe("antigravity");
-  expect(mergeSettings({ summaryBackend: "codex" }).summaryBackend).toBe("codex");
-  expect(mergeSettings({ summaryBackend: "cli" }).summaryBackend).toBe("auto");
-  const s = mergeSettings({ agentPaths: { codex: " ~/bin/codex ", antigravity: 3, other: "x" }, agentModels: { antigravity: " gemini-4-neon-medium " } });
-  expect(s.agentPaths).toEqual({ "claude-code": "", codex: "~/bin/codex", antigravity: "" });
-  expect(s.agentModels).toEqual({ codex: "", antigravity: "gemini-4-neon-medium" });
-});
-
-test("mergeSettings: a Claude Code path saved by the previous version carries over", () => {
-  expect(mergeSettings({ claudeCodePath: "/opt/claude" }).agentPaths["claude-code"]).toBe("/opt/claude");
-  expect(mergeSettings({ claudeCodePath: "/opt/claude", agentPaths: { "claude-code": "/new/claude" } }).agentPaths["claude-code"]).toBe("/new/claude");
+test("mergeSettings drops the AI summary settings an earlier version saved", () => {
+  const s = mergeSettings({
+    claudeApiKeySecret: "claude",
+    claudeModel: "claude-sonnet-5-5",
+    summaryBackend: "codex",
+    agentPaths: { codex: "/opt/codex" },
+    agentModels: { codex: "gpt" },
+    summarizeOnImport: true,
+    claudeCodePath: "/opt/claude",
+  });
+  for (const key of ["claudeApiKeySecret", "claudeModel", "summaryBackend", "agentPaths", "agentModels", "summarizeOnImport", "claudeCodePath"]) {
+    expect(key in s, key).toBe(false);
+  }
 });
 
 test("link previews on hover are on unless turned off", () => {
@@ -104,9 +92,9 @@ test("link previews on hover are on unless turned off", () => {
 });
 
 test("settingValue reads top-level and dotted keys", () => {
-  const s = mergeSettings({ agentPaths: { codex: "/opt/codex" }, palette: [{ color: "#112233", name: "Key idea" }] });
+  const s = mergeSettings({ palette: [{ color: "#112233", name: "Key idea" }] });
   expect(settingValue(s, "darkMode")).toBe("auto");
-  expect(settingValue(s, "agentPaths.codex")).toBe("/opt/codex");
+  expect(settingValue(s, "ink.pen.color")).toBe(3);
   expect(settingValue(s, "palette.0.name")).toBe("Key idea");
   expect(settingValue(s, "nope.deeper")).toBeUndefined();
 });
@@ -115,10 +103,7 @@ test("withSetting changes one value, tidied as saved settings are, and leaves th
   const before = mergeSettings({});
   expect(withSetting(before, "pdfFolder", " /Library/pdf/ ").pdfFolder).toBe("Library/pdf");
   expect(withSetting(before, "notesFolder", "").notesFolder).toBe("Papers");
-  expect(withSetting(before, "claudeModel", "  ").claudeModel).toBe("claude-opus-5-5");
   expect(withSetting(before, "darkMode", "bogus").darkMode).toBe("auto");
-  expect(withSetting(before, "agentPaths.codex", " /opt/codex ").agentPaths).toEqual({ "claude-code": "", codex: "/opt/codex", antigravity: "" });
-  expect(withSetting(before, "agentModels.antigravity", "gemini-3").agentModels.antigravity).toBe("gemini-3");
   expect(withSetting(before, "palette.2.color", "#ABCDEF").palette[2]).toEqual({ color: "#abcdef", name: "" });
   expect(withSetting(before, "palette.1.name", "Question").palette[1]?.name).toBe("Question");
   expect(before).toEqual(DEFAULT_SETTINGS);

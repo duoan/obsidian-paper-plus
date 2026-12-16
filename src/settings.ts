@@ -1,5 +1,3 @@
-import { AGENT_IDS, SUMMARY_BACKENDS, type AgentId, type SummaryBackendSetting } from "./ai/agentIds";
-
 export type DarkMode = "auto" | "light" | "dark";
 export type CitationClick = "browser" | "jump";
 
@@ -37,18 +35,6 @@ export interface PaperPlusSettings {
   pdfFolder: string;
   /** Where "Create concept notes" puts keyword notes. */
   conceptsFolder: string;
-  /** Name of the Claude API key in Obsidian's secret storage (the key itself never enters data.json). */
-  claudeApiKeySecret: string;
-  /** Claude model id used for summaries. */
-  claudeModel: string;
-  /** How summaries reach a model: a local agent (Claude Code, Codex, Antigravity), the Claude API key, or the first installed agent (auto). */
-  summaryBackend: SummaryBackendSetting;
-  /** Full path to each agent's program; empty means look in the usual install places. */
-  agentPaths: Record<AgentId, string>;
-  /** Model for Codex and Antigravity; empty means the agent's own default. Claude Code uses claudeModel. */
-  agentModels: { codex: string; antigravity: string };
-  /** Generate the AI summary right after importing a paper (costs an API call per import). */
-  summarizeOnImport: boolean;
   palette: PaletteColor[];
   /** Last ink choices per tool: a palette index and a width preset index. */
   ink: Record<"pen" | "highlighter", InkChoice>;
@@ -71,12 +57,6 @@ export const DEFAULT_SETTINGS: PaperPlusSettings = {
   notesFolder: "Papers",
   pdfFolder: "Papers/pdf",
   conceptsFolder: "Concepts",
-  claudeApiKeySecret: "",
-  claudeModel: "claude-opus-5-5",
-  summaryBackend: "auto",
-  agentPaths: { "claude-code": "", codex: "", antigravity: "" },
-  agentModels: { codex: "", antigravity: "" },
-  summarizeOnImport: false,
   palette: DEFAULT_PALETTE.map((c) => ({ ...c })),
   ink: { pen: { color: 3, width: 1 }, highlighter: { color: 0, width: 1 } },
 };
@@ -105,18 +85,6 @@ function palette(value: unknown): PaletteColor[] {
   });
 }
 
-function text(value: unknown): string {
-  return typeof value === "string" ? value.trim() : "";
-}
-
-/** Each agent's path; `claudeCodePath` was where the previous version kept Claude Code's. */
-function agentPaths(raw: unknown, legacyClaudeCode: unknown): Record<AgentId, string> {
-  const saved = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
-  const out = Object.fromEntries(AGENT_IDS.map((id) => [id, text(saved[id])])) as Record<AgentId, string>;
-  if (!out["claude-code"]) out["claude-code"] = text(legacyClaudeCode);
-  return out;
-}
-
 function pick<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
   return typeof value === "string" && (allowed as readonly string[]).includes(value) ? (value as T) : fallback;
 }
@@ -138,12 +106,6 @@ export function mergeSettings(saved: unknown): PaperPlusSettings {
     notesFolder: folder(raw.notesFolder, DEFAULT_SETTINGS.notesFolder),
     pdfFolder: folder(raw.pdfFolder, DEFAULT_SETTINGS.pdfFolder),
     conceptsFolder: folder(raw.conceptsFolder, DEFAULT_SETTINGS.conceptsFolder),
-    claudeApiKeySecret: typeof raw.claudeApiKeySecret === "string" ? raw.claudeApiKeySecret : "",
-    claudeModel: typeof raw.claudeModel === "string" && raw.claudeModel.trim() ? raw.claudeModel.trim() : DEFAULT_SETTINGS.claudeModel,
-    summaryBackend: pick(raw.summaryBackend, SUMMARY_BACKENDS, DEFAULT_SETTINGS.summaryBackend),
-    agentPaths: agentPaths(raw.agentPaths, raw.claudeCodePath),
-    agentModels: { codex: text((raw.agentModels as Record<string, unknown> | undefined)?.codex), antigravity: text((raw.agentModels as Record<string, unknown> | undefined)?.antigravity) },
-    summarizeOnImport: typeof raw.summarizeOnImport === "boolean" ? raw.summarizeOnImport : false,
     palette: palette(raw.palette),
     ink: {
       pen: inkChoice((raw.ink as Record<string, unknown> | undefined)?.pen, DEFAULT_SETTINGS.ink.pen),
@@ -152,7 +114,7 @@ export function mergeSettings(saved: unknown): PaperPlusSettings {
   };
 }
 
-/** A setting by its key, nested ones by dotted path ("agentPaths.codex", "palette.0.color"). */
+/** A setting by its key, nested ones by dotted path ("ink.pen.color", "palette.0.color"). */
 export function settingValue(settings: PaperPlusSettings, key: string): unknown {
   let value: unknown = settings;
   for (const part of key.split(".")) value = value && typeof value === "object" ? (value as Record<string, unknown>)[part] : undefined;

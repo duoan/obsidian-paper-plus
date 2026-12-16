@@ -1,4 +1,4 @@
-import { managedBlockState, readManagedBlock, replaceManagedBlock } from "./managed";
+import { replaceManagedBlock } from "./managed";
 import type { PaperMeta } from "./meta";
 
 /** YAML double-quoted string (JSON escapes are valid YAML). */
@@ -47,14 +47,12 @@ export function paperFrontmatter(meta: PaperMeta, opts: { pdfPath?: string }): R
   return fm;
 }
 
-export const SUMMARY_PLACEHOLDER = "Run **Generate summary** to fill this in.";
-
 const managed = (name: string, content: string): string[] => [`%% pp:begin ${name} %%`, content, "%% pp:end %%"];
 
-/** A full paper note: frontmatter, abstract, AI summary and references blocks, and the annotations view. */
+/** A full paper note: frontmatter, abstract, the annotations view, and the references block. */
 export function paperNote(
   meta: PaperMeta,
-  opts: { key: string; pdfPath?: string; date: string; references?: string; summary?: string },
+  opts: { key: string; pdfPath?: string; date: string; references?: string },
 ): string {
   const { aliases, ...fields } = paperFrontmatter(meta, opts);
   const lines = ["---", `pp-key: ${yamlString(opts.key)}`];
@@ -63,7 +61,6 @@ export function paperNote(
   if (Array.isArray(aliases) && aliases.length) lines.push(`aliases: ${JSON.stringify(aliases)}`);
   lines.push("---", "");
   if (meta.abstract) lines.push("## Abstract", "", meta.abstract, "");
-  lines.push("## AI Summary", "", ...managed("summary", opts.summary ?? SUMMARY_PLACEHOLDER), "");
   lines.push("## Annotations", "", "```paper-plus", "annotations", "```", "");
   lines.push("## References", "", ...managed("references", opts.references ?? ""), "");
   return lines.join("\n");
@@ -72,16 +69,13 @@ export function paperNote(
 const ANNOTATIONS_HEADING = /^## Annotations[ \t]*$/m;
 
 /**
- * Bring a paper note's body up to the full template: add the Abstract and AI Summary sections when
- * missing (before Annotations), and rewrite the references block when references are given. Text the
- * user wrote, and blocks that already exist, are left as they are.
+ * Bring a paper note's body up to the full template: add the Abstract section when missing (before
+ * Annotations), and rewrite the references block when references are given. Text the user wrote, and
+ * blocks that already exist (an AI Summary from an earlier version too), are left as they are.
  */
 export function upgradeNoteBody(text: string, meta: PaperMeta, opts: { references?: string }): string {
   const sections: string[] = [];
   if (meta.abstract && !/^## Abstract[ \t]*$/m.test(text)) sections.push(`## Abstract\n\n${meta.abstract}\n`);
-  if (!text.includes("%% pp:begin summary %%") && !/^## AI Summary[ \t]*$/m.test(text)) {
-    sections.push(`## AI Summary\n\n${managed("summary", SUMMARY_PLACEHOLDER).join("\n")}\n`);
-  }
   let out = text;
   if (sections.length) {
     const at = ANNOTATIONS_HEADING.exec(out)?.index;
@@ -108,11 +102,4 @@ export function fillFrontmatter(fm: Record<string, unknown>, fields: Record<stri
       fm[key] = value;
     }
   }
-}
-
-/** Whether the note still waits for its first summary: no summary block, or one holding only the placeholder. */
-export function summaryPending(text: string): boolean {
-  const state = managedBlockState(text, "summary");
-  if (state === "missing") return true;
-  return state === "ok" && readManagedBlock(text, "summary")?.trim() === SUMMARY_PLACEHOLDER;
 }

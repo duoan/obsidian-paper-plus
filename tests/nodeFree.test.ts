@@ -50,9 +50,6 @@ test("stripNodeNames on the real packages: what's bundled names no Node-only mod
     "pdfjs-dist/legacy/build/pdf.mjs",
     "pdfjs-dist/legacy/web/pdf_viewer.mjs",
     "@cantoo/pdf-lib/es/core/crypto.js",
-    "@anthropic-ai/sdk/internal/builtins/neutral.mjs",
-    "@anthropic-ai/sdk/internal/node.browser.mjs",
-    "@anthropic-ai/sdk/internal/uploads.mjs",
   ];
   for (const file of files) {
     const path = `${process.cwd()}/node_modules/${file}`;
@@ -60,6 +57,4 @@ test("stripNodeNames on the real packages: what's bundled names no Node-only mod
     const out = stripNodeNames(path, source) ?? source;
     expect(nodeModuleUses(out, builtinModules), file).toEqual([]);
   }
-  const neutral = stripNodeNames(`${process.cwd()}/node_modules/@anthropic-ai/sdk/internal/builtins/neutral.mjs`, "");
-  expect(neutral).toBe('export * from "../node.browser.mjs";\n');
 });

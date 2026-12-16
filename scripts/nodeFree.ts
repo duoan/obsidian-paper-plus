@@ -6,7 +6,7 @@ const NODE_ONLY_NAMES = /(["'`])(?:node:[a-z_/]+|fs|fs\/promises|child_process|w
 /**
  * Each place `code` loads, can load, or names a Node built-in (or Electron): any getBuiltinModule (pdf.js calls it,
  * pdf-lib probes for it), require/import of a builtin or a node: module, `from "node:…"`, and a quoted Node-only
- * name anywhere (the Anthropic SDK's stubs name them; a scan can't tell a stub from a load). Names that are also
+ * name anywhere (a scan can't tell a name in a stub from a load). Names that are also
  * web words ("path", "url", "crypto" …) count only when loaded. Returned with a little context, in order.
  */
 export function nodeModuleUses(code: string, builtins: readonly string[]): string[] {
@@ -26,26 +26,18 @@ export function nodeModuleUses(code: string, builtins: readonly string[]): strin
   return places.map((f) => code.slice(Math.max(0, f.at - 30), f.end + 30));
 }
 
-const SDK_NEUTRAL = /[\\/]@anthropic-ai[\\/]sdk[\\/]internal[\\/]builtins[\\/]neutral\.mjs$/;
-const SDK_STUBS = /[\\/]@anthropic-ai[\\/]sdk[\\/]internal[\\/]node\.browser\.mjs$/;
-
 /**
  * A bundled package file with its Node module names taken out, or undefined when it has none. A fixed rewrite, so
  * builds stay reproducible:
  * - `process.getBuiltinModule("fs")` (pdf.js's Node-only branches, never taken in Obsidian) becomes code that
  *   throws, naming nothing;
  * - any other getBuiltinModule becomes a property no runtime has, so a probe for it (pdf-lib's optional Node
- *   crypto) takes its other path;
- * - the Anthropic SDK's browser build: its module table becomes its throwing stubs, named "Node"; its message
- *   "`import('node:buffer').File`" becomes "Node's `File`".
+ *   crypto) takes its other path.
  * nodeModuleUses on the built main.js catches anything this misses after a package update.
  */
 export function stripNodeNames(path: string, source: string): string | undefined {
-  if (SDK_NEUTRAL.test(path)) return 'export * from "../node.browser.mjs";\n';
   let out = source;
-  if (SDK_STUBS.test(path)) out = out.replace(/\bunavailable\((["'])[a-z_]+\1\)/g, 'unavailable("Node")');
   out = out.replace(/(?:globalThis\.)?process\.getBuiltinModule\(\s*(["'])[^"']*\1\s*\)/g, '(() => { throw new Error("Paper+: Node-only code") })()');
   out = out.replaceAll("getBuiltinModule", "ppNoBuiltinModules");
-  out = out.replace(/`import\((["'])node:[a-z_/]+\1\)\.(\w+)`/g, "Node's `$2`");
   return out === source ? undefined : out;
 }

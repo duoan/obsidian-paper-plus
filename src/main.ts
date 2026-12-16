@@ -1,22 +1,12 @@
-import Anthropic from "@anthropic-ai/sdk";
-import { claudeClient } from "./ai/client";
-import { MarkdownView, Notice, Platform, Plugin, requestUrl, TFile } from "obsidian";
-import { requestUrlFetch } from "./ai/fetch";
+import { MarkdownView, Notice, Platform, Plugin, TFile } from "obsidian";
 import { annotatedPath, isAnnotatedCopy } from "./export/name";
 import { exportFailureMessage, exportOutcome } from "./export/outcome";
 import { exportAnnotatedPdf } from "./export/pdf";
-import { canonicalKeywords, mergeKeywordLinks, summarizePaper, SummaryError, summaryMarkdown, type SummaryFailure } from "./ai/summary";
-import { AGENT_LABELS, type AgentId } from "./ai/agentIds";
-import { summarizeWithAgent } from "./ai/agentRun";
-import { AgentsLink } from "./ai/bridge";
-import { agentsNoticeDue, chooseSummaryBackend, type SummaryBackend } from "./ai/route";
-import { extractPaperText } from "./ai/paperText";
-import { SummaryRuns } from "./ai/summaryRuns";
 import { pdfForKey, pdfLink, registerAnnotationsBlock } from "./annotations/codeBlock";
 import { PaperStores } from "./store/paperStores";
 import { obsidianVaultIO } from "./store/vaultIO";
 import { annotationsToMarkdown } from "./annotations/summary";
-import { paperIds, paperNoteKey, wikilinkTarget } from "./library/frontmatter";
+import { paperIds, paperNoteKey } from "./library/frontmatter";
 import { ArxivClient } from "./library/arxiv";
 import { ImportError, PaperImporter } from "./library/importer";
 import { refForPaper, type ImportRef } from "./library/importInput";
@@ -24,7 +14,6 @@ import { ImportModal } from "./library/importModal";
 import { linkFileName, resolveLink } from "./library/linkImport";
 import { conceptNames, conceptNote } from "./library/concepts";
 import { managedBlockState, replaceManagedBlock } from "./library/managed";
-import { summaryPending } from "./library/noteTemplate";
 import { cleanName, sanitizeTitle } from "./library/sanitize";
 import { sameTitle } from "./library/titleMatch";
 import { ensurePaperNote } from "./library/paperNote";
@@ -32,7 +21,7 @@ import { referenceLines, type PaperIds } from "./library/references";
 import { buildPaperIndex } from "./library/vaultIndex";
 import { fetchReferences, matchS2Title } from "./citations/s2";
 import { identifyDocument, pdfTitles } from "./reader/identify";
-import { ensureFolder, findNoteForPdf, freeNotePath, notePdfPath } from "./library/paperNote";
+import { ensureFolder, findNoteForPdf, freeNotePath } from "./library/paperNote";
 import type { ImportResult } from "./library/importer";
 import { retryWhileNull } from "./util/retry";
 import { obsidianHttp } from "./net/http";
@@ -62,24 +51,13 @@ export default class PaperPlusPlugin extends Plugin {
   readonly importer = new PaperImporter(this);
   /** JS built-ins our pdf.js needs that this runtime lacks; non-empty disables the reader. */
   missingFeatures: string[] = [];
-  /** Papers whose summary is being written (one run each); their PDF toolbars show it. */
-  readonly summaryRuns = new SummaryRuns(() => this.refreshSummaryButtons());
   /** Keeps the annotation data folder out of the file list (unless the setting shows it). */
   private dataHider: DataFolderHider | null = null;
-  /** Paper+ Agents (a desktop plugin that runs Claude Code, Codex and Antigravity), when it's there. */
-  agents: AgentsLink | null = null;
-  private settingTab!: PaperPlusSettingTab;
 
   async onload(): Promise<void> {
     this.settings = mergeSettings(await this.loadData());
     this.deviceId = getDeviceId(this.app, platformLabel(Platform));
-    this.settingTab = new PaperPlusSettingTab(this.app, this);
-    // Before the tab is added (which reads the agents' state); a change while the link is being made is already in it.
-    this.agents = new AgentsLink(this.app.workspace, (ref) => this.registerEvent(ref), () => {
-      if (this.agents) this.settingTab.refreshAgents();
-    });
-    this.addSettingTab(this.settingTab);
-    this.app.workspace.onLayoutReady(() => window.setTimeout(() => this.noticeAgentsMoved(), AGENTS_NOTICE_DELAY_MS));
+    this.addSettingTab(new PaperPlusSettingTab(this.app, this));
     this.dataHider = new DataFolderHider(this, () => folderToHide(this.settings));
     if (process.env.NODE_ENV !== "production") this.debugGetPdfjs = getPdfjs;
 
@@ -116,16 +94,6 @@ export default class PaperPlusPlugin extends Plugin {
         const view = this.app.workspace.getActiveViewOfType(PaperView);
         if (!view?.file || !view.pdfDocument) return false;
         if (!checking) void this.createNoteForPdf(view);
-        return true;
-      },
-    });
-    this.addCommand({
-      id: "generate-summary",
-      name: S.commandGenerateSummary,
-      checkCallback: (checking) => {
-        const target = this.paperNoteTarget();
-        if (!target) return false;
-        if (!checking) void this.summarize(target);
         return true;
       },
     });
@@ -346,10 +314,6 @@ export default class PaperPlusPlugin extends Plugin {
       const problems = !!result.pdfProblem || !!result.referencesLater;
       finish(message.filter(Boolean).join(" "), problems ? 15000 : 5000);
       await this.app.workspace.getLeaf("tab").openFile(result.note);
-      if (this.settings.summarizeOnImport && result.pdf) {
-        // Through summaryRuns, like the command and the toolbar button: one run per paper, shown on its toolbar.
-        await this.summaryRuns.run(result.key, () => this.generateSummary(result.note, { onlyIfPending: true }));
-      }
     } catch (e) {
       const message = e instanceof ImportError ? e.message : S.importFailed(input, e instanceof Error ? e.message : String(e));
       finish(message, 15000);
@@ -366,16 +330,11 @@ export default class PaperPlusPlugin extends Plugin {
   }
 
   /** The note of the paper open in this PDF view (created when first needed); null until the view knows its paper. */
-  viewNoteTarget(view: PaperView): { key: string; note: () => Promise<TFile> } | null {
+  private viewNoteTarget(view: PaperView): { key: string; note: () => Promise<TFile> } | null {
     const viewKey = view.annotations?.paperKey;
     const pdf = view.file;
     if (!pdf || !viewKey) return null;
     return { key: viewKey, note: () => ensurePaperNote(this.app, this.settings, viewKey, pdf, pdf.basename) };
-  }
-
-  /** Generate summary for the command's or a PDF toolbar's paper; does nothing while that paper's summary is running. */
-  summarize(target: { key: string; note: () => Promise<TFile> }): Promise<boolean> {
-    return this.summaryRuns.run(target.key, () => target.note().then((note) => this.generateSummary(note)));
   }
 
   private async refreshReferences(target: { key: string; note: () => Promise<TFile> }): Promise<void> {
@@ -402,22 +361,6 @@ export default class PaperPlusPlugin extends Plugin {
     } catch (e) {
       finish(e instanceof Error ? e.message : String(e));
     }
-  }
-
-  /** Concept names already in the vault: notes in the concepts folder and paper notes' keyword links. */
-  knownConcepts(): string[] {
-    const names = new Set<string>();
-    const folder = `${this.settings.conceptsFolder}/`;
-    for (const file of this.app.vault.getMarkdownFiles()) {
-      if (file.path.startsWith(folder)) names.add(file.basename);
-      const fm = this.app.metadataCache.getFileCache(file)?.frontmatter;
-      if (!paperNoteKey(fm) || !Array.isArray(fm?.keywords)) continue;
-      for (const k of fm.keywords as unknown[]) {
-        const target = wikilinkTarget(k) ?? (typeof k === "string" ? k.trim() : null);
-        if (target) names.add(target);
-      }
-    }
-    return [...names];
   }
 
   /**
@@ -515,123 +458,6 @@ export default class PaperPlusPlugin extends Plugin {
     }
   }
 
-  /**
-   * Write Claude's English summary into the note's AI Summary block and its keywords into frontmatter.
-   * `onlyIfPending` (summarize on import) skips notes that already have a summary, so a re-import doesn't pay again.
-   */
-  async generateSummary(note: TFile, opts: { onlyIfPending?: boolean } = {}): Promise<void> {
-    const text = await this.app.vault.read(note);
-    if (opts.onlyIfPending && !summaryPending(text) && managedBlockState(text, "summary") !== "broken") return;
-    if (managedBlockState(text, "summary") === "broken") {
-      new Notice(S.summaryBlockBroken, 15000);
-      return;
-    }
-    const secret = this.settings.claudeApiKeySecret;
-    const apiKey = secret ? this.app.secretStorage.getSecret(secret) : null;
-    const mobile = !Platform.isDesktopApp;
-    const backend = chooseSummaryBackend(this.settings.summaryBackend, {
-      agents: this.agents?.state ?? "missing",
-      found: this.settings.summaryBackend === "api" || mobile ? {} : this.findAgents(),
-      apiKey: !!apiKey,
-      mobile,
-    });
-    if (backend.kind === "missing") {
-      new Notice(missingBackendText(backend), 10000);
-      return;
-    }
-    const bridge = this.agents?.bridge ?? null;
-    const agent = backend.kind === "agent" ? (bridge?.agents.find((a) => a.id === backend.agent) ?? null) : null;
-    if (backend.kind === "agent" && !(bridge && agent)) {
-      new Notice(S.summaryAgentMissing(AGENT_LABELS[backend.agent].name), 10000);
-      return;
-    }
-    const pdfPath = notePdfPath(this.app, note);
-    const pdf = pdfPath ? this.app.vault.getFileByPath(pdfPath) : null;
-    if (!pdf) {
-      new Notice(S.summaryNoPdf, 10000);
-      return;
-    }
-    const via = agent?.name ?? (backend.kind === "api" && backend.instead ? S.viaApiInstead(AGENT_LABELS[backend.instead].name) : "Claude");
-    const notice = new Notice(S.summarizing(note.basename, via), 0);
-    const finish = (message: string, ms: number): void => {
-      notice.setMessage(message);
-      window.setTimeout(() => notice.hide(), ms);
-    };
-    try {
-      const open = this.app.workspace.getLeavesOfType(VIEW_TYPE).map((l) => l.view).find((v): v is PaperView => v instanceof PaperView && v.file === pdf);
-      const pages = open?.pdfDocument?.numPages;
-      const known = this.knownConcepts();
-      const bytes = await this.app.vault.readBinary(pdf);
-      const summary =
-        backend.kind === "agent" && agent && bridge
-          ? await summarizeWithAgent(bridge, agent, backend.path, { pdf: bytes, ...(pages ? { pages } : {}), text: () => this.pdfText(bytes, open) }, {
-              model: agent.id === "claude-code" ? this.settings.claudeModel : this.settings.agentModels[agent.id],
-              knownConcepts: known,
-            })
-          : await summarizePaper(claudeClient(apiKey ?? "", requestUrlFetch(requestUrl)), bytes, {
-              model: this.settings.claudeModel,
-              knownConcepts: known,
-              ...(pages ? { pages } : {}),
-            });
-      const keywords = canonicalKeywords(summary.keywords, known);
-      // The block first: if its markers broke while Claude was working, nothing is written, keywords included.
-      let wrote = false;
-      await this.app.vault.process(note, (current) => {
-        if (managedBlockState(current, "summary") === "broken") return current;
-        wrote = true;
-        return replaceManagedBlock(current, "summary", summaryMarkdown(summary, keywords), { heading: "AI Summary" });
-      });
-      if (!wrote) {
-        finish(S.summaryBlockBroken, 20000);
-        return;
-      }
-      await this.app.fileManager.processFrontMatter(note, (fm: Record<string, unknown>) => {
-        fm.keywords = mergeKeywordLinks(fm.keywords, keywords);
-      });
-      finish(S.summaryDone(note.basename, keywords.length), 6000);
-    } catch (e) {
-      finish(S.summaryFailed(summaryErrorText(e, agent?.name ?? "Claude")), 15000);
-    }
-  }
-
-  /** An agent's program on this computer, found by Paper+ Agents (its settings path, else the usual places); null without it. */
-  findAgent(id: AgentId): string | null {
-    const bridge = this.agents?.bridge;
-    return bridge?.agents.some((a) => a.id === id) ? bridge.find(id, this.settings.agentPaths[id]) : null;
-  }
-
-  private findAgents(): Partial<Record<AgentId, string>> {
-    const found: Partial<Record<AgentId, string>> = {};
-    for (const agent of this.agents?.bridge?.agents ?? []) {
-      const path = this.findAgent(agent.id);
-      if (path) found[agent.id] = path;
-    }
-    return found;
-  }
-
-  /**
-   * Once per device, after updating: Paper+ no longer runs local agents itself. Shown on desktop when Paper+ Agents
-   * isn't there and summaries may have used an agent (a chosen one, or "auto", the default).
-   */
-  private noticeAgentsMoved(): void {
-    const shown = this.app.loadLocalStorage(AGENTS_NOTICE_KEY) === "1";
-    if (!agentsNoticeDue({ mobile: !Platform.isDesktopApp, agents: this.agents?.state ?? "missing", setting: this.settings.summaryBackend, shown })) return;
-    this.app.saveLocalStorage(AGENTS_NOTICE_KEY, "1");
-    new Notice(S.agentsMoved, 0);
-  }
-
-  /** The PDF's text for agents that read text: from the open reader's document, else a copy loaded just for this. */
-  private async pdfText(bytes: ArrayBuffer, open: PaperView | undefined): Promise<string> {
-    const shown = open?.pdfDocument;
-    if (shown) return extractPaperText(shown);
-    const task = getPdfjs().lib.getDocument({ data: new Uint8Array(bytes.slice(0)), enableHWA: false });
-    try {
-      return await extractPaperText(await task.promise);
-    } finally {
-      void task.destroy();
-    }
-  }
-
   private async openPaperNote(key: string, pdf: TFile): Promise<void> {
     const note = await ensurePaperNote(this.app, this.settings, key, pdf, pdf.basename);
     await this.app.workspace.getLeaf("tab").openFile(note);
@@ -657,57 +483,10 @@ export default class PaperPlusPlugin extends Plugin {
     }
   }
 
-  /** Show on each open PDF's toolbar whether its paper's summary is running. */
-  private refreshSummaryButtons(): void {
-    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
-      if (leaf.view instanceof PaperView) leaf.view.toolbar.updateSummaryButton();
-    }
-  }
-
   /** Drop cached citation lookups (e.g. after the API key changes). */
   resetCitations(): void {
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
       if (leaf.view instanceof PaperView) leaf.view.citations?.reset(leaf.view.pdfDocument);
     }
   }
-}
-
-const SUMMARY_FAILURES: Record<SummaryFailure, string> = {
-  refusal: S.summaryRefusal,
-  max_tokens: S.summaryMaxTokens,
-  unparsable: S.summaryUnparsable,
-  "too-large": S.summaryTooLarge,
-  agent: S.summaryAgentSaid("The agent", "it stopped without an answer."),
-  "agent-start": S.summaryAgentSaid("The agent", "it didn't start."),
-  timeout: S.summaryTimeout("The agent"),
-  "no-text": S.summaryNoText("this agent"),
-};
-
-/** A summary failure in words. API errors never carry the key; only their status and message are shown. */
-/** Remembered per device (local storage): the notice about Paper+ Agents was shown. */
-const AGENTS_NOTICE_KEY = "paper-plus-agents-notice-shown";
-/** Paper+ Agents may load after Paper+; give it a moment to announce itself before the notice. */
-const AGENTS_NOTICE_DELAY_MS = 2000;
-
-/** Why a summary can't start, and what to do. */
-function missingBackendText(backend: Extract<SummaryBackend, { kind: "missing" }>): string {
-  if (backend.what === "key") return S.summaryNoKey;
-  if (backend.what === "either") return S.summaryNoBackend;
-  if (backend.what === "outdated") return S.summaryAddOnOutdated;
-  if (backend.what === "add-on") return backend.agent ? S.summaryNeedsAddOn(AGENT_LABELS[backend.agent].name) : S.summaryNeedsKeyOrAddOn;
-  return S.summaryAgentMissing(AGENT_LABELS[backend.what].name);
-}
-
-function summaryErrorText(e: unknown, via: string): string {
-  if (e instanceof SummaryError) {
-    if (e.reason === "agent" && e.detail) return S.summaryAgentSaid(via, e.detail);
-    if (e.reason === "agent-start" && e.detail) return e.detail;
-    if (e.reason === "timeout") return S.summaryTimeout(via);
-    if (e.reason === "no-text") return S.summaryNoText(via);
-    return SUMMARY_FAILURES[e.reason];
-  }
-  if (e instanceof Anthropic.AuthenticationError) return S.summaryBadKey;
-  if (e instanceof Anthropic.RateLimitError) return S.summaryRateLimited;
-  if (e instanceof Anthropic.APIError) return `Claude API error${e.status ? ` ${e.status}` : ""}: ${e.message}`;
-  return e instanceof Error ? e.message : String(e);
 }
