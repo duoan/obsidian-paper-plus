@@ -112,8 +112,6 @@ export const S = {
     `The PDF couldn't be downloaded (${reason}). Download it in your browser from ${url}, put it in ${folder} as ${name}, and run Import again to link it.`,
   importNotPdf: "the link returned a web page, not a PDF",
   commandRefreshReferences: "Refresh references",
-  commandCreateConceptNotes: "Create concept notes",
-  conceptsCreated: (n: number, folder: string) => (n ? `Created ${n} concept note${n === 1 ? "" : "s"} in ${folder}.` : "Every keyword already has a note."),
   referencesBlockBroken:
     'The References section has "%% pp:begin references %%" but no "%% pp:end %%" line after it, so Paper+ won\'t write there: it can\'t tell where your own text starts. Put the end line back, or delete the begin line, then try again.',
   settingCitationsHeading: "Citations",
@@ -129,6 +127,4 @@ export const S = {
   importReferencesLater: "References couldn't be loaded; run \"Refresh references\" later.",
   settingPdfFolder: "PDF folder",
   settingPdfFolderDesc: "Where imported PDFs are saved.",
-  settingConceptsFolder: "Concepts folder",
-  settingConceptsFolderDesc: "Where \"Create concept notes\" puts a note for each keyword.",
 } as const;

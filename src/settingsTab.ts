@@ -3,7 +3,7 @@ import type PaperPlusPlugin from "./main";
 import { DEFAULT_SETTINGS, settingValue, withSetting, type PaperPlusSettings } from "./settings";
 import { S } from "./strings";
 
-type FolderKey = "notesFolder" | "pdfFolder" | "conceptsFolder" | "dataFolder";
+type FolderKey = "notesFolder" | "pdfFolder" | "dataFolder";
 
 /** Paper+'s settings, declared so Obsidian draws them and finds them in its settings search. */
 export class PaperPlusSettingTab extends PluginSettingTab {
@@ -38,7 +38,6 @@ export class PaperPlusSettingTab extends PluginSettingTab {
         items: [
           this.folder("notesFolder", S.settingNotesFolder, S.settingNotesFolderDesc),
           this.folder("pdfFolder", S.settingPdfFolder, S.settingPdfFolderDesc),
-          this.folder("conceptsFolder", S.settingConceptsFolder, S.settingConceptsFolderDesc),
           this.folder("dataFolder", S.settingDataFolder, S.settingDataFolderDesc),
           { name: S.settingShowDataInFileList, desc: S.settingShowDataInFileListDesc, control: { type: "toggle", key: "showDataInFileList" } },
         ],

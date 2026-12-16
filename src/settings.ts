@@ -33,8 +33,6 @@ export interface PaperPlusSettings {
   notesFolder: string;
   /** Where imported PDFs are saved. */
   pdfFolder: string;
-  /** Where "Create concept notes" puts keyword notes. */
-  conceptsFolder: string;
   palette: PaletteColor[];
   /** Last ink choices per tool: a palette index and a width preset index. */
   ink: Record<"pen" | "highlighter", InkChoice>;
@@ -56,7 +54,6 @@ export const DEFAULT_SETTINGS: PaperPlusSettings = {
   dataFolder: "Papers/_data",
   notesFolder: "Papers",
   pdfFolder: "Papers/pdf",
-  conceptsFolder: "Concepts",
   palette: DEFAULT_PALETTE.map((c) => ({ ...c })),
   ink: { pen: { color: 3, width: 1 }, highlighter: { color: 0, width: 1 } },
 };
@@ -105,7 +102,6 @@ export function mergeSettings(saved: unknown): PaperPlusSettings {
     dataFolder: folder(raw.dataFolder, DEFAULT_SETTINGS.dataFolder),
     notesFolder: folder(raw.notesFolder, DEFAULT_SETTINGS.notesFolder),
     pdfFolder: folder(raw.pdfFolder, DEFAULT_SETTINGS.pdfFolder),
-    conceptsFolder: folder(raw.conceptsFolder, DEFAULT_SETTINGS.conceptsFolder),
     palette: palette(raw.palette),
     ink: {
       pen: inkChoice((raw.ink as Record<string, unknown> | undefined)?.pen, DEFAULT_SETTINGS.ink.pen),

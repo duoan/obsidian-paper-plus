@@ -31,7 +31,6 @@ test("DEFAULT_SETTINGS match the spec defaults", () => {
     dataFolder: "Papers/_data",
     notesFolder: "Papers",
     pdfFolder: "Papers/pdf",
-    conceptsFolder: "Concepts",
     palette: [
       { color: "#ffd400", name: "" },
       { color: "#ff6666", name: "" },
@@ -64,13 +63,13 @@ test("mergeSettings validates folders and the 5-color palette", () => {
   expect(palette[4]).toEqual({ color: "#a28ae5", name: "" });
 });
 
-test("mergeSettings: PDF and concept folders default to Papers/pdf and Concepts and are trimmed", () => {
-  expect(mergeSettings({})).toMatchObject({ pdfFolder: "Papers/pdf", conceptsFolder: "Concepts" });
-  expect(mergeSettings({ pdfFolder: " /Library/pdfs/ ", conceptsFolder: "Ideas/" })).toMatchObject({ pdfFolder: "Library/pdfs", conceptsFolder: "Ideas" });
-  expect(mergeSettings({ pdfFolder: "", conceptsFolder: 7 })).toMatchObject({ pdfFolder: "Papers/pdf", conceptsFolder: "Concepts" });
+test("mergeSettings: the PDF folder defaults to Papers/pdf and is trimmed", () => {
+  expect(mergeSettings({}).pdfFolder).toBe("Papers/pdf");
+  expect(mergeSettings({ pdfFolder: " /Library/pdfs/ " }).pdfFolder).toBe("Library/pdfs");
+  expect(mergeSettings({ pdfFolder: "" }).pdfFolder).toBe("Papers/pdf");
 });
 
-test("mergeSettings drops the AI summary settings an earlier version saved", () => {
+test("mergeSettings drops the AI summary and concept settings an earlier version saved", () => {
   const s = mergeSettings({
     claudeApiKeySecret: "claude",
     claudeModel: "claude-sonnet-5-5",
@@ -79,8 +78,9 @@ test("mergeSettings drops the AI summary settings an earlier version saved", () 
     agentModels: { codex: "gpt" },
     summarizeOnImport: true,
     claudeCodePath: "/opt/claude",
+    conceptsFolder: "Ideas",
   });
-  for (const key of ["claudeApiKeySecret", "claudeModel", "summaryBackend", "agentPaths", "agentModels", "summarizeOnImport", "claudeCodePath"]) {
+  for (const key of ["claudeApiKeySecret", "claudeModel", "summaryBackend", "agentPaths", "agentModels", "summarizeOnImport", "claudeCodePath", "conceptsFolder"]) {
     expect(key in s, key).toBe(false);
   }
 });
