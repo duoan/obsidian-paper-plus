@@ -24,10 +24,11 @@ An Obsidian plugin for reading academic papers. It has its own PDF reader built 
 - Links look plain, as in a browser's PDF viewer: no box over a hovered link, and no coloured boxes around links, which some LaTeX papers add (red for sections and figures, green for citations).
 - Deep links like `[[paper.pdf#page=5]]` open on that page; `[[paper.pdf#page=5&ann=<id>]]` scrolls to an annotation and flashes it.
 
-### Dark pages
-- Pages follow your Obsidian theme: the background takes the theme color and text takes the theme text color.
-- Raster images (photos, plots saved as images) keep their original colors.
-- A toolbar button shows one paper in its original colors. That choice is remembered per file.
+### Page colors
+- Read on white, sepia, green or dark pages, as in reading apps, or let the pages follow your Obsidian theme: white in a light theme, dark in a dark one. Dark pages take the theme's background and text colors.
+- The page color button in the toolbar lists the colors, each with a dot of it; the choice applies to every paper. It's also under **Page color** in settings.
+- Raster images (photos, plots saved as images) keep their original colors. On sepia and green paper, colored text and figures keep their colors too.
+- **Original colors for this paper**, at the end of the same menu, shows one paper as printed. That choice is remembered per file.
 
 ### Citations
 - Clicking a citation like `[12]` opens the cited paper in your browser. The link is chosen in this order:
@@ -142,7 +143,7 @@ Each release's files carry signed build provenance: `gh attestation verify main.
 
 All of these show up in Obsidian's settings search.
 
-- **Open PDFs in Paper+** and **Dark pages** (follow the theme, always light, always dark).
+- **Open PDFs in Paper+** and **Page color** (follow the theme, white, sepia, green or dark).
 - **Citations**: what clicking a citation does (open the cited paper in the browser, or jump to the reference list), whether hovering a link (or resting a finger on it) previews where it goes, and an optional Semantic Scholar API key, which makes lookups faster and more reliable.
 - **Library**: the folders for paper notes, PDFs and annotation data.
 - **Colors**: the five-color palette and a name for each color.
@@ -185,7 +186,7 @@ obsidian vault=PaperPlusTest open path=Papers/pdf/1706.03762.pdf
 | Path | What |
 |---|---|
 | `src/reader/` | `PaperView` (a `FileView` around pdf.js's `PDFViewer`), toolbar, history, opening redirect |
-| `src/theme/` | Dark pages: pixel recoloring that skips image regions |
+| `src/theme/` | Page colors: pixel recoloring (dark, sepia, green) that skips image regions, and the toolbar's color menu |
 | `src/citations/` | Citation detection, reference-entry extraction, resolving to URLs, click handling, links for citations in PDFs without them |
 | `src/net/` | HTTP over Obsidian's `requestUrl` |
 | `src/store/` | Per-device record logs: merge (newest wins, deletion markers), vault I/O, shared per-kind stores, device id, paper keys |

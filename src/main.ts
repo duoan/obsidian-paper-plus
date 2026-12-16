@@ -30,7 +30,8 @@ import { PaperView, VIEW_TYPE } from "./reader/PaperView";
 import { getPdfjs, type PdfjsBundle } from "./reader/pdfjs";
 import { DataFolderHider, folderToHide } from "./store/fileListHiding";
 import { installOpenRedirect, openWithDefaultViewer } from "./reader/redirect";
-import { mergeSettings, type PaperPlusSettings } from "./settings";
+import { mergeSettings, type PageColor, type PaperPlusSettings } from "./settings";
+import { registerPageColorIcons } from "./theme/pageColorMenu";
 import { PaperPlusSettingTab } from "./settingsTab";
 import { getDeviceId, platformLabel } from "./store/device";
 import { S } from "./strings";
@@ -57,6 +58,7 @@ export default class PaperPlusPlugin extends Plugin {
     this.settings = mergeSettings(await this.loadData());
     this.deviceId = getDeviceId(this.app, platformLabel(Platform));
     this.addSettingTab(new PaperPlusSettingTab(this.app, this));
+    registerPageColorIcons();
     this.dataHider = new DataFolderHider(this, () => folderToHide(this.settings));
     if (process.env.NODE_ENV !== "production") this.debugGetPdfjs = getPdfjs;
 
@@ -451,8 +453,15 @@ export default class PaperPlusPlugin extends Plugin {
     this.dataHider?.refresh(); // the data folder, or whether it shows, may have changed
   }
 
+  /** Choose the page color for every paper (the toolbar's menu; settings go through the tab). */
+  async setPageColor(color: PageColor): Promise<void> {
+    this.settings.pageColor = color;
+    await this.saveSettings();
+    this.refreshPageColors();
+  }
+
   /** Re-render open papers after a colour setting changes. */
-  refreshDarkMode(): void {
+  refreshPageColors(): void {
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
       if (leaf.view instanceof PaperView) leaf.view.dark.refresh();
     }

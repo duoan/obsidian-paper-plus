@@ -184,7 +184,7 @@ export class LinkPreview {
 
   private async render(page: PDFPageProxy, viewport: Viewport): Promise<HTMLCanvasElement> {
     const dark = this.view.dark.isActive();
-    const key = `${page.pageNumber}|${viewport.scale}|${viewport.rotation}|${dark}`;
+    const key = `${page.pageNumber}|${viewport.scale}|${viewport.rotation}|${this.view.dark.key()}`;
     const cached = this.cache.get(key);
     if (cached) {
       this.cache.delete(key);

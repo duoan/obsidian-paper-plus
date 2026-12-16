@@ -1,4 +1,4 @@
-import type { RGB } from "./color";
+import type { PagePalette } from "./color";
 
 /** A rectangle in canvas pixels. */
 export interface Rect {
@@ -34,14 +34,16 @@ const EPS = 1e-6;
 const GRAY_CHROMA = 0.15;
 
 /**
- * Recolour a rendered page for a dark theme, in place:
- * gray pixels are mapped by luminance from white→bg to black→fg; coloured pixels keep hue and
- * saturation with HSL lightness inverted and clamped to [0.3, 0.8]. Pixels inside `skip`
- * (raster images) and every alpha value are left alone.
+ * Recolour a rendered page in place. Pixels inside `skip` (raster images) and every alpha value are left alone.
+ * - `invert` (dark pages): gray pixels are mapped by luminance from white→bg to black→fg; coloured pixels keep hue
+ *   and saturation with HSL lightness inverted and clamped to [0.3, 0.8].
+ * - `tint` (coloured paper): each channel runs from fg at 0 to bg at 255, so white is the paper, black the ink, and
+ *   colours stay recognisable; being linear, it keeps anti-aliased edges smooth.
  */
-export function remapPixels(data: Uint8ClampedArray, width: number, height: number, bg: RGB, fg: RGB, skip: Rect[]): void {
-  const [bgR, bgG, bgB] = bg;
-  const [fgR, fgG, fgB] = fg;
+export function remapPixels(data: Uint8ClampedArray, width: number, height: number, palette: PagePalette, skip: Rect[]): void {
+  const [bgR, bgG, bgB] = palette.bg;
+  const [fgR, fgG, fgB] = palette.fg;
+  const tint = palette.mode === "tint";
   for (let y = 0; y < height; y++) {
     const spans = skip.filter((r) => y >= r.y && y < r.y + r.h);
     let x = 0;
@@ -53,6 +55,13 @@ export function remapPixels(data: Uint8ClampedArray, width: number, height: numb
       }
       const i = (y * width + x) * 4;
       const r = data[i]!, g = data[i + 1]!, b = data[i + 2]!;
+      if (tint) {
+        data[i] = fgR + ((bgR - fgR) * r) / 255;
+        data[i + 1] = fgG + ((bgG - fgG) * g) / 255;
+        data[i + 2] = fgB + ((bgB - fgB) * b) / 255;
+        x++;
+        continue;
+      }
       const max = Math.max(r, g, b);
       const min = Math.min(r, g, b);
       if ((max - min) / 255 < GRAY_CHROMA) {

@@ -1,4 +1,4 @@
-import type { DarkMode } from "../settings";
+import type { PageColor } from "../settings";
 
 export type RGB = [number, number, number];
 
@@ -16,9 +16,31 @@ export function parseCssColor(s: string): RGB | null {
   return null;
 }
 
-export function resolveDarkMode(setting: DarkMode, obsidianIsDark: boolean, isOriginal: boolean): boolean {
-  if (isOriginal) return false;
-  if (setting === "dark") return true;
-  if (setting === "light") return false;
-  return obsidianIsDark;
+/**
+ * How a page is recoloured: `invert` for dark pages (text turns light, colours keep their hue), `tint` for light
+ * coloured paper (white becomes the paper, black the ink, and each channel runs between them).
+ */
+export interface PagePalette {
+  mode: "invert" | "tint";
+  bg: RGB;
+  fg: RGB;
+}
+
+/** Sepia paper with brown ink. */
+export const SEPIA_PAGE: { bg: RGB; fg: RGB } = { bg: [0xf4, 0xec, 0xd8], fg: [0x5b, 0x46, 0x36] };
+/** The soft "bean paste" green (豆沙绿) reading apps offer, with dark green-gray ink. */
+export const GREEN_PAGE: { bg: RGB; fg: RGB } = { bg: [0xc7, 0xed, 0xcc], fg: [0x2b, 0x3a, 0x2e] };
+/** Dark pages while Obsidian itself is light: Obsidian's default dark colours. */
+export const DARK_PAGE: { bg: RGB; fg: RGB } = { bg: [0x1e, 0x1e, 0x1e], fg: [0xda, 0xda, 0xda] };
+
+/**
+ * The palette for the page color setting, or null for the page as printed. `theme` is Obsidian's background and
+ * text colour, used for dark pages while Obsidian is dark, so the pages match it.
+ */
+export function resolvePagePalette(setting: PageColor, obsidianIsDark: boolean, isOriginal: boolean, theme: { bg: RGB; fg: RGB }): PagePalette | null {
+  if (isOriginal || setting === "white") return null;
+  if (setting === "sepia") return { mode: "tint", ...SEPIA_PAGE };
+  if (setting === "green") return { mode: "tint", ...GREEN_PAGE };
+  if (setting === "dark") return { mode: "invert", ...(obsidianIsDark ? theme : DARK_PAGE) };
+  return obsidianIsDark ? { mode: "invert", ...theme } : null;
 }

@@ -1,6 +1,6 @@
 import type PaperPlusPlugin from "../main";
 import type { PaperView } from "../reader/PaperView";
-import { parseCssColor, resolveDarkMode, type RGB } from "./color";
+import { parseCssColor, resolvePagePalette, type PagePalette, type RGB } from "./color";
 import { imageRectsFromCoords, remapPixels } from "./remap";
 
 const FALLBACK_BG: RGB = [30, 30, 30];
@@ -14,29 +14,38 @@ interface RenderedPageView {
 export interface DarkRenderer {
   /** Re-read theme colours and the setting, then re-render every page. */
   refresh(): void;
-  /** Whether pages are currently shown in theme colours. */
+  /** Whether pages are currently recoloured (dark, sepia or green), not shown as printed. */
   isActive(): boolean;
+  /** Names the current recolouring, so a cached rendering can tell whether it still matches; "" when there is none. */
+  key(): string;
   /** Recolour a page rendered onto `canvas` (raster images, given as pdf.js image coordinates, keep their colours). */
   recolor(canvas: HTMLCanvasElement, imageCoordinates: ArrayLike<number> | null | undefined): void;
 }
 
-/** Recolours each page canvas after pdf.js renders it, leaving raster images untouched. */
+/** Recolours each page canvas after pdf.js renders it (dark pages, sepia or green paper), leaving raster images untouched. */
 export function attachDarkRenderer(view: PaperView, plugin: PaperPlusPlugin): DarkRenderer {
   let colors = readThemeColors();
 
-  const isActive = (): boolean =>
-    resolveDarkMode(
-      plugin.settings.darkMode,
+  const palette = (): PagePalette | null =>
+    resolvePagePalette(
+      plugin.settings.pageColor,
       activeDocument.body.hasClass("theme-dark"),
       !!view.file && plugin.settings.originalColorPaths.includes(view.file.path),
+      colors,
     );
+  const isActive = (): boolean => palette() !== null;
+  const key = (): string => {
+    const p = palette();
+    return p ? `${p.mode}:${p.bg.join(",")}:${p.fg.join(",")}` : "";
+  };
 
   const recolor = (canvas: HTMLCanvasElement, imageCoordinates: ArrayLike<number> | null | undefined): void => {
+    const p = palette();
     const ctx = canvas.getContext("2d");
-    if (!ctx || canvas.width === 0 || canvas.height === 0) return;
+    if (!p || !ctx || canvas.width === 0 || canvas.height === 0) return;
     const { width, height } = canvas;
     const image = ctx.getImageData(0, 0, width, height);
-    remapPixels(image.data, width, height, colors.bg, colors.fg, imageRectsFromCoords(imageCoordinates ?? [], width, height));
+    remapPixels(image.data, width, height, p, imageRectsFromCoords(imageCoordinates ?? [], width, height));
     ctx.putImageData(image, 0, 0);
     canvas.addClass("pp-remapped");
   };
@@ -48,17 +57,26 @@ export function attachDarkRenderer(view: PaperView, plugin: PaperPlusPlugin): Da
   };
   view.eventBus.on("pagerendered", onRendered);
 
+  /** The page background while a page renders, and the classes that switch highlight blending for dark pages. */
+  const showPalette = (): void => {
+    const p = palette();
+    view.container.toggleClass("pp-recolored", !!p);
+    view.container.toggleClass("pp-dark", p?.mode === "invert");
+    // On the view, so the link preview (beside the page container) gets it too.
+    view.contentEl.setCssProps({ "--pp-page-bg": p ? `rgb(${p.bg.join(", ")})` : "" });
+  };
+
   const refresh = (): void => {
     colors = readThemeColors();
-    view.container.toggleClass("pp-dark", isActive());
+    showPalette();
     view.toolbar.updateDarkButton();
     view.pdfViewer.refresh();
   };
   // The theme listener (css-change → refresh) is registered by PaperView.onload, so a view that
   // is constructed but never loaded can't leave a listener behind.
-  view.container.toggleClass("pp-dark", isActive());
+  showPalette();
 
-  return { refresh, isActive, recolor };
+  return { refresh, isActive, key, recolor };
 }
 
 function readThemeColors(): { bg: RGB; fg: RGB } {

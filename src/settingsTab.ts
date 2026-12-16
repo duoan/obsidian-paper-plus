@@ -1,6 +1,7 @@
 import { App, PluginSettingTab, type SettingDefinition, type SettingDefinitionItem } from "obsidian";
 import type PaperPlusPlugin from "./main";
-import { DEFAULT_SETTINGS, settingValue, withSetting, type PaperPlusSettings } from "./settings";
+import { DEFAULT_SETTINGS, PAGE_COLORS, settingValue, withSetting, type PaperPlusSettings } from "./settings";
+import { pageColorName } from "./theme/pageColorMenu";
 import { S } from "./strings";
 
 type FolderKey = "notesFolder" | "pdfFolder" | "dataFolder";
@@ -15,9 +16,9 @@ export class PaperPlusSettingTab extends PluginSettingTab {
     return [
       { name: S.settingOpenInPaperPlus, desc: S.settingOpenInPaperPlusDesc, control: { type: "toggle", key: "openPdfsInPaperPlus" } },
       {
-        name: S.settingDarkMode,
-        desc: S.settingDarkModeDesc,
-        control: { type: "dropdown", key: "darkMode", options: { auto: S.darkModeAuto, light: S.darkModeLight, dark: S.darkModeDark } },
+        name: S.settingPageColor,
+        desc: S.settingPageColorDesc,
+        control: { type: "dropdown", key: "pageColor", options: Object.fromEntries(PAGE_COLORS.map((c) => [c, pageColorName(c)])) },
       },
       {
         type: "group",
@@ -62,7 +63,7 @@ export class PaperPlusSettingTab extends PluginSettingTab {
   private async set(key: string, value: unknown): Promise<void> {
     Object.assign(this.plugin.settings, withSetting(this.plugin.settings, key, value));
     await this.plugin.saveSettings();
-    if (key === "darkMode") this.plugin.refreshDarkMode();
+    if (key === "pageColor") this.plugin.refreshPageColors();
     if (key === "s2ApiKeySecret") this.plugin.resetCitations();
   }
 

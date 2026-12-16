@@ -144,13 +144,13 @@
   display: none;
 }
 
-/* Dark pages: page background in the theme colour, and each canvas stays hidden until it has
-   been recoloured, so a page never flashes white while it renders. */
-.pp-container.pp-dark .pdfViewer .page {
-  background-color: var(--background-primary);
+/* Recoloured pages (dark, sepia, green): the page background in the page color, and each canvas stays hidden
+   until it has been recoloured, so a page never flashes white while it renders. */
+.pp-container.pp-recolored .pdfViewer .page {
+  background-color: var(--pp-page-bg);
 }
 
-.pp-container.pp-dark .pdfViewer .page canvas:not(.pp-remapped) {
+.pp-container.pp-recolored .pdfViewer .page canvas:not(.pp-remapped) {
   visibility: hidden;
 }
 
@@ -534,7 +534,7 @@
   height: var(--pp-preview-height, 320px);
   overflow: auto;
   overscroll-behavior: contain;
-  background-color: var(--background-primary);
+  background-color: var(--pp-page-bg, var(--background-primary));
   border: 1px solid var(--background-modifier-border-hover);
   border-radius: var(--radius-m);
   box-shadow: var(--shadow-l);

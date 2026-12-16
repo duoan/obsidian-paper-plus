@@ -5,6 +5,7 @@ import { S } from "../strings";
 import { flattenOutline } from "./outline";
 import type { PaperView } from "./PaperView";
 import { setToolIcon } from "./icons";
+import { pageColorName, showPageColorMenu } from "../theme/pageColorMenu";
 
 interface FindMatchesCount {
   current: number;
@@ -66,7 +67,7 @@ export class Toolbar {
     const tools = this.el.createDiv({ cls: "pp-toolbar-group" });
     this.button(tools, "search", S.toolbarSearch, () => this.toggleSearch());
     this.button(tools, "list", S.toolbarOutline, () => this.toggleOutline());
-    this.darkButton = this.button(tools, "contrast", S.pageColorsTheme, () => void view.toggleOriginalColors());
+    this.darkButton = this.button(tools, "contrast", S.toolbarPageColor(pageColorName(view.plugin.settings.pageColor)), () => showPageColorMenu(view, this.darkButton));
     this.noteButton = this.button(tools, "sticky-note", S.toolbarNote, () => view.annotations?.setNoteTool(!view.annotations.noteTool));
 
     const ink = this.el.createDiv({ cls: "pp-toolbar-group" });
@@ -111,10 +112,10 @@ export class Toolbar {
     this.refresh();
   }
 
-  /** Show whether this paper uses theme colours or its original colours. */
+  /** Show the page color, or that this paper keeps its original colors. */
   updateDarkButton(): void {
     const original = this.view.isOriginalColors();
-    this.darkButton.setAttribute("aria-label", original ? S.pageColorsOriginal : S.pageColorsTheme);
+    this.darkButton.setAttribute("aria-label", S.toolbarPageColor(original ? S.pageColorOriginal : pageColorName(this.view.plugin.settings.pageColor)));
     this.darkButton.toggleClass("is-active", original);
   }
 

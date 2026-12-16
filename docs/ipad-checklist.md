@@ -14,7 +14,7 @@ Run this before the release that brings iPad support (Paper+ 1.2.0). Each step s
 
 ### Reading
 - [ ] 1.1 Open a PDF in `Papers/pdf`. It opens in Paper+, not in Obsidian's own viewer.
-- [ ] 1.2 Switch Obsidian to dark mode. The pages turn dark; photos and plots keep their colors. The toolbar's original-colors button shows the page as printed.
+- [ ] 1.2 Tap the page color button: its menu opens under it, with a dot for each color. Pick sepia, green, dark and white in turn: the pages change, and photos and plots keep their colors. **Original colors for this paper** shows the page as printed. On Follow theme, switching Obsidian to dark mode turns the pages dark.
 - [ ] 1.3 The toolbar fits in one row in portrait and landscape, and in Split View.
 - [ ] 1.4 Search, the outline, fit width, back and forward work.
 

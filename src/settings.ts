@@ -1,4 +1,5 @@
-export type DarkMode = "auto" | "light" | "dark";
+/** The page color: follow Obsidian's theme (as printed when it's light, dark when it's dark), or always one. */
+export type PageColor = "auto" | "white" | "sepia" | "green" | "dark";
 export type CitationClick = "browser" | "jump";
 
 export interface PaletteColor {
@@ -18,7 +19,7 @@ export const DEFAULT_PALETTE: readonly PaletteColor[] = [
 
 export interface PaperPlusSettings {
   openPdfsInPaperPlus: boolean;
-  darkMode: DarkMode;
+  pageColor: PageColor;
   citationClick: CitationClick;
   /** Hovering an internal link shows the PDF where it goes. */
   linkPreview: boolean;
@@ -45,7 +46,7 @@ export interface InkChoice {
 
 export const DEFAULT_SETTINGS: PaperPlusSettings = {
   openPdfsInPaperPlus: true,
-  darkMode: "auto",
+  pageColor: "auto",
   citationClick: "browser",
   linkPreview: true,
   showDataInFileList: false,
@@ -64,7 +65,7 @@ function inkChoice(value: unknown, fallback: InkChoice): InkChoice {
   return { color: ok(v?.color, DEFAULT_PALETTE.length) ? v.color : fallback.color, width: ok(v?.width, 3) ? v.width : fallback.width };
 }
 
-const DARK_MODES: readonly DarkMode[] = ["auto", "light", "dark"];
+export const PAGE_COLORS: readonly PageColor[] = ["auto", "white", "sepia", "green", "dark"];
 const CITATION_CLICKS: readonly CitationClick[] = ["browser", "jump"];
 
 function folder(value: unknown, fallback: string): string {
@@ -91,7 +92,8 @@ export function mergeSettings(saved: unknown): PaperPlusSettings {
   return {
     openPdfsInPaperPlus:
       typeof raw.openPdfsInPaperPlus === "boolean" ? raw.openPdfsInPaperPlus : DEFAULT_SETTINGS.openPdfsInPaperPlus,
-    darkMode: pick(raw.darkMode, DARK_MODES, DEFAULT_SETTINGS.darkMode),
+    // Earlier versions had "Dark pages": always light is white, always dark is dark.
+    pageColor: pick(raw.pageColor, PAGE_COLORS, raw.darkMode === "light" ? "white" : raw.darkMode === "dark" ? "dark" : DEFAULT_SETTINGS.pageColor),
     citationClick: pick(raw.citationClick, CITATION_CLICKS, DEFAULT_SETTINGS.citationClick),
     linkPreview: typeof raw.linkPreview === "boolean" ? raw.linkPreview : DEFAULT_SETTINGS.linkPreview,
     showDataInFileList: typeof raw.showDataInFileList === "boolean" ? raw.showDataInFileList : DEFAULT_SETTINGS.showDataInFileList,

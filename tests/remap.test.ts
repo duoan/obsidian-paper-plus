@@ -3,6 +3,7 @@ import { imageRectsFromCoords, remapPixels } from "../src/theme/remap";
 
 const BG: [number, number, number] = [30, 30, 30];
 const FG: [number, number, number] = [220, 220, 220];
+const DARK = { mode: "invert" as const, bg: BG, fg: FG };
 
 test("remapPixels maps white to bg, black to fg, gray in between, and skips image rects", () => {
   // 2x2: white, black / gray 128, white-in-skip-rect; alphas all different
@@ -10,7 +11,7 @@ test("remapPixels maps white to bg, black to fg, gray in between, and skips imag
     255, 255, 255, 255,   0, 0, 0, 200,
     128, 128, 128, 128,   255, 255, 255, 77,
   ]);
-  remapPixels(data, 2, 2, BG, FG, [{ x: 1, y: 1, w: 1, h: 1 }]);
+  remapPixels(data, 2, 2, DARK, [{ x: 1, y: 1, w: 1, h: 1 }]);
   expect([...data.slice(0, 3)]).toEqual(BG);
   expect([...data.slice(4, 7)]).toEqual(FG);
   for (const c of data.slice(8, 11)) expect(Math.abs(c - 125)).toBeLessThanOrEqual(2);
@@ -20,14 +21,29 @@ test("remapPixels maps white to bg, black to fg, gray in between, and skips imag
 
 test("remapPixels keeps the hue of saturated colours", () => {
   const red = new Uint8ClampedArray([255, 0, 0, 255]);
-  remapPixels(red, 1, 1, BG, FG, []);
+  remapPixels(red, 1, 1, DARK, []);
   expect(red[0]!).toBeGreaterThan(red[1]!);
   expect(red[0]!).toBeGreaterThan(red[2]!);
   // a light blue highlight becomes a darker blue, still blue
   const blue = new Uint8ClampedArray([200, 220, 255, 255]);
-  remapPixels(blue, 1, 1, BG, FG, []);
+  remapPixels(blue, 1, 1, DARK, []);
   expect(blue[2]!).toBeGreaterThan(blue[0]!);
   expect(blue[2]!).toBeLessThan(200);
+});
+
+test("remapPixels tint: each channel runs from the ink (0) to the paper (255), so colours stay colours and images are skipped", () => {
+  const paper: [number, number, number] = [244, 236, 216];
+  const ink: [number, number, number] = [91, 70, 54];
+  const data = new Uint8ClampedArray([
+    255, 255, 255, 255,   0, 0, 0, 200,
+    255, 0, 0, 255,       255, 255, 255, 77,
+  ]);
+  remapPixels(data, 2, 2, { mode: "tint", bg: paper, fg: ink }, [{ x: 1, y: 1, w: 1, h: 1 }]);
+  expect([...data.slice(0, 3)]).toEqual(paper);
+  expect([...data.slice(4, 7)]).toEqual(ink);
+  expect([...data.slice(8, 11)]).toEqual([244, 70, 54]); // red stays red, on the paper's terms
+  expect([...data.slice(12, 15)]).toEqual([255, 255, 255]);
+  expect([data[3], data[7], data[11], data[15]]).toEqual([255, 200, 255, 77]);
 });
 
 test("imageRectsFromCoords turns pdf.js parallelograms into padded, clamped pixel boxes", () => {
