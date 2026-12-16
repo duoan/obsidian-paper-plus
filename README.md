@@ -173,6 +173,7 @@ All of these show up in Obsidian's settings search.
 - Citations work best with the PDF's internal links, which LaTeX papers built with `hyperref` and most arXiv PDFs have. Without them, Paper+ finds numbered and author-year citations in the text; other styles (`[BMR+20]`, superscript numbers) stay plain text. Scanned PDFs behave like a plain reader.
 - No OCR for scanned PDFs.
 - Apple Pencil's double-tap and squeeze aren't available to plugins, so switching to the eraser is done on the toolbar.
+- Text boxes can't be added to a page the PDF turns sideways (a landscape table in an appendix, say); use a note there.
 - In an exported PDF, a text box Helvetica can't draw (Chinese, say) has no drawing of its own: the other reader draws it from its text with its own font, and a reader that doesn't do that shows it only as a comment.
 
 ## Development

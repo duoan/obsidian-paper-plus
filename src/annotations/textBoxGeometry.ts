@@ -16,6 +16,14 @@ export function textBoxRect(x: number, y: number, fontSize: number, page?: PdfRe
   return [round(left), round(y - fontSize * LINE), round(left + TEXT_BOX_WIDTH), round(y)];
 }
 
+/**
+ * Whether a page with this rotation (degrees, the page's own plus the view's) is shown upright. Text boxes are laid out
+ * along the PDF's x axis, which on a turned page doesn't run across the screen.
+ */
+export function uprightPage(rotation: number): boolean {
+  return ((rotation % 360) + 360) % 360 === 0;
+}
+
 /** Nothing but spaces and line breaks: such a box is removed, not kept invisible. */
 export function textBoxIsEmpty(text: string | undefined): boolean {
   return !text?.trim();

@@ -1,4 +1,4 @@
-import { setIcon, setTooltip } from "obsidian";
+import { Notice, setIcon, setTooltip } from "obsidian";
 import type PaperPlusPlugin from "../main";
 import type { PaperView } from "../reader/PaperView";
 import { toolColor } from "../reader/tools";
@@ -11,7 +11,7 @@ import type { AnnotationController } from "./controller";
 import { fractionsFromPdfRect, pdfRectFromFractions, type FractionRect } from "./geometry";
 import { placeTextBox } from "./layer";
 import type { Annotation, PdfRect } from "./model";
-import { textBoxIsEmpty, textBoxRect } from "./textBoxGeometry";
+import { textBoxIsEmpty, textBoxRect, uprightPage } from "./textBoxGeometry";
 
 interface Session {
   /** The box as stored when editing began; null for a new one. */
@@ -88,6 +88,10 @@ export class TextBoxEditor {
   place(page: number, x: number, y: number): void {
     const vp = this.ctl.pageView(page)?.viewport;
     if (!vp || !this.ctl.store) return;
+    if (!uprightPage(vp.rotation ?? 0)) {
+      new Notice(S.textBoxRotatedPage);
+      return;
+    }
     const settings = this.plugin.settings;
     const fontSize = TEXT_SIZES[settings.textSize] ?? 14;
     const bounds = pdfRectFromFractions({ x0: 0, y0: 0, x1: 1, y1: 1 }, vp);

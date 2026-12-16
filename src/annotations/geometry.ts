@@ -5,6 +5,8 @@ export interface Viewport {
   width: number;
   height: number;
   transform: number[];
+  /** Degrees the page is turned as shown (pdf.js's PageViewport has it; plain test viewports leave it out = upright). */
+  rotation?: number;
 }
 
 export interface FractionRect {

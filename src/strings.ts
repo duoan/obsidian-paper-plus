@@ -62,6 +62,7 @@ export const S = {
   textBox: "Text box",
   textPlaceholder: "Type here",
   textMove: "Move",
+  textBoxRotatedPage: "Text boxes can't be added to a turned (landscape) page yet. Use a note instead.",
   toolbarSidebar: "Annotations and outline",
   toolbarUndo: "Undo",
   toolbarRedo: "Redo",
