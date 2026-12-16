@@ -46,6 +46,21 @@ export class AnnotationEditor {
     if (opts.focus) this.textarea?.focus();
   }
 
+  /** The annotation the editor shows, if it's open. */
+  showing(): string | null {
+    return this.el ? (this.current?.id ?? null) : null;
+  }
+
+  /** Its annotation was deleted elsewhere (the list, undo, another device): close without saving anything. */
+  dismiss(): void {
+    window.clearTimeout(this.saveTimer);
+    this.el?.remove();
+    this.el = null;
+    this.current = null;
+    this.original = null;
+    this.textarea = null;
+  }
+
   /** Save a comment still waiting for its typing pause, keeping the editor open. */
   saveNow(): void {
     this.saveComment();

@@ -274,6 +274,20 @@ export class TextBoxEditor {
     this.ctl.drawPage(s.box.page);
   }
 
+  /** The saved box being edited, if any (a new box has no id in the store yet). */
+  editingId(): string | null {
+    return this.session?.original?.id ?? null;
+  }
+
+  /** The box was deleted elsewhere (the list, undo, another device): stop editing it and save nothing. */
+  abandon(): void {
+    const s = this.session;
+    if (!s) return;
+    this.session = null;
+    s.el.remove();
+    this.ctl.drawPage(s.box.page);
+  }
+
   /** The bar's delete: a new box leaves no trace, an old one is deleted as one undo step. */
   private remove(): void {
     const s = this.session;

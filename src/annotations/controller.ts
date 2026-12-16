@@ -94,6 +94,16 @@ export class AnnotationController {
     view.registerDomEvent(view.container, "click", (e) => this.onClick(e));
   }
 
+  /** An annotation open for editing was deleted (from the list, by undo, or on another device): its editor goes. */
+  private dropGone(): void {
+    const store = this.store;
+    if (!store) return;
+    const box = this.textBoxes.editingId();
+    if (box && !store.get(box)) this.textBoxes.abandon();
+    const shown = this.editor.showing();
+    if (shown && !store.get(shown)) this.editor.dismiss();
+  }
+
   /** Told when this paper's annotations change, load or go away. */
   onAnnotationsChanged(cb: () => void): () => void {
     this.listeners.add(cb);
@@ -398,6 +408,7 @@ export class AnnotationController {
     this.store = store;
     this.paperKey = key;
     this.unsubscribe = store.onChange(() => {
+      this.dropGone();
       this.redrawAll();
       this.changed();
     });
