@@ -1,3 +1,4 @@
+import { imagePath } from "../annotations/areaImage";
 import { decodeAnnotations, encodeAnnotations } from "../annotations/codec";
 import { colorName } from "../annotations/colors";
 import type { Annotation } from "../annotations/model";
@@ -98,6 +99,7 @@ export class PaperStores {
           paperKey: key,
           deviceId,
           colorName: (hex) => colorName(hex, this.host.settings.palette),
+          imagePath: (a) => imagePath(this.host.settings.dataFolder, key, a.id),
         }),
       decode: decodeAnnotations,
     };

@@ -259,6 +259,11 @@
   border-bottom: 2px solid var(--pp-c);
 }
 
+.pp-annot-image {
+  border: 2px solid var(--pp-c);
+  border-radius: 2px;
+}
+
 .pp-annot-note {
   pointer-events: auto;
   cursor: pointer;
@@ -784,4 +789,41 @@
 .pp-text-size.is-active {
   color: var(--text-on-accent);
   background-color: var(--interactive-accent);
+}
+
+/* Area tool: a drag draws a rectangle, not a text selection. */
+.pp-container.pp-tool-area,
+.pp-container.pp-tool-area .textLayer {
+  cursor: crosshair;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.pp-container.pp-tool-area .annotationLayer,
+.pp-container.pp-tool-area .pp-text-cites .linkAnnotation,
+.pp-container.pp-tool-area .pp-annot-note {
+  pointer-events: none;
+}
+
+.pp-area-live {
+  position: absolute;
+  z-index: 4;
+  left: var(--pp-l);
+  top: var(--pp-t);
+  width: var(--pp-w);
+  height: var(--pp-h);
+  border: 2px dashed var(--pp-c);
+  background-color: color-mix(in srgb, var(--pp-c) 10%, transparent);
+  pointer-events: none;
+}
+
+.pp-editor-image {
+  display: block;
+  max-width: 100%;
+  max-height: 180px;
+  margin: var(--size-2-3) auto 0;
+  object-fit: contain;
+  border-radius: var(--radius-s);
+  border: 1px solid var(--background-modifier-border);
 }

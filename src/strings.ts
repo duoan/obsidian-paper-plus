@@ -62,6 +62,7 @@ export const S = {
   textBox: "Text box",
   textPlaceholder: "Type here",
   textMove: "Move",
+  areaImageFailed: "Paper+ couldn't save the area's image. See the developer console.",
   commandHighlight: "Highlight selection",
   commandUnderline: "Underline selection",
   settingDataFolder: "Annotation data folder",

@@ -83,6 +83,7 @@ export class AnnotationEditor {
     });
 
     if (a.quote) card.createDiv({ cls: "pp-editor-quote", text: a.quote });
+    this.renderImage(card, a);
     const textarea = card.createEl("textarea", { cls: "pp-editor-comment", attr: { placeholder: S.editorCommentPlaceholder, rows: "3" } });
     textarea.value = a.comment ?? "";
     textarea.addEventListener("input", () => {
@@ -93,6 +94,19 @@ export class AnnotationEditor {
       if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) this.hide();
     });
     this.textarea = textarea;
+  }
+
+  /** An area's image, under the colors (once it's saved). */
+  private renderImage(card: HTMLElement, a: Annotation): void {
+    const file = this.ctl.areaImage(a);
+    if (!file || card.querySelector(".pp-editor-image")) return;
+    const img = createEl("img", { cls: "pp-editor-image", attr: { src: this.plugin.app.vault.getResourcePath(file), alt: "" } });
+    card.querySelector(".pp-editor-row")?.after(img);
+  }
+
+  /** An area's image was just saved: show it if the editor is open on that area. */
+  imageSaved(a: Annotation): void {
+    if (this.el && this.current?.id === a.id) this.renderImage(this.el, a);
   }
 
   private iconButton(parent: HTMLElement, icon: string | null, label: string, onClick: () => void): HTMLButtonElement {

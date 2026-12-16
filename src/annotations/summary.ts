@@ -3,6 +3,8 @@ import { annotationTop, type Annotation } from "./model";
 export interface SummaryContext {
   /** Link that opens the PDF at this annotation, e.g. [[paper.pdf#page=3&ann=id|p.3]]. */
   link: (a: Annotation) => string;
+  /** Vault path of an area's image. */
+  image: (a: Annotation) => string;
 }
 
 function lines(text: string | undefined): string[] {
@@ -19,6 +21,7 @@ function entry(a: Annotation, ctx: SummaryContext): string[] {
     const [first = "", ...rest] = comment;
     return [`- **${a.kind === "note" ? "Note" : "Text"}:** ${first} ${link}`.replace(/\s+$/, ""), ...rest.map((l) => `    - ${l}`)];
   }
+  if (a.kind === "image") return [`- ![[${ctx.image(a)}]] ${link}`, ...comment.map((l) => `    - ${l}`)];
   const quote = (a.quote ?? "").replace(/\s+/g, " ").trim();
   const text = a.kind === "highlight" ? `==${quote.replace(/==/g, "＝＝")}==` : `<u>${quote.replace(/</g, "&lt;")}</u>`;
   return [`- ${text} ${link}`, ...comment.map((l) => `    - ${l}`)];

@@ -4,6 +4,7 @@ import type PaperPlusPlugin from "../main";
 import type { RecordStore } from "../store/recordStore";
 import { S } from "../strings";
 import type { Annotation } from "./model";
+import { imagePath } from "./areaImage";
 import { annotationsToMarkdown } from "./summary";
 
 /** Parse the block body: "annotations" plus an optional "key: X" line. */
@@ -81,7 +82,10 @@ class AnnotationsBlock extends MarkdownRenderChild {
     const store = this.store;
     if (!store) return;
     const pdf = pdfForKey(this.plugin, this.key, this.sourcePath);
-    const md = annotationsToMarkdown(store.all(), { link: (a) => pdfLink(this.plugin, pdf, this.sourcePath, a) });
+    const md = annotationsToMarkdown(store.all(), {
+      link: (a) => pdfLink(this.plugin, pdf, this.sourcePath, a),
+      image: (a) => imagePath(this.plugin.settings.dataFolder, this.key, a.id),
+    });
     this.containerEl.empty();
     if (!md) {
       this.containerEl.createDiv({ cls: "pp-annotations-empty", text: S.blockNoAnnotations });

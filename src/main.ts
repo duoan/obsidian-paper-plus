@@ -5,6 +5,7 @@ import { exportAnnotatedPdf } from "./export/pdf";
 import { pdfForKey, pdfLink, registerAnnotationsBlock } from "./annotations/codeBlock";
 import { PaperStores } from "./store/paperStores";
 import { obsidianVaultIO } from "./store/vaultIO";
+import { imagePath } from "./annotations/areaImage";
 import { annotationsToMarkdown } from "./annotations/summary";
 import { paperIds, paperNoteKey } from "./library/frontmatter";
 import { ArxivClient } from "./library/arxiv";
@@ -199,7 +200,7 @@ export default class PaperPlusPlugin extends Plugin {
     const store = await this.stores.acquire("annotations", key);
     try {
       const pdf = pdfForKey(this, key, sourcePath);
-      const md = annotationsToMarkdown(store.all(), { link: (a) => pdfLink(this, pdf, sourcePath, a) });
+      const md = annotationsToMarkdown(store.all(), { link: (a) => pdfLink(this, pdf, sourcePath, a), image: (a) => imagePath(this.settings.dataFolder, key, a.id) });
       await navigator.clipboard.writeText(md);
       new Notice(md ? S.annotationsCopied : S.blockNoAnnotations);
     } finally {

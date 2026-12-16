@@ -1,4 +1,4 @@
-import { Notice, type TFile } from "obsidian";
+import { Notice, TFile } from "obsidian";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import type PaperPlusPlugin from "../main";
 import { ensurePaperNote, findNoteForPdf, findPaperNote, notePdfPath } from "../library/paperNote";
@@ -9,10 +9,12 @@ import { newId } from "../store/log";
 import { fallbackKey, paperKeyFor } from "../store/paperKey";
 import type { RecordStore } from "../store/recordStore";
 import { S } from "../strings";
+import { imagePath, renderAreaPng } from "./areaImage";
+import { AreaTool } from "./areaTool";
 import { AnnotationEditor } from "./editor";
 import { fractionsFromPdfRect, hitTest, pdfPointFromFraction, type Viewport } from "./geometry";
 import { annotationLayer, drawAnnotations } from "./layer";
-import type { Annotation, AnnotationKind } from "./model";
+import type { Annotation, AnnotationKind, PdfRect } from "./model";
 import { currentRange, selectionByPage, SelectionBar } from "./selection";
 import { TextBoxEditor } from "./textBox";
 import { TextTool } from "./textTool";
@@ -40,6 +42,8 @@ export class AnnotationController {
   private flash: { id: string; until: number } | null = null;
   private creatingNote: Promise<unknown> | null = null;
   private unsubscribe: (() => void) | null = null;
+  /** Area images being written, by path. */
+  private readonly writingImages = new Set<string>();
   /** Hooks for later features (editor, notes) to react to created annotations. */
   onCreated: ((created: Annotation[], opts: { comment: boolean }) => void) | null = null;
   onNoteClick: ((a: Annotation, el: HTMLElement) => void) | null = null;
@@ -55,6 +59,11 @@ export class AnnotationController {
       create: (kind, color, opts) => this.createFromSelection(kind, color, opts),
     });
     new TextTool(view, plugin, (kind, color) => this.createFromSelection(kind, color));
+    new AreaTool(
+      view,
+      (page) => this.pageView(page)?.viewport,
+      (page, rect) => this.createArea(page, rect),
+    );
     this.editor = new AnnotationEditor(view, plugin, this);
     this.textBoxes = new TextBoxEditor(view, plugin, this);
     this.onNoteClick = (a, el) => {
@@ -91,6 +100,64 @@ export class AnnotationController {
     if (!this.store || !before) return;
     this.store.remove(id);
     this.record([{ before, after: null }]);
+    void this.trashAreaImage(before);
+  }
+
+  /** An area's image file, if it's there. */
+  areaImage(a: Annotation): TFile | null {
+    if (a.kind !== "image" || !this.paperKey) return null;
+    const file = this.plugin.app.vault.getAbstractFileByPath(imagePath(this.plugin.settings.dataFolder, this.paperKey, a.id));
+    return file instanceof TFile ? file : null;
+  }
+
+  /** Write an area's PNG if it isn't there: made here, put back by undo, or lost. */
+  async ensureAreaImage(a: Annotation): Promise<void> {
+    const key = this.paperKey;
+    const doc = this.doc;
+    const rect = a.rects[0];
+    if (a.kind !== "image" || !key || !doc || !rect || this.areaImage(a)) return;
+    const vault = this.plugin.app.vault;
+    const path = imagePath(this.plugin.settings.dataFolder, key, a.id);
+    if (this.writingImages.has(path)) return;
+    this.writingImages.add(path);
+    try {
+      const png = await renderAreaPng(doc, a.page, rect);
+      const folder = path.slice(0, path.lastIndexOf("/"));
+      if (!vault.getAbstractFileByPath(folder)) await vault.createFolder(folder).catch(() => undefined);
+      if (!vault.getAbstractFileByPath(path)) await vault.createBinary(path, png);
+      // Deleted while it rendered: don't leave the image behind.
+      if (this.store?.get(a.id)?.kind !== "image") await this.trashAreaImage(a);
+      else this.editor.imageSaved(a);
+    } catch (e) {
+      console.error("Paper+: could not save an area's image", e);
+      new Notice(S.areaImageFailed);
+    } finally {
+      this.writingImages.delete(path);
+    }
+  }
+
+  /** An area was deleted (or its making undone): its image goes to the trash. */
+  private async trashAreaImage(a: Annotation): Promise<void> {
+    const file = this.areaImage(a);
+    if (file) await this.plugin.app.fileManager.trashFile(file);
+  }
+
+  private createArea(page: number, rect: PdfRect): void {
+    const store = this.store;
+    if (!store) return;
+    const area = store.put({
+      id: newId(),
+      ts: 0,
+      kind: "image",
+      page,
+      rects: [rect],
+      color: toolColor(this.plugin.settings, "area") ?? "#2ea8e5",
+      created: Date.now(),
+      author: this.plugin.deviceId,
+    });
+    this.record([{ before: null, after: area }]);
+    void this.ensureAreaImage(area);
+    this.onCreated?.([area], { comment: true });
   }
 
   recordChange(before: Annotation, after: Annotation): void {
@@ -130,9 +197,15 @@ export class AnnotationController {
   }
 
   private apply(action: StoreAction<Annotation>): void {
-    if (!this.store) return;
-    if ("put" in action) this.store.put(action.put);
-    else this.store.remove(action.remove);
+    const store = this.store;
+    if (!store) return;
+    if ("put" in action) {
+      void this.ensureAreaImage(store.put(action.put));
+      return;
+    }
+    const before = store.get(action.remove);
+    store.remove(action.remove);
+    if (before) void this.trashAreaImage(before);
   }
 
   /** A plain click on a page: place a note (note tool) or open the annotation under the pointer. */
@@ -214,6 +287,8 @@ export class AnnotationController {
     this.paperKey = key;
     this.unsubscribe = store.onChange(() => this.redrawAll());
     this.redrawAll();
+    // This device's areas whose images went missing get them back.
+    for (const a of store.all()) if (a.kind === "image" && a.author === this.plugin.deviceId) void this.ensureAreaImage(a);
     if (this.pendingFocus) {
       const id = this.pendingFocus;
       this.pendingFocus = null;

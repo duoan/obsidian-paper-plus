@@ -2,7 +2,13 @@ import { expect, test } from "vitest";
 import { decodeAnnotations, encodeAnnotations } from "../src/annotations/codec";
 import type { Annotation } from "../src/annotations/model";
 
-const ctx = { pdfPath: "Papers/pdf/1706.03762.pdf", paperKey: "1706.03762", deviceId: "mac-3f9a", colorName: (c: string) => (c === "#ffd400" ? "yellow" : c.replace("#", "")) };
+const ctx = {
+  pdfPath: "Papers/pdf/1706.03762.pdf",
+  paperKey: "1706.03762",
+  deviceId: "mac-3f9a",
+  colorName: (c: string) => (c === "#ffd400" ? "yellow" : c.replace("#", "")),
+  imagePath: (a: Annotation) => `Papers/_data/1706.03762/images/${a.id}.png`,
+};
 
 const hl: Annotation = {
   id: "k3j2abcd",
@@ -83,4 +89,12 @@ test("a font size that isn't a positive number is dropped", () => {
   const [back] = decodeAnnotations(bad);
   expect(back?.kind).toBe("text");
   expect(back && "fontSize" in back).toBe(false);
+});
+
+const area: Annotation = { ...hl, id: "area0001", kind: "image", page: 4, rects: [[100, 500, 300, 700]], color: "#2ea8e5", quote: undefined, comment: "the model" };
+
+test("an area's callout embeds its image, then its comment", () => {
+  const text = encodeAnnotations([area], ctx);
+  expect(text).toContain("> [!pp-image|2ea8e5] [[Papers/pdf/1706.03762.pdf#page=4&ann=area0001|p.4]]\n> ![[Papers/_data/1706.03762/images/area0001.png]]\n>\n> the model\n> %%pp {");
+  expect(decodeAnnotations(text)).toEqual([strip(area)]);
 });

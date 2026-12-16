@@ -6,6 +6,8 @@ export interface AnnotationFileContext {
   deviceId: string;
   /** Display name for a color, e.g. "yellow" or the user's label. */
   colorName: (hex: string) => string;
+  /** Vault path of an area's image. */
+  imagePath: (a: Annotation) => string;
 }
 
 const META = /%%pp (\{[^%\n]*\})%%/g;
@@ -52,6 +54,7 @@ export function encodeAnnotations(records: Annotation[], ctx: AnnotationFileCont
     }
     const lines = [`> [!pp-${a.kind}|${ctx.colorName(a.color)}] [[${ctx.pdfPath}#page=${a.page}&ann=${a.id}|p.${a.page}]]`];
     if (a.quote) lines.push(...quoteLines(a.quote));
+    if (a.kind === "image") lines.push(`> ![[${ctx.imagePath(a)}]]`);
     // A text box's text is what it is, so it goes right under the link; a comment is set off by a blank line.
     if (a.comment) lines.push(...(a.kind === "text" ? [] : [">"]), ...quoteLines(a.comment));
     lines.push(`> %%pp ${metaJson(a)}%%`);
