@@ -9,6 +9,26 @@ export function isDrawTool(tool: ReaderTool | null): tool is DrawTool {
   return tool !== null && (DRAW_TOOLS as readonly string[]).includes(tool);
 }
 
+/** Highlight and underline: tools that mark text. */
+export function isTextTool(tool: ReaderTool | null): tool is "highlight" | "underline" {
+  return tool === "highlight" || tool === "underline";
+}
+
+/** Text tools mark what a mouse or Pencil drags over; a finger scrolls (its long press still selects). */
+export function textToolTakes(pointerType: string): boolean {
+  return pointerType === "mouse" || pointerType === "pen";
+}
+
+/** Whether a finished selection gets the floating bar: not when a text tool already marked it. */
+export function selectionBarShows(tool: ReaderTool | null, pointerType: string): boolean {
+  return !(isTextTool(tool) && textToolTakes(pointerType));
+}
+
+/** A Pencil on the page pans it only when no tool is on; with one, the Pencil marks, draws or places. */
+export function pencilPans(tool: ReaderTool | null): boolean {
+  return tool === null;
+}
+
 /** The tool whose color the color button shows and sets: none for no tool, the eraser and the laser. */
 export function toolColorKey(tool: ReaderTool | null): ColorKey | null {
   if (tool === null || tool === "eraser" || tool === "laser") return null;

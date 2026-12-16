@@ -27,6 +27,7 @@ import { obsidianHttp } from "./net/http";
 import { UnsupportedPaperView } from "./reader/UnsupportedView";
 import { missingPdfjsFeatures, staleLeaves } from "./reader/viewHelpers";
 import { PaperView, VIEW_TYPE } from "./reader/PaperView";
+import { toolColor } from "./reader/tools";
 import { getPdfjs, type PdfjsBundle } from "./reader/pdfjs";
 import { DataFolderHider, folderToHide } from "./store/fileListHiding";
 import { installOpenRedirect, openWithDefaultViewer } from "./reader/redirect";
@@ -140,12 +141,12 @@ export default class PaperPlusPlugin extends Plugin {
     this.addCommand({
       id: "highlight-selection",
       name: S.commandHighlight,
-      checkCallback: (checking) => this.withSelection(checking, (view) => view.annotations?.createFromSelection("highlight", this.settings.palette[0]?.color ?? "#ffd400")),
+      checkCallback: (checking) => this.withSelection(checking, (view) => view.annotations?.createFromSelection("highlight", toolColor(this.settings, "highlight") ?? "#ffd400")),
     });
     this.addCommand({
       id: "underline-selection",
       name: S.commandUnderline,
-      checkCallback: (checking) => this.withSelection(checking, (view) => view.annotations?.createFromSelection("underline", this.settings.palette[0]?.color ?? "#ffd400")),
+      checkCallback: (checking) => this.withSelection(checking, (view) => view.annotations?.createFromSelection("underline", toolColor(this.settings, "underline") ?? "#ff6666")),
     });
 
     this.registerEvent(

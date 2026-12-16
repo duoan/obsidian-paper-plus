@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { isDrawTool, setToolColor, toolColor, toolColorKey, ToolState, type ReaderTool } from "../src/reader/tools";
+import { isDrawTool, isTextTool, pencilPans, selectionBarShows, setToolColor, textToolTakes, toolColor, toolColorKey, ToolState, type ReaderTool } from "../src/reader/tools";
 import { mergeSettings } from "../src/settings";
 
 test("only tools that make something in a color have a color", () => {
@@ -51,4 +51,30 @@ test("one tool at a time: toggling the active tool turns it off, and listeners h
   tools.set("area");
   expect(heard).toEqual(["note", "pen", null]);
   expect(tools.active).toBe("area");
+});
+
+test("highlight and underline are the text tools; a mouse or Pencil drag uses them, a finger scrolls", () => {
+  expect(isTextTool("highlight")).toBe(true);
+  expect(isTextTool("underline")).toBe(true);
+  expect(isTextTool("note")).toBe(false);
+  expect(isTextTool(null)).toBe(false);
+  expect(textToolTakes("mouse")).toBe(true);
+  expect(textToolTakes("pen")).toBe(true);
+  expect(textToolTakes("touch")).toBe(false);
+});
+
+test("the selection bar shows unless a text tool already turned the selection into an annotation", () => {
+  expect(selectionBarShows(null, "mouse")).toBe(true);
+  expect(selectionBarShows("note", "mouse")).toBe(true);
+  expect(selectionBarShows("highlight", "mouse")).toBe(false);
+  expect(selectionBarShows("underline", "pen")).toBe(false);
+  // A finger's long-press selection still gets the bar, so its handles can be dragged first.
+  expect(selectionBarShows("highlight", "touch")).toBe(true);
+});
+
+test("with any tool on, a Pencil doesn't pan the page; fingers still do", () => {
+  expect(pencilPans(null)).toBe(true);
+  expect(pencilPans("highlight")).toBe(false);
+  expect(pencilPans("area")).toBe(false);
+  expect(pencilPans("pen")).toBe(false);
 });

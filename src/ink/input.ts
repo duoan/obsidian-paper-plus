@@ -1,7 +1,7 @@
 import { pdfPointFromFraction, type Viewport } from "../annotations/geometry";
 import type PaperPlusPlugin from "../main";
 import type { PaperView } from "../reader/PaperView";
-import { isDrawTool } from "../reader/tools";
+import { isDrawTool, pencilPans } from "../reader/tools";
 import type { DrawTool } from "../settings";
 import { newId } from "../store/log";
 import { clampToBox, simplifyPoints, strokeHit, strokeOutlinePath, svgTransform } from "./geometry";
@@ -89,7 +89,7 @@ export class InkTools {
     const holdPan = (e: TouchEvent): void => {
       const mine = Array.from(e.touches).filter((t) => c.contains(t.target as Node | null));
       const types = mine.map((t) => (t as Touch & { touchType?: string }).touchType ?? "direct");
-      if (blocksNativePan(types, this.tool !== null, this.busy)) e.preventDefault();
+      if (blocksNativePan(types, !pencilPans(this.view.tools.active), this.busy)) e.preventDefault();
     };
     view.registerDomEvent(c, "touchstart", holdPan, { passive: false });
     view.registerDomEvent(c, "touchmove", holdPan, { passive: false });

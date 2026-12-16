@@ -402,6 +402,16 @@
   cursor: crosshair;
 }
 
+/* Highlight and underline tools: drags start on text, not on links or notes. */
+.pp-container.pp-tool-highlight .annotationLayer,
+.pp-container.pp-tool-highlight .pp-text-cites .linkAnnotation,
+.pp-container.pp-tool-highlight .pp-annot-note,
+.pp-container.pp-tool-underline .annotationLayer,
+.pp-container.pp-tool-underline .pp-text-cites .linkAnnotation,
+.pp-container.pp-tool-underline .pp-annot-note {
+  pointer-events: none;
+}
+
 /* Reader unavailable on this runtime */
 .pp-unsupported {
   max-width: 32em;

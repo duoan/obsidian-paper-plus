@@ -1,8 +1,10 @@
-import { setIcon, setTooltip } from "obsidian";
+import { Notice, setIcon, setTooltip } from "obsidian";
 import type PaperPlusPlugin from "../main";
 import type { PaperView } from "../reader/PaperView";
+import { selectionBarShows, toolColor } from "../reader/tools";
+import type { SelectionKind } from "../settings";
 import { S } from "../strings";
-import { colorName } from "./colors";
+import { colorLabel } from "./colors";
 import { mergeLineRects, pdfRectFromFractions, type Viewport } from "./geometry";
 import type { PdfRect } from "./model";
 
@@ -60,16 +62,17 @@ export function selectionByPage(view: PaperView, range: Range): PageSelection[] 
 }
 
 export interface SelectionActions {
-  highlight(color: string): void;
-  underline(color: string): void;
-  comment(color: string): void;
+  create(kind: SelectionKind, color: string, opts?: { comment?: boolean }): void;
 }
 
-/** Floating bar over a text selection: palette swatches, underline, and highlight-with-comment. */
+/** Floating bar over a text selection: highlight or underline, the colors, comment, copy. */
 export class SelectionBar {
   private el: HTMLDivElement | null = null;
+  private anchor: DOMRect | null = null;
   /** The mouse button is down on the reader: a drag selection still in progress. */
   private pointerDown = false;
+  /** What made the latest selection: a text tool marks a mouse or Pencil selection itself. */
+  private pointerType = "mouse";
   private settle = 0;
 
   constructor(
@@ -79,7 +82,15 @@ export class SelectionBar {
   ) {
     // Mouse only: on iOS a long-press selection may report its selectionchange before the touch ends,
     // and the bar must still appear for a word selected that way.
-    view.registerDomEvent(view.container, "pointerdown", (e) => (this.pointerDown = e.pointerType === "mouse"), { capture: true });
+    view.registerDomEvent(
+      view.container,
+      "pointerdown",
+      (e) => {
+        this.pointerDown = e.pointerType === "mouse";
+        this.pointerType = e.pointerType;
+      },
+      { capture: true },
+    );
     view.registerDomEvent(activeDocument, "pointerup", () => (this.pointerDown = false), { capture: true });
     view.registerDomEvent(activeDocument, "pointercancel", () => (this.pointerDown = false), { capture: true });
     view.registerDomEvent(view.container, "pointerup", () => window.setTimeout(() => this.update(), 0));
@@ -103,39 +114,55 @@ export class SelectionBar {
     const range = currentRange(this.view);
     const rects = range ? Array.from(range.getClientRects()).filter((r) => r.width > 0 && r.height > 0) : [];
     const last = rects.at(-1);
-    if (!range || !last) return this.hide();
+    if (!range || !last || !selectionBarShows(this.view.tools.active, this.pointerType)) return this.hide();
     this.show(last);
   }
 
   hide(): void {
     this.el?.remove();
     this.el = null;
+    this.anchor = null;
   }
 
   private show(anchor: DOMRect): void {
     this.hide();
+    this.anchor = anchor;
     const bar = this.view.contentEl.createDiv({ cls: "pp-selection-bar" });
     this.el = bar;
-    const palette = this.plugin.settings.palette;
-    const button = (cls: string, label: string, onClick: () => void): HTMLButtonElement => {
+    const settings = this.plugin.settings;
+    const palette = settings.palette;
+    const kind = settings.selectionKind;
+    const button = (cls: string, label: string, onClick: () => void, close = true): HTMLButtonElement => {
       const b = bar.createEl("button", { cls: `pp-bar-button ${cls}` });
       setTooltip(b, label);
       b.setAttr("aria-label", label);
       // Keep the selection alive while clicking.
       b.addEventListener("pointerdown", (e) => e.preventDefault());
       b.addEventListener("click", () => {
-        this.hide();
+        if (close) this.hide();
         onClick();
       });
       return b;
     };
+    // What the colors make: highlights or underlines (remembered).
+    const kindButton = (k: SelectionKind, icon: string, label: string): void => {
+      const b = button("pp-kind", label, () => void this.setKind(k), false);
+      setIcon(b, icon);
+      b.toggleClass("is-active", k === kind);
+    };
+    kindButton("highlight", "highlighter", S.highlight);
+    kindButton("underline", "underline", S.underline);
+    bar.createDiv({ cls: "pp-editor-sep" });
+    const usual = toolColor(settings, kind);
     for (const c of palette) {
-      const swatch = button("pp-swatch", `${S.highlight}: ${colorName(c.color, palette)}`, () => this.actions.highlight(c.color));
+      const swatch = button("pp-swatch", `${kind === "highlight" ? S.highlight : S.underline}: ${colorLabel(c.color, palette)}`, () => this.actions.create(kind, c.color));
       swatch.setCssProps({ "--pp-c": c.color });
+      swatch.toggleClass("is-active", c.color === usual);
     }
-    const first = palette[0]?.color ?? "#ffd400";
-    setIcon(button("", S.underline, () => this.actions.underline(first)), "underline");
-    setIcon(button("", S.highlightAndComment, () => this.actions.comment(first)), "message-square-plus");
+    bar.createDiv({ cls: "pp-editor-sep" });
+    const color = usual ?? palette[0]?.color ?? "#ffd400";
+    setIcon(button("", kind === "highlight" ? S.highlightAndComment : S.underlineAndComment, () => this.actions.create(kind, color, { comment: true })), "message-square-plus");
+    setIcon(button("", S.copyText, () => void this.copy()), "copy");
 
     const host = this.view.contentEl.getBoundingClientRect();
     const width = bar.offsetWidth;
@@ -143,5 +170,19 @@ export class SelectionBar {
     const below = anchor.bottom - host.top + 8;
     const top = below + bar.offsetHeight > host.height - 8 ? anchor.top - host.top - bar.offsetHeight - 8 : below;
     bar.setCssProps({ "--pp-bar-left": `${left}px`, "--pp-bar-top": `${Math.max(8, top)}px` });
+  }
+
+  private async setKind(kind: SelectionKind): Promise<void> {
+    this.plugin.settings.selectionKind = kind;
+    const anchor = this.anchor;
+    if (anchor) this.show(anchor);
+    await this.plugin.saveSettings();
+  }
+
+  private async copy(): Promise<void> {
+    const range = currentRange(this.view);
+    if (!range) return;
+    await navigator.clipboard.writeText(rangeText(range));
+    new Notice(S.textCopied);
   }
 }

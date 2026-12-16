@@ -14,6 +14,7 @@ import { fractionsFromPdfRect, hitTest, pdfPointFromFraction, type Viewport } fr
 import { annotationLayer, drawAnnotations } from "./layer";
 import type { Annotation, AnnotationKind } from "./model";
 import { currentRange, selectionByPage, SelectionBar } from "./selection";
+import { TextTool } from "./textTool";
 import type { Change, StoreAction, UndoTarget } from "./undo";
 
 interface PageViewLike {
@@ -49,10 +50,9 @@ export class AnnotationController {
     view.eventBus.on("pagerendered", onRendered);
     view.register(() => view.eventBus.off("pagerendered", onRendered));
     this.selectionBar = new SelectionBar(view, plugin, {
-      highlight: (color) => this.createFromSelection("highlight", color),
-      underline: (color) => this.createFromSelection("underline", color),
-      comment: (color) => this.createFromSelection("highlight", color, { comment: true }),
+      create: (kind, color, opts) => this.createFromSelection(kind, color, opts),
     });
+    new TextTool(view, plugin, (kind, color) => this.createFromSelection(kind, color));
     this.editor = new AnnotationEditor(view, plugin, this);
     this.onNoteClick = (a, el) => {
       const r = el.getBoundingClientRect();
