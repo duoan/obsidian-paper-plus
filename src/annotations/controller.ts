@@ -14,6 +14,7 @@ import { fractionsFromPdfRect, hitTest, pdfPointFromFraction, type Viewport } fr
 import { annotationLayer, drawAnnotations } from "./layer";
 import type { Annotation, AnnotationKind } from "./model";
 import { currentRange, selectionByPage, SelectionBar } from "./selection";
+import { TextBoxEditor } from "./textBox";
 import { TextTool } from "./textTool";
 import type { Change, StoreAction, UndoTarget } from "./undo";
 
@@ -28,6 +29,7 @@ export class AnnotationController {
   paperKey: string | null = null;
   readonly selectionBar: SelectionBar;
   readonly editor: AnnotationEditor;
+  readonly textBoxes: TextBoxEditor;
   /** Applies undo/redo steps from the view's edit history to this paper's annotations. */
   private readonly undoTarget: UndoTarget = { apply: (action) => this.apply(action as StoreAction<Annotation>) };
   private token = 0;
@@ -54,6 +56,7 @@ export class AnnotationController {
     });
     new TextTool(view, plugin, (kind, color) => this.createFromSelection(kind, color));
     this.editor = new AnnotationEditor(view, plugin, this);
+    this.textBoxes = new TextBoxEditor(view, plugin, this);
     this.onNoteClick = (a, el) => {
       const r = el.getBoundingClientRect();
       this.editor.show(a, { x: r.left + r.width / 2, y: r.bottom });
@@ -64,7 +67,7 @@ export class AnnotationController {
       void this.ensureNote();
     };
     view.registerDomEvent(view.container, "pointerdown", (e) => {
-      this.down = { x: e.clientX, y: e.clientY, editorOpen: this.editor.isOpen() };
+      this.down = { x: e.clientX, y: e.clientY, editorOpen: this.editor.isOpen() || this.textBoxes.closedBy(e) };
     });
     view.registerDomEvent(view.container, "click", (e) => this.onClick(e));
   }
@@ -94,6 +97,15 @@ export class AnnotationController {
     this.record([{ before, after }]);
   }
 
+  /** Save a text box's edit (or a new box) as one undo step. */
+  commitTextBox(before: Annotation | null, after: Annotation): void {
+    const store = this.store;
+    if (!store) return;
+    const saved = store.put(after);
+    this.record([{ before, after: saved }]);
+    if (!before) this.onCreated?.([saved], { comment: false });
+  }
+
   /** One undo step in the view's history (shared with ink). */
   private record(changes: Change<Annotation>[]): void {
     this.view.edits.record(this.undoTarget, changes);
@@ -108,6 +120,10 @@ export class AnnotationController {
 
   /** Open the editor under an annotation's last rect. */
   showEditorFor(a: Annotation, opts: { focus?: boolean } = {}): void {
+    if (a.kind === "text") {
+      this.textBoxes.edit(a);
+      return;
+    }
     const els = Array.from(this.pageView(a.page)?.div?.querySelectorAll<HTMLElement>(`[data-ann-id="${a.id}"]`) ?? []);
     const r = els.at(-1)?.getBoundingClientRect();
     if (r) this.editor.show(a, { x: r.left + r.width / 2, y: r.bottom }, opts);
@@ -124,7 +140,7 @@ export class AnnotationController {
     const tool = this.view.tools.active;
     if (isDrawTool(tool)) return; // drawing tools own the pointer
     const target = e.target as Element | null;
-    if (!target || target.closest("a, .pp-annot-note, .pp-selection-bar, .pp-annot-editor")) return;
+    if (!target || target.closest("a, .pp-annot-note, .pp-selection-bar, .pp-annot-editor, .pp-annot-text.is-editing")) return;
     if (this.down && Math.hypot(e.clientX - this.down.x, e.clientY - this.down.y) > 4) return;
     if (currentRange(this.view)) return;
     const page = Number(target.closest<HTMLElement>(".page")?.dataset.pageNumber);
@@ -137,11 +153,17 @@ export class AnnotationController {
       if (!this.down?.editorOpen) this.placeNote(page, x, y, e);
       return;
     }
-    const hit = hitTest(
-      [x, y],
-      this.all().filter((a) => a.page === page),
-    );
-    if (hit) this.editor.show(hit, { x: e.clientX, y: e.clientY });
+    const onPage = this.all().filter((a) => a.page === page);
+    if (tool === "text") {
+      // Tap a box to edit it, elsewhere to write a new one; a tap that ended an edit only ends it.
+      const box = hitTest([x, y], onPage.filter((a) => a.kind === "text"));
+      if (box) this.textBoxes.edit(box);
+      else if (!this.down?.editorOpen) this.textBoxes.place(page, x, y);
+      return;
+    }
+    const hit = hitTest([x, y], onPage);
+    if (hit?.kind === "text") this.textBoxes.edit(hit);
+    else if (hit) this.editor.show(hit, { x: e.clientX, y: e.clientY });
   }
 
   private placeNote(page: number, x: number, y: number, e: MouseEvent): void {
@@ -242,6 +264,7 @@ export class AnnotationController {
     this.unsubscribe = null;
     this.selectionBar.hide();
     this.editor.hide();
+    this.textBoxes.finish();
     const key = this.paperKey;
     this.store = null;
     this.paperKey = null;
@@ -301,7 +324,7 @@ export class AnnotationController {
   private drawPageWith(page: number, annotations: Annotation[]): void {
     const pv = this.pageView(page);
     if (!pv?.div || !pv.viewport) return;
-    drawAnnotations(pv.div, pv.viewport, annotations, (a, el) => this.onNoteClick?.(a, el));
+    drawAnnotations(pv.div, pv.viewport, annotations, (a, el) => this.onNoteClick?.(a, el), this.textBoxes.editing(page));
     const flash = this.flash;
     if (flash && Date.now() < flash.until) {
       pv.div.querySelectorAll(`[data-ann-id="${flash.id}"]`).forEach((el) => el.addClass("is-flash"));

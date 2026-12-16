@@ -129,8 +129,9 @@ export class PaperView extends FileView {
 
   /** Mod+Z / Mod+Shift+Z: annotation undo/redo, except while typing in a field. */
   private undoKey(redo: boolean): boolean {
-    const active = activeDocument.activeElement;
-    if (active?.matches("input, textarea, [contenteditable='true']")) return true;
+    // Typing keeps its own undo: inputs, text areas, and anything editable (text boxes are plaintext-only).
+    const active = activeDocument.activeElement as HTMLElement | null;
+    if (active?.matches("input, textarea") || active?.isContentEditable) return true;
     if (redo) this.edits.redo();
     else this.edits.undo();
     return false;

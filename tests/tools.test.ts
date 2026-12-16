@@ -72,9 +72,14 @@ test("the selection bar shows unless a text tool already turned the selection in
   expect(selectionBarShows("highlight", "touch")).toBe(true);
 });
 
-test("with any tool on, a Pencil doesn't pan the page; fingers still do", () => {
+test("with a drag tool on, a Pencil doesn't pan the page; fingers still do", () => {
   expect(pencilPans(null)).toBe(true);
   expect(pencilPans("highlight")).toBe(false);
+  expect(pencilPans("underline")).toBe(false);
   expect(pencilPans("area")).toBe(false);
   expect(pencilPans("pen")).toBe(false);
+  expect(pencilPans("eraser")).toBe(false);
+  // Tap tools: holding back the touch would cancel the tap's click on iPad.
+  expect(pencilPans("note")).toBe(true);
+  expect(pencilPans("text")).toBe(true);
 });

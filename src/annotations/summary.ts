@@ -15,9 +15,9 @@ function lines(text: string | undefined): string[] {
 function entry(a: Annotation, ctx: SummaryContext): string[] {
   const link = ctx.link(a);
   const comment = lines(a.comment);
-  if (a.kind === "note") {
+  if (a.kind === "note" || a.kind === "text") {
     const [first = "", ...rest] = comment;
-    return [`- **Note:** ${first} ${link}`.replace(/\s+$/, ""), ...rest.map((l) => `    - ${l}`)];
+    return [`- **${a.kind === "note" ? "Note" : "Text"}:** ${first} ${link}`.replace(/\s+$/, ""), ...rest.map((l) => `    - ${l}`)];
   }
   const quote = (a.quote ?? "").replace(/\s+/g, " ").trim();
   const text = a.kind === "highlight" ? `==${quote.replace(/==/g, "＝＝")}==` : `<u>${quote.replace(/</g, "&lt;")}</u>`;

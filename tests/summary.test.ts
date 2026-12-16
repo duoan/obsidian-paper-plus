@@ -35,3 +35,8 @@ test("an empty list gives an empty string; == in quotes can't break the highligh
   const md = annotationsToMarkdown([a({ id: "h", kind: "highlight", page: 2, rects: [[0, 0, 1, 1]], quote: "a == b" })], { link });
   expect(md).toContain("==a ＝＝ b==");
 });
+
+test("a text box reads like a note: its first line, then the rest as sub-items", () => {
+  const md = annotationsToMarkdown([a({ id: "t1", kind: "text", page: 2, rects: [[100, 680, 300, 700]], comment: "Key idea\nsee §3", fontSize: 14 })], { link });
+  expect(md).toBe(["**Page 2**", "- **Text:** Key idea [[p.pdf#page=2&ann=t1|p.2]]", "    - see §3", ""].join("\n"));
+});

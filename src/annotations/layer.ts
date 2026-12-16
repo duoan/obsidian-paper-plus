@@ -20,11 +20,34 @@ export function annotationLayer(pageDiv: HTMLElement): HTMLDivElement {
   return layer;
 }
 
-/** Draw one page's annotations. Rects are positioned in % of the page, so zoom needs no redraw. */
-export function drawAnnotations(pageDiv: HTMLElement, viewport: Viewport, annotations: Annotation[], onNote: (a: Annotation, el: HTMLElement) => void): void {
+/** Place and style a text box's element: at its rect's top-left, its width, in its color and size (scaling with zoom). */
+export function placeTextBox(el: HTMLElement, a: Annotation, viewport: Viewport): void {
+  const rect = a.rects[0];
+  if (rect) place(el, fractionsFromPdfRect(rect, viewport), a.color);
+  el.setCssProps({ "--pp-fs": String(a.fontSize ?? 14) });
+}
+
+/**
+ * Draw one page's annotations. Rects are positioned in % of the page, so zoom needs no redraw. A text box being
+ * edited is kept as it is (and put back if pdf.js re-rendered the page), not drawn from the store.
+ */
+export function drawAnnotations(
+  pageDiv: HTMLElement,
+  viewport: Viewport,
+  annotations: Annotation[],
+  onNote: (a: Annotation, el: HTMLElement) => void,
+  editing: { id: string; el: HTMLElement } | null = null,
+): void {
   const layer = annotationLayer(pageDiv);
-  layer.empty();
+  for (const child of Array.from(layer.children)) if (child !== editing?.el) child.remove();
+  if (editing && editing.el.parentElement !== layer) layer.append(editing.el);
   for (const a of annotations) {
+    if (a.id === editing?.id) continue;
+    if (a.kind === "text") {
+      const el = layer.createDiv({ cls: "pp-annot-text", attr: { "data-ann-id": a.id }, text: a.comment ?? "" });
+      placeTextBox(el, a, viewport);
+      continue;
+    }
     if (a.kind === "note") {
       const rect = a.rects[0];
       if (!rect) continue;

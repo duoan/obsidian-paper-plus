@@ -66,3 +66,21 @@ test("sorts by page, then top of the page first; tombstones last", () => {
   const order = [...text.matchAll(/"id":"(\w+)"/g)].map((m) => m[1]);
   expect(order).toEqual(["ul000001", "top00001", "low00001", "note0001", "gone0001"]);
 });
+
+const text: Annotation = { ...hl, id: "text0001", kind: "text", page: 2, rects: [[100, 680.4, 300, 700]], color: "#ff6666", quote: undefined, comment: "多行\ntext", fontSize: 14 };
+
+test("round-trips a text box with its font size", () => {
+  const back = decodeAnnotations(encodeAnnotations([text], ctx));
+  expect(back).toEqual([strip(text)]);
+});
+
+test("a text box's callout shows its text right under the link", () => {
+  expect(encodeAnnotations([text], ctx)).toContain("> [!pp-text|ff6666] [[Papers/pdf/1706.03762.pdf#page=2&ann=text0001|p.2]]\n> 多行\n> text\n> %%pp {");
+});
+
+test("a font size that isn't a positive number is dropped", () => {
+  const bad = encodeAnnotations([text], ctx).replace('"fontSize":14', '"fontSize":"x"');
+  const [back] = decodeAnnotations(bad);
+  expect(back?.kind).toBe("text");
+  expect(back && "fontSize" in back).toBe(false);
+});

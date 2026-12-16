@@ -68,7 +68,7 @@ export class AnnotationEditor {
       b.toggleClass("is-active", c.color === a.color.toLowerCase());
       b.setCssProps({ "--pp-c": c.color });
     }
-    if (a.kind !== "note") {
+    if (a.kind === "highlight" || a.kind === "underline") {
       row.createDiv({ cls: "pp-editor-sep" });
       this.iconButton(row, "highlighter", S.highlight, () => this.change({ kind: "highlight" })).toggleClass("is-active", a.kind === "highlight");
       this.iconButton(row, "underline", S.underline, () => this.change({ kind: "underline" })).toggleClass("is-active", a.kind === "underline");

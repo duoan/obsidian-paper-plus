@@ -24,9 +24,12 @@ export function selectionBarShows(tool: ReaderTool | null, pointerType: string):
   return !(isTextTool(tool) && textToolTakes(pointerType));
 }
 
-/** A Pencil on the page pans it only when no tool is on; with one, the Pencil marks, draws or places. */
+/**
+ * Whether a Pencil on the page pans it: not with a tool that drags (highlight, underline, area, drawing), whose drag
+ * it makes. Tap tools (note, text) leave it panning: on iPad, holding back the touch would cancel the tap's click.
+ */
 export function pencilPans(tool: ReaderTool | null): boolean {
-  return tool === null;
+  return tool === null || tool === "note" || tool === "text";
 }
 
 /** The tool whose color the color button shows and sets: none for no tool, the eraser and the laser. */
