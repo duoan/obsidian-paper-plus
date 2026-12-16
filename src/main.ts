@@ -502,7 +502,17 @@ export default class PaperPlusPlugin extends Plugin {
     this.refreshPageColors();
   }
 
-  /** Re-render open papers after a colour setting changes. */
+  /**
+   * data.json changed on disk outside Obsidian: another device's settings arrived by sync. Use them, so this device's
+   * next save doesn't put its old settings back over them.
+   */
+  async onExternalSettingsChange(): Promise<void> {
+    this.settings = mergeSettings(await this.loadData());
+    this.dataHider?.refresh();
+    this.refreshPageColors();
+    this.paletteChanged();
+  }
+
   /** A palette color or name changed: open toolbars show it. */
   paletteChanged(): void {
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
@@ -510,6 +520,7 @@ export default class PaperPlusPlugin extends Plugin {
     }
   }
 
+  /** Re-render open papers after a colour setting changes. */
   refreshPageColors(): void {
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
       if (leaf.view instanceof PaperView) leaf.view.dark.refresh();
