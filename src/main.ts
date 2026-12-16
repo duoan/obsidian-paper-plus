@@ -183,6 +183,10 @@ export default class PaperPlusPlugin extends Plugin {
   }
 
   onunload(): void {
+    // A text box still being written is saved first, so the flush takes it along.
+    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
+      if (leaf.view instanceof PaperView) leaf.view.annotations?.textBoxes.finish();
+    }
     void this.stores.flushAll();
   }
 

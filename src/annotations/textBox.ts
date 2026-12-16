@@ -61,6 +61,11 @@ export class TextBoxEditor {
       },
       { capture: true },
     );
+    // Going to the background (on iPad, switching apps, after which iOS may end Obsidian) saves the box.
+    view.registerDomEvent(activeDocument, "visibilitychange", () => {
+      if (activeDocument.visibilityState === "hidden") this.finish();
+    });
+    view.registerDomEvent(activeWindow, "pagehide", () => this.finish());
   }
 
   isEditing(): boolean {
