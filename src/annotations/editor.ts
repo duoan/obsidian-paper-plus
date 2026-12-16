@@ -46,6 +46,11 @@ export class AnnotationEditor {
     if (opts.focus) this.textarea?.focus();
   }
 
+  /** Save a comment still waiting for its typing pause, keeping the editor open. */
+  saveNow(): void {
+    this.saveComment();
+  }
+
   hide(): void {
     if (!this.el) return;
     this.saveComment();

@@ -81,6 +81,10 @@ export default class PaperPlusPlugin extends Plugin {
 
     registerAnnotationsBlock(this);
     this.stores.watchVault(this);
+    this.registerDomEvent(activeDocument, "visibilitychange", () => {
+      if (activeDocument.visibilityState === "hidden") this.saveEverything();
+    });
+    this.registerDomEvent(activeWindow, "pagehide", () => this.saveEverything());
     this.stores.onWriteError = (e, kind, key) =>
       new Notice(S.saveFailed(kind === "ink" ? "ink" : "annotations", key, e instanceof Error ? e.message : String(e)), 15000);
     this.addCommand({
@@ -194,9 +198,18 @@ export default class PaperPlusPlugin extends Plugin {
   }
 
   onunload(): void {
-    // A text box still being written is saved first, so the flush takes it along.
+    this.saveEverything();
+  }
+
+  /**
+   * Write everything now instead of after the typing and saving pauses: an open text box, a comment being typed, and
+   * every paper's records. On iPad this runs when Obsidian goes to the background, where iOS may end it.
+   */
+  private saveEverything(): void {
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
-      if (leaf.view instanceof PaperView) leaf.view.annotations?.textBoxes.finish();
+      if (!(leaf.view instanceof PaperView)) continue;
+      leaf.view.annotations?.textBoxes.finish();
+      leaf.view.annotations?.editor.saveNow();
     }
     void this.stores.flushAll();
   }
