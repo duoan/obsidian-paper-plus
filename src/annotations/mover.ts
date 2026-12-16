@@ -13,6 +13,8 @@ export interface MoverHost {
   moveTo(id: string, rect: PdfRect): void;
   /** A press that didn't move: open the annotation (its comment, colors, delete). */
   tap(id: string, at: { x: number; y: number }): void;
+  /** A press became a drag (an open editor closes, so its comment is its own undo step). */
+  dragStarted(id: string): void;
 }
 
 interface Grab {
@@ -41,6 +43,8 @@ const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
 export class AnnotationMover {
   private grab: Grab | null = null;
   private readonly clicks = new ClickGuard();
+  /** Fingers on the screen: a second one means a pinch, not a drag. */
+  private readonly touches = new Set<number>();
 
   constructor(
     private readonly view: PaperView,
@@ -63,6 +67,13 @@ export class AnnotationMover {
       { capture: true },
     );
     view.register(view.tools.onChange(() => this.end(false)));
+    // Fingers are counted on the whole window: a pinch's second finger may land off the page.
+    view.registerDomEvent(activeDocument, "pointerdown", (e) => this.finger(e), { capture: true });
+    const lift = (e: PointerEvent): void => {
+      this.touches.delete(e.pointerId);
+    };
+    view.registerDomEvent(activeDocument, "pointerup", lift, { capture: true });
+    view.registerDomEvent(activeDocument, "pointercancel", lift, { capture: true });
   }
 
   /**
@@ -73,7 +84,22 @@ export class AnnotationMover {
     return this.clicks.swallows(Date.now());
   }
 
+  /** A finger came down anywhere. A second one means a pinch or a two-finger scroll: a drag goes back. */
+  private finger(e: PointerEvent): void {
+    if (e.pointerType !== "touch") return;
+    // The first finger of a touch is the primary pointer: no other finger is down then (whatever was missed).
+    if (e.isPrimary) this.touches.clear();
+    this.touches.add(e.pointerId);
+    const g = this.grab;
+    if (g && g.pointerId !== e.pointerId) {
+      g.press.cancel();
+      this.restore(g);
+    }
+  }
+
   private down(e: PointerEvent): void {
+    // Not while another finger is down (a pinch).
+    if (e.pointerType === "touch" && [...this.touches].some((id) => id !== e.pointerId)) return;
     if (this.grab || e.button !== 0) return;
     const tool = this.view.tools.active;
     if (tool && tool !== "note" && tool !== "text" && tool !== "area") return;
@@ -116,11 +142,12 @@ export class AnnotationMover {
     const g = this.grab;
     if (g?.pointerId !== e.pointerId) return;
     e.preventDefault();
+    const wasDrag = g.press.end() === "drag";
     if (!g.press.move(e.clientX, e.clientY)) return;
+    if (!wasDrag) this.host.dragStarted(g.id);
     const [x, y] = this.point(g.pageEl, g.viewport, e);
     g.now = dragRect(g.rect, g.edges, x - g.start[0], y - g.start[1], g.bounds, MIN_AREA);
-    // Found again each time: a redraw (sync, zoom) may have replaced the element.
-    for (const el of Array.from(annotationLayer(g.pageEl).querySelectorAll<HTMLElement>(`[data-ann-id="${g.id}"]`))) {
+    for (const el of this.elements(g)) {
       el.addClass("is-dragging");
       placeAt(el, g.now, g.viewport);
     }
@@ -130,9 +157,9 @@ export class AnnotationMover {
     const g = this.grab;
     if (g?.pointerId !== e.pointerId) return;
     e.preventDefault();
-    const tap = g.press.end() === "tap";
-    this.end(true);
-    if (tap) this.host.tap(g.id, { x: e.clientX, y: e.clientY });
+    const outcome = g.press.end();
+    this.end(outcome === "drag");
+    if (outcome === "tap") this.host.tap(g.id, { x: e.clientX, y: e.clientY });
   }
 
   /** Finish the drag; `save` keeps where it ended (else it goes back). */
@@ -141,13 +168,21 @@ export class AnnotationMover {
     if (!g) return;
     this.grab = null;
     if (this.view.container.hasPointerCapture(g.pointerId)) this.view.container.releasePointerCapture(g.pointerId);
-    for (const el of Array.from(annotationLayer(g.pageEl).querySelectorAll<HTMLElement>(`[data-ann-id="${g.id}"]`))) {
-      el.removeClass("is-dragging");
-      if (!save) placeAt(el, g.rect, g.viewport);
-    }
+    if (!save) this.restore(g);
+    for (const el of this.elements(g)) el.removeClass("is-dragging");
     this.clicks.arm(Date.now());
-    if (g.press.end() === "tap") return;
+    if (g.press.end() !== "drag") return;
     if (save && g.now.some((v, i) => v !== g.rect[i])) this.host.moveTo(g.id, g.now);
+  }
+
+  /** The note's or area's elements (found again each time: a redraw may have replaced them). */
+  private elements(g: Grab): HTMLElement[] {
+    return Array.from(annotationLayer(g.pageEl).querySelectorAll<HTMLElement>(`[data-ann-id="${g.id}"]`));
+  }
+
+  /** Put a dragged note or area back where it was. */
+  private restore(g: Grab): void {
+    for (const el of this.elements(g)) placeAt(el, g.rect, g.viewport);
   }
 
   /** The pointer in the page's PDF space. */

@@ -197,7 +197,12 @@ export class AnnotationController {
     if (!a) return;
     const el = this.pageView(a.page)?.div?.querySelector<HTMLElement>(`.pp-annot-layer [data-ann-id="${id}"]`);
     if (a.kind === "note" && el) this.openNote(a, el);
-    else this.openEditor(a, at);
+    else this.openEditor(a, at, {}, true);
+  }
+
+  /** A note or area started moving: close its editor first, so a comment typed in it is its own undo step. */
+  dragStarted(): void {
+    this.editor.hide();
   }
 
   /** A note's editor, under its icon. */
@@ -214,9 +219,12 @@ export class AnnotationController {
     for (const page of new Set(pages)) if (page) this.drawPage(page);
   }
 
-  /** Open an annotation's editor; an area is selected too. */
-  private openEditor(a: Annotation, at: { x: number; y: number }, opts: { focus?: boolean } = {}): void {
-    this.select(a.kind === "image" ? a.id : null);
+  /**
+   * Open an annotation's editor. `select`: the user tapped or clicked it on the page, so an area becomes selected (and
+   * draggable, even by a finger). A new area, or one opened from the list, isn't: the next finger on it scrolls.
+   */
+  private openEditor(a: Annotation, at: { x: number; y: number }, opts: { focus?: boolean } = {}, select = false): void {
+    this.select(select && a.kind === "image" ? a.id : null);
     this.editor.show(a, at, opts);
   }
 
@@ -325,7 +333,7 @@ export class AnnotationController {
     }
     const hit = hitTest([x, y], onPage);
     if (hit?.kind === "text") this.textBoxes.edit(hit);
-    else if (hit) this.openEditor(hit, { x: e.clientX, y: e.clientY });
+    else if (hit) this.openEditor(hit, { x: e.clientX, y: e.clientY }, {}, true);
   }
 
   private placeNote(page: number, x: number, y: number, e: MouseEvent): void {

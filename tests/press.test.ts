@@ -21,3 +21,11 @@ test("the click guard eats clicks for 400 ms after a press ends, and none after 
   expect(g.swallows(1200)).toBe(true);
   expect(g.swallows(1400)).toBe(false);
 });
+
+test("a second finger (a pinch) cancels the press: it stops following, and ends as neither tap nor drag", () => {
+  const p = new Press(100, 100);
+  expect(p.move(120, 100)).toBe(true);
+  p.cancel();
+  expect(p.move(160, 100)).toBe(false);
+  expect(p.end()).toBe("cancel");
+});
