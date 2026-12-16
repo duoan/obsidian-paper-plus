@@ -1,6 +1,6 @@
 # Paper+
 
-An Obsidian plugin for reading academic papers. It has its own PDF reader built on [pdf.js](https://mozilla.github.io/pdf.js/), and targets Obsidian on macOS and iPadOS, where it's developed and tested. Windows and Linux should work but haven't been tested.
+An Obsidian plugin for reading academic papers. It has its own PDF reader built on [pdf.js](https://mozilla.github.io/pdf.js/), and targets Obsidian on macOS and iPadOS, where it's developed and tested. Windows, Linux, iPhone and Android should work but haven't been tested. If a PDF misbehaves on one of them, choose **Open in default PDF viewer** from the file's menu, and please open an issue.
 
 ![Paper+ demo: hovering a citation and a figure link, highlighting, the pen, the laser pointer, and original page colors](docs/demo.gif)
 
@@ -152,7 +152,7 @@ Paper+ works offline for reading, annotating, ink and export. It goes online onl
 
 ## Installing
 
-Paper+ needs Obsidian 1.15.1 or later, on a computer or an iPad.
+Paper+ needs Obsidian 1.15.1 or later, on a computer, an iPad or a phone (phones untested).
 
 - **From Obsidian:** open Settings → Community plugins, turn off Restricted mode if it's on, choose Browse, and search for **Paper+**. Install it, then enable it. The Install button on its [page in the community directory](https://community.obsidian.md/plugins/paper-plus) does the same.
 - **By hand:** download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/duoan/obsidian-paper-plus/releases/latest) and put them in `<vault>/.obsidian/plugins/paper-plus/`, then turn on Paper+ under Settings → Community plugins.

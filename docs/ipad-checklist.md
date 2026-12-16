@@ -20,7 +20,7 @@ Run this before the release that brings iPad support (Paper+ 1.2.0). Each step s
 
 ### Touch
 - [ ] 2.1 One finger scrolls; two fingers pinch to zoom, centered between the fingers. The pages are sharp again after a moment.
-- [ ] 2.2 With no tool on, long-press a word: iOS selects it and the bar appears under it. Drag the handles: the bar follows. Switch the bar to underline and pick green: it's underlined in green. Switch back and pick yellow on another word: it's highlighted.
+- [ ] 2.2 With no tool on, long-press a word: iOS selects it and the bar appears under it. Drag the handles: the bar follows. Switch the bar to underline and pick green: it's underlined in green. Switch back and pick yellow on another word: it's highlighted. Each tap on the bar acts exactly once, with a finger and with the Pencil. Its comment button opens the editor with the keyboard up; its Copy text puts the words on the clipboard (paste them into a note).
 - [ ] 2.3 Tap a highlight: its editor opens; write a comment, close, tap again: the comment is there.
 - [ ] 2.4 Tap a citation like `[12]`: the cited paper opens in the browser (or the reader jumps to the reference list, if that's the setting).
 - [ ] 2.5 Rest a finger on a citation for half a second: the preview of the reference opens, with no iOS link menu, and the link doesn't lift off the page as if to be dragged. Lift the finger: it stays. Scroll inside it. Tap elsewhere: it closes.
@@ -33,15 +33,15 @@ Run this before the release that brings iPad support (Paper+ 1.2.0). Each step s
 - [ ] 3.2 Pick Highlight text. The color button shows its color. Tap the color button: a menu of eight colors opens under it, with a check on the current one. Pick blue: the button turns blue. Pick Underline text: the button shows underline's own color, not blue.
 - [ ] 3.3 With Highlight text on, drag the Pencil over a line of text: it's highlighted at once, with no bar. One finger still scrolls. With Underline text on, the Pencil underlines. A Pencil drag over blank margin marks nothing.
 - [ ] 3.4 Pick Add note and tap the page with a finger: a note appears and its comment opens. Do the same with the Pencil. Drag a note with a finger, then with the Pencil: it follows and stays where it's dropped, and no comment opens. Tap it without moving: its comment opens.
-- [ ] 3.5 Pick Add text and tap the page: a box appears with the keyboard up. Type a line with Chinese in it, press return, type a second line. Tap outside: the text stays on the page in the tool's color. Tap it: it opens again for editing. In its bar, pick L and red: the text grows and turns red. Drag its grip: the box moves.
+- [ ] 3.5 Pick Add text and tap the page: a box appears with the keyboard up. Type a line with Chinese in it, press return, type a second line. Tap outside: the text stays on the page in the tool's color. Tap it: it opens again for editing. In its bar, pick L and red: the text grows and turns red, on the first tap. Drag its grip: the box moves, and stops at the page's edge. The bar's delete removes the box. Near the page's right margin the whole bar stays on screen.
 - [ ] 3.6 Open a text box, delete all its text, tap outside: the box is gone.
-- [ ] 3.6a Open a text box, type a few words, and switch to another app without tapping outside. Swipe Obsidian away in the app switcher, then open it again: the words are on the page.
+- [ ] 3.6a Open a text box, type a few words, and switch to another app without tapping outside. Swipe Obsidian away in the app switcher, then open it again: the words are on the page. Do the same with a comment typed into a highlight's editor: the comment is kept.
 - [ ] 3.7 Pick Select area and drag the Pencil around a figure: a dashed rectangle follows the Pencil; on lifting it, the figure gets a colored frame and its editor shows the figure's image. Write a comment. The paper note shows the image.
 - [ ] 3.7a Tap the area with no tool on: corner handles appear. Drag inside it with a finger: it moves. Drag a corner: it grows or shrinks. The editor's image (tap it again) and the list's card show the new region. Tap elsewhere: the handles go. With no area selected, a finger on an area scrolls the page.
 - [ ] 3.7b Make a new area, then right away swipe a finger up from inside it: the page scrolls, the area stays put (a new area isn't selected until tapped). Tap the area to select it, then pinch to zoom with one finger starting on it: the page zooms and the area doesn't move.
 - [ ] 3.7c Drag an area from one corner of a page to the opposite one, right at the page's edges: the dashed rectangle stays under the Pencil all the way, and the saved image reaches the page's edges.
 - [ ] 3.7d Highlight a sentence inside a figure, then frame the figure with an area. Tap the highlighted words: the highlight's editor opens, not the area's. Tap a blank part of the figure: the area's opens.
-- [ ] 3.7e On a landscape page (a rotated table in an appendix, if the paper has one), frame part of it: the image in the editor and the paper note is upright, as the page is shown.
+- [ ] 3.7e On a landscape page (a rotated table in an appendix, if the paper has one), frame part of it: the image in the editor and the paper note is upright, as the page is shown. Pick Add text and tap that page: a notice says text boxes can't go there, and no box appears.
 - [ ] 3.8 Tap the Draw arrow: the menu has Pen, Highlighter, Eraser, Laser pointer and three widths. Pick Pen. The Pencil draws, thicker when pressed harder. One finger still scrolls; two fingers still zoom.
 - [ ] 3.9 Rest your palm on the screen while drawing: the page doesn't move, and the palm doesn't draw.
 - [ ] 3.10 With the pen on, resting the Pencil on a link draws and opens no preview. A finger on the same link previews it.
@@ -54,14 +54,19 @@ Run this before the release that brings iPad support (Paper+ 1.2.0). Each step s
 - [ ] 4.2 Type a word from one quote in the search box: only that card stays. Clear it. Tap a color dot, then a kind icon: the list narrows to match; tap them again to undo.
 - [ ] 4.3 Tap a card: the reader jumps to that annotation and it flashes.
 - [ ] 4.4 Tap a card's "…": the menu shows the colors, highlight and underline (for those two kinds), edit comment, copy link, copy as Markdown and delete. Copy as Markdown, then paste into a note: a quote callout with a link; tap the link: the PDF opens at that annotation.
-- [ ] 4.5 Edit comment from the menu: the editor opens on the page. Delete from the menu: the card and the annotation go; Cmd-Z (with a keyboard) brings both back.
+- [ ] 4.5 Edit comment from the menu: the editor opens on the page. Delete from the menu: the card and the annotation go; Undo in the toolbar (or Cmd-Z) brings both back. Delete a text box from the list while it's open for editing, then tap outside: it stays deleted.
 - [ ] 4.6 The Outline tab lists the paper's sections; tapping one jumps there.
 
 ### Sync and export
 - [ ] 5.1 With the Mac's Obsidian closed, highlight and draw on a paper on the iPad. On the Mac, highlight and draw on the same paper offline. Bring both online: each device shows all the annotations and strokes, and none is lost.
 - [ ] 5.2 Erase on the iPad a stroke drawn on the Mac: it's gone on the Mac too after sync.
+- [ ] 5.2a Change Page color on the Mac. After sync the iPad shows it, and changing a tool's color on the iPad then doesn't put the Mac's old settings back.
 - [ ] 5.3 Make an area on the Mac; after sync, the iPad shows its frame and, in the list and the paper note, its image.
 - [ ] 5.4 Export annotated PDF on the iPad: the copy is written next to the PDF and opens in Obsidian's viewer with the annotations, text boxes and area frames.
+
+
+### iPhone (optional, same vault)
+- [ ] 6.1 Paper+ loads and a PDF opens; one finger scrolls and a pinch zooms. The toolbar is one row that scrolls sideways, and every tool can be reached. Long-press a word, then highlight from the bar. A crash, a reload, or a PDF that won't open blocks the release.
 
 ## Record
 
