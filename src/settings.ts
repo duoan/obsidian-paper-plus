@@ -1,6 +1,16 @@
 /** The page color: follow Obsidian's theme (as printed when it's light, dark when it's dark), or always one. */
 export type PageColor = "auto" | "white" | "sepia" | "green" | "dark";
 export type CitationClick = "browser" | "jump";
+/** Reader tools that make annotations (Zotero's set, besides Draw). */
+export type AnnotationTool = "highlight" | "underline" | "note" | "text" | "area";
+/** Tools under the toolbar's Draw button. */
+export type DrawTool = "pen" | "highlighter" | "eraser" | "laser";
+export type SelectionKind = "highlight" | "underline";
+
+export const ANNOTATION_TOOLS: readonly AnnotationTool[] = ["highlight", "underline", "note", "text", "area"];
+export const DRAW_TOOLS: readonly DrawTool[] = ["pen", "highlighter", "eraser", "laser"];
+/** Text box font sizes in PDF points, small to large. */
+export const TEXT_SIZES: readonly number[] = [10, 14, 20];
 
 export interface PaletteColor {
   /** CSS hex color. */
@@ -15,6 +25,9 @@ export const DEFAULT_PALETTE: readonly PaletteColor[] = [
   { color: "#5fb236", name: "" },
   { color: "#2ea8e5", name: "" },
   { color: "#a28ae5", name: "" },
+  { color: "#e56eee", name: "" },
+  { color: "#f19837", name: "" },
+  { color: "#aaaaaa", name: "" },
 ];
 
 export interface PaperPlusSettings {
@@ -37,6 +50,14 @@ export interface PaperPlusSettings {
   palette: PaletteColor[];
   /** Last ink choices per tool: a palette index and a width preset index. */
   ink: Record<"pen" | "highlighter", InkChoice>;
+  /** Palette index of each annotation tool's color. */
+  toolColors: Record<AnnotationTool, number>;
+  /** Index into TEXT_SIZES for new text boxes. */
+  textSize: number;
+  /** What the bar over a text selection makes: highlights or underlines. */
+  selectionKind: SelectionKind;
+  /** The tool the Draw button turns on. */
+  drawTool: DrawTool;
 }
 
 export interface InkChoice {
@@ -57,12 +78,24 @@ export const DEFAULT_SETTINGS: PaperPlusSettings = {
   pdfFolder: "Papers/pdf",
   palette: DEFAULT_PALETTE.map((c) => ({ ...c })),
   ink: { pen: { color: 3, width: 1 }, highlighter: { color: 0, width: 1 } },
+  toolColors: { highlight: 0, underline: 1, note: 0, text: 1, area: 3 },
+  textSize: 1,
+  selectionKind: "highlight",
+  drawTool: "pen",
 };
+
+const isIndex = (n: unknown, max: number): n is number => typeof n === "number" && Number.isInteger(n) && n >= 0 && n < max;
+
+function toolColors(value: unknown): Record<AnnotationTool, number> {
+  const v = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
+  const out = { ...DEFAULT_SETTINGS.toolColors };
+  for (const tool of ANNOTATION_TOOLS) if (isIndex(v[tool], DEFAULT_PALETTE.length)) out[tool] = v[tool];
+  return out;
+}
 
 function inkChoice(value: unknown, fallback: InkChoice): InkChoice {
   const v = value as Partial<InkChoice> | null | undefined;
-  const ok = (n: unknown, max: number): n is number => typeof n === "number" && Number.isInteger(n) && n >= 0 && n < max;
-  return { color: ok(v?.color, DEFAULT_PALETTE.length) ? v.color : fallback.color, width: ok(v?.width, 3) ? v.width : fallback.width };
+  return { color: isIndex(v?.color, DEFAULT_PALETTE.length) ? v.color : fallback.color, width: isIndex(v?.width, 3) ? v.width : fallback.width };
 }
 
 export const PAGE_COLORS: readonly PageColor[] = ["auto", "white", "sepia", "green", "dark"];
@@ -109,6 +142,10 @@ export function mergeSettings(saved: unknown): PaperPlusSettings {
       pen: inkChoice((raw.ink as Record<string, unknown> | undefined)?.pen, DEFAULT_SETTINGS.ink.pen),
       highlighter: inkChoice((raw.ink as Record<string, unknown> | undefined)?.highlighter, DEFAULT_SETTINGS.ink.highlighter),
     },
+    toolColors: toolColors(raw.toolColors),
+    textSize: isIndex(raw.textSize, TEXT_SIZES.length) ? raw.textSize : DEFAULT_SETTINGS.textSize,
+    selectionKind: pick(raw.selectionKind, ["highlight", "underline"] as const, DEFAULT_SETTINGS.selectionKind),
+    drawTool: pick(raw.drawTool, DRAW_TOOLS, DEFAULT_SETTINGS.drawTool),
   };
 }
 

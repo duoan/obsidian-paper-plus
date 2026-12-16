@@ -6,6 +6,9 @@ const WORDS: Record<string, string> = {
   "#5fb236": "green",
   "#2ea8e5": "blue",
   "#a28ae5": "purple",
+  "#e56eee": "magenta",
+  "#f19837": "orange",
+  "#aaaaaa": "gray",
 };
 
 /** What a color is called: the user's label, else a color word, else the hex digits. */
