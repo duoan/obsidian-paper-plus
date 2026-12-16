@@ -39,6 +39,12 @@ function applyInverse(vp: Viewport, x: number, y: number): [number, number] {
   return [(xt * d - yt * c) / det, (yt * a - xt * b) / det];
 }
 
+/** A screen point as fractions of a box (0..1 each way, clamped to it). */
+export function fractionIn(box: BoxLike, x: number, y: number): [number, number] {
+  const clamp = (v: number): number => Math.max(0, Math.min(1, v));
+  return [clamp((x - box.left) / box.width), clamp((y - box.top) / box.height)];
+}
+
 /** A point given as fractions of the page box (0..1, top-left origin) in PDF user space. */
 export function pdfPointFromFraction(fx: number, fy: number, vp: Viewport): [number, number] {
   return applyInverse(vp, fx * vp.width, fy * vp.height);

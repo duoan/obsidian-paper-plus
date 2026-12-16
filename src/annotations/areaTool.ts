@@ -1,12 +1,14 @@
 import type { PaperView } from "../reader/PaperView";
 import { areaFromPoints } from "./areaImage";
-import { pdfPointFromFraction, type Viewport } from "./geometry";
+import { fractionIn, pdfPointFromFraction, type Viewport } from "./geometry";
+import { annotationLayer } from "./layer";
 import type { PdfRect } from "./model";
 
 interface Drag {
   pointerId: number;
   page: number;
-  pageEl: HTMLElement;
+  /** The page's annotation layer: the page inside pdf.js's border, where areas are drawn. */
+  layer: HTMLElement;
   viewport: Viewport;
   /** Where the drag started, as fractions of the page. */
   start: [number, number];
@@ -14,7 +16,6 @@ interface Drag {
   live: HTMLDivElement;
 }
 
-const clamp = (v: number): number => Math.max(0, Math.min(1, v));
 const pct = (v: number): string => `${(v * 100).toFixed(4)}%`;
 
 /** The Area tool: a mouse or Pencil drag on a page draws a rectangle around a figure, table or equation. */
@@ -36,8 +37,7 @@ export class AreaTool {
   }
 
   private fraction(d: Drag, e: PointerEvent): [number, number] {
-    const box = d.pageEl.getBoundingClientRect();
-    return [clamp((e.clientX - box.left) / box.width), clamp((e.clientY - box.top) / box.height)];
+    return fractionIn(d.layer.getBoundingClientRect(), e.clientX, e.clientY);
   }
 
   private down(e: PointerEvent): void {
@@ -48,15 +48,16 @@ export class AreaTool {
     const pageEl = (e.target as Element | null)?.closest<HTMLElement>(".page");
     const page = Number(pageEl?.dataset.pageNumber);
     const viewport = page ? this.pageViewport(page) : undefined;
-    if (!pageEl || !viewport || pageEl.getBoundingClientRect().width <= 0) return;
+    const layer = pageEl ? annotationLayer(pageEl) : null;
+    if (!layer || !viewport || layer.getBoundingClientRect().width <= 0) return;
     e.preventDefault();
     try {
       this.view.container.setPointerCapture(e.pointerId);
     } catch {
       // Already released; the drag still works without capture.
     }
-    const live = pageEl.createDiv({ cls: "pp-area-live" });
-    const d: Drag = { pointerId: e.pointerId, page, pageEl, viewport, start: [0, 0], end: [0, 0], live };
+    const live = layer.createDiv({ cls: "pp-area-live" });
+    const d: Drag = { pointerId: e.pointerId, page, layer, viewport, start: [0, 0], end: [0, 0], live };
     d.start = d.end = this.fraction(d, e);
     this.drag = d;
     this.show(d);

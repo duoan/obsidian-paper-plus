@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { fractionsFromPdfRect, hitTest, mergeLineRects, pdfPointFromFraction, pdfRectFromFractions, type Viewport } from "../src/annotations/geometry";
+import { fractionIn, fractionsFromPdfRect, hitTest, mergeLineRects, pdfPointFromFraction, pdfRectFromFractions, type Viewport } from "../src/annotations/geometry";
 import type { Annotation } from "../src/annotations/model";
 
 /** pdf.js PageViewport's transform, copied from pdfjs-dist 6.5 (dontFlip = false, no offsets). */
@@ -97,4 +97,10 @@ test("hitTest finds the newest annotation under a point", () => {
   expect(hitTest([408, 508], [old, newer, note])?.id).toBe("note");
   expect(hitTest([69, 695], [old])?.id).toBe("old"); // within tolerance
   expect(hitTest([10, 10], [old, newer, note])).toBeNull();
+});
+
+test("fractionIn: a point as fractions of a box (the annotation layer, inside the page's border), clamped to it", () => {
+  const box = { left: 10, top: 20, width: 200, height: 100 };
+  expect(fractionIn(box, 110, 70)).toEqual([0.5, 0.5]);
+  expect(fractionIn(box, 0, 500)).toEqual([0, 1]);
 });
