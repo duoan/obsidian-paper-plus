@@ -320,6 +320,11 @@
   color: var(--icon-color);
 }
 
+/* On iPad Obsidian pads every plain button 20px a side, which leaves a 28px button no room for its color dot. */
+.is-mobile .pp-bar-button {
+  padding: 0;
+}
+
 .pp-bar-button:hover {
   background-color: var(--background-modifier-hover);
 }
