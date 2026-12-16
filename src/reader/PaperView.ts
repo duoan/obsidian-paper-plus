@@ -14,6 +14,8 @@ import { pageFromState, resizeAction, wheelZoomFactor, zoomOrigin } from "./view
 import { getPdfjs } from "./pdfjs";
 import { clampPage, parseSubpath } from "./subpath";
 import { Toolbar } from "./toolbar";
+import { AnnotationList } from "./annotationList";
+import { Sidebar } from "./sidebar";
 import { VIEW_TYPE } from "./viewType";
 import { EditHistory } from "../annotations/undo";
 import { InkController } from "../ink/controller";
@@ -49,6 +51,8 @@ export class PaperView extends FileView {
   /** Created in onload, so a view that is never loaded leaves no document listeners behind. */
   citations: CitationController | null = null;
   annotations: AnnotationController | null = null;
+  /** The left sidebar: annotations and outline. */
+  readonly sidebar: Sidebar;
   ink: InkController | null = null;
   inkTools: InkTools | null = null;
 
@@ -68,7 +72,7 @@ export class PaperView extends FileView {
     this.contentEl.addClass("pp-view-content");
     const toolbarHost = this.contentEl.createDiv({ cls: "pp-toolbar-host" });
     const body = this.contentEl.createDiv({ cls: "pp-body" });
-    const outlineEl = body.createDiv({ cls: "pp-outline" });
+    this.sidebar = new Sidebar(body.createDiv({ cls: "pp-outline pp-sidebar" }), body);
     this.messageEl = body.createDiv({ cls: "pp-message" });
     // Built detached and attached after PDFViewer exists: pdf.js rejects an attached container
     // that isn't absolutely positioned, and a view rebuilt while the plugin is (re)loading can be
@@ -105,7 +109,7 @@ export class PaperView extends FileView {
     this.eventBus.on("pagesloaded", this.onPagesLoaded);
     // Saved with the layout (getState), so a restart or tab history returns to the same page.
     this.eventBus.on("pagechanging", () => this.app.workspace.requestSaveLayout());
-    this.toolbar = new Toolbar(this, toolbarHost, body, outlineEl);
+    this.toolbar = new Toolbar(this, toolbarHost, body, this.sidebar.outlineEl);
     this.tools.onChange((tool) => this.showTool(tool));
     this.dark = attachDarkRenderer(this, plugin);
     this.toolbar.updateDarkButton();
@@ -217,6 +221,8 @@ export class PaperView extends FileView {
     this.citations = new CitationController(this, this.plugin);
     this.citations.reset(this.pdfDocument);
     this.annotations = new AnnotationController(this, this.plugin);
+    const list = new AnnotationList(this, this.sidebar);
+    this.register(this.annotations.onAnnotationsChanged(() => list.changed()));
     this.ink = new InkController(this, this.plugin);
     this.inkTools = new InkTools(this, this.plugin);
     if (this.pdfDocument && this.file) void this.openPaperData(this.pdfDocument, this.file);

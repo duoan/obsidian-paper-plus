@@ -827,3 +827,254 @@
   border-radius: var(--radius-s);
   border: 1px solid var(--background-modifier-border);
 }
+
+/* The left sidebar: Annotations and Outline tabs. */
+.pp-sidebar {
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+
+.pp-body.has-outline .pp-sidebar {
+  display: flex;
+}
+
+.pp-sidebar-tabs {
+  flex: 0 0 auto;
+  display: flex;
+  gap: var(--size-2-1);
+  padding: var(--size-2-3) var(--size-4-2);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.pp-sidebar-tab {
+  flex: 1 1 0;
+  padding: var(--size-2-2) var(--size-4-1);
+  border-radius: var(--radius-s);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  text-align: center;
+  cursor: pointer;
+}
+
+.pp-sidebar-tab:hover {
+  background-color: var(--background-modifier-hover);
+}
+
+.pp-sidebar-tab.is-active {
+  color: var(--text-normal);
+  font-weight: var(--font-semibold);
+  background-color: var(--background-modifier-active-hover);
+}
+
+.pp-sidebar-panel {
+  display: none;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+
+.pp-sidebar-panel.is-active {
+  display: block;
+}
+
+.pp-outline-panel {
+  padding: var(--size-4-2) 0;
+}
+
+/* The annotation list */
+.pp-ann-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-2-3);
+  padding: var(--size-4-2);
+  background-color: var(--background-primary);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.pp-ann-search {
+  width: 100%;
+}
+
+.pp-ann-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-2-2);
+}
+
+.pp-ann-filters:empty {
+  display: none;
+}
+
+.pp-ann-filter-color {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background-color: var(--pp-c);
+  border: 1px solid var(--background-modifier-border);
+  cursor: pointer;
+}
+
+.pp-ann-filter-color.is-active {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 1px;
+}
+
+.pp-ann-filter-sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 var(--size-2-1);
+  background-color: var(--background-modifier-border);
+}
+
+.pp-ann-filter-kind {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-s);
+  color: var(--icon-color);
+  cursor: pointer;
+}
+
+.pp-ann-filter-kind .svg-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.pp-ann-filter-kind.is-active {
+  color: var(--text-on-accent);
+  background-color: var(--interactive-accent);
+}
+
+.is-mobile .pp-ann-filter-color {
+  width: 22px;
+  height: 22px;
+}
+
+.is-mobile .pp-ann-filter-kind {
+  width: 30px;
+  height: 30px;
+}
+
+.pp-ann-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-2);
+  padding: var(--size-4-2);
+}
+
+.pp-ann-empty {
+  padding: var(--size-4-2);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.pp-ann-card {
+  position: relative;
+  padding: var(--size-2-3) var(--size-4-2) var(--size-4-2) var(--size-4-3);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background-color: var(--background-secondary);
+  font-size: var(--font-ui-small);
+  cursor: pointer;
+}
+
+.pp-ann-card::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  border-radius: var(--radius-m) 0 0 var(--radius-m);
+  background-color: var(--pp-c);
+}
+
+.pp-ann-card:hover,
+.pp-ann-card:focus-visible {
+  border-color: var(--background-modifier-border-hover);
+}
+
+.is-mobile .pp-ann-card {
+  font-size: var(--font-ui-medium);
+}
+
+.pp-ann-card-head {
+  display: flex;
+  align-items: center;
+  gap: var(--size-2-2);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+
+.pp-ann-kind {
+  display: flex;
+  color: var(--pp-c);
+}
+
+.pp-ann-kind .svg-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.pp-ann-spacer {
+  flex: 1 1 auto;
+}
+
+.pp-ann-more {
+  padding: var(--size-2-1);
+}
+
+.pp-ann-quote {
+  margin-top: var(--size-2-2);
+  display: -webkit-box;
+  -webkit-line-clamp: 6;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.pp-ann-highlight .pp-ann-quote {
+  background-color: color-mix(in srgb, var(--pp-c) 28%, transparent);
+  border-radius: 2px;
+}
+
+.pp-ann-underline .pp-ann-quote {
+  text-decoration: underline;
+  text-decoration-color: var(--pp-c);
+  text-decoration-thickness: 2px;
+}
+
+.pp-ann-text {
+  margin-top: var(--size-2-2);
+  color: var(--pp-c);
+  white-space: pre-wrap;
+}
+
+.pp-ann-image {
+  display: block;
+  max-width: 100%;
+  max-height: 160px;
+  margin-top: var(--size-2-2);
+  object-fit: contain;
+  background-color: #ffffff;
+  border-radius: var(--radius-s);
+}
+
+.pp-ann-comment {
+  margin-top: var(--size-2-3);
+  padding-top: var(--size-2-3);
+  border-top: 1px solid var(--background-modifier-border);
+  white-space: pre-wrap;
+}
+
+.pp-ann-note .pp-ann-comment {
+  margin-top: var(--size-2-2);
+  padding-top: 0;
+  border-top: none;
+}

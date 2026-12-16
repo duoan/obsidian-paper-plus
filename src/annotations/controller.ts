@@ -42,6 +42,7 @@ export class AnnotationController {
   private flash: { id: string; until: number } | null = null;
   private creatingNote: Promise<unknown> | null = null;
   private unsubscribe: (() => void) | null = null;
+  private readonly listeners = new Set<() => void>();
   /** Area images being written, by path. */
   private readonly writingImages = new Set<string>();
   /** Hooks for later features (editor, notes) to react to created annotations. */
@@ -79,6 +80,16 @@ export class AnnotationController {
       this.down = { x: e.clientX, y: e.clientY, editorOpen: this.editor.isOpen() || this.textBoxes.closedBy(e) };
     });
     view.registerDomEvent(view.container, "click", (e) => this.onClick(e));
+  }
+
+  /** Told when this paper's annotations change, load or go away. */
+  onAnnotationsChanged(cb: () => void): () => void {
+    this.listeners.add(cb);
+    return () => this.listeners.delete(cb);
+  }
+
+  private changed(): void {
+    for (const cb of this.listeners) cb();
   }
 
   get(id: string): Annotation | undefined {
@@ -127,7 +138,10 @@ export class AnnotationController {
       if (!vault.getAbstractFileByPath(path)) await vault.createBinary(path, png);
       // Deleted while it rendered: don't leave the image behind.
       if (this.store?.get(a.id)?.kind !== "image") await this.trashAreaImage(a);
-      else this.editor.imageSaved(a);
+      else {
+        this.editor.imageSaved(a);
+        this.changed();
+      }
     } catch (e) {
       console.error("Paper+: could not save an area's image", e);
       new Notice(S.areaImageFailed);
@@ -285,8 +299,12 @@ export class AnnotationController {
     this.doc = doc;
     this.store = store;
     this.paperKey = key;
-    this.unsubscribe = store.onChange(() => this.redrawAll());
+    this.unsubscribe = store.onChange(() => {
+      this.redrawAll();
+      this.changed();
+    });
     this.redrawAll();
+    this.changed();
     // This device's areas whose images went missing get them back.
     for (const a of store.all()) if (a.kind === "image" && a.author === this.plugin.deviceId) void this.ensureAreaImage(a);
     if (this.pendingFocus) {
@@ -344,6 +362,7 @@ export class AnnotationController {
     this.store = null;
     this.paperKey = null;
     this.doc = null;
+    this.changed();
     if (key) await this.plugin.stores.release("annotations", key);
   }
 

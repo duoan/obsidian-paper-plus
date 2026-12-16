@@ -70,7 +70,7 @@ export class Toolbar {
 
     const tools = this.el.createDiv({ cls: "pp-toolbar-group" });
     this.button(tools, "search", S.toolbarSearch, () => this.toggleSearch());
-    this.button(tools, "list", S.toolbarOutline, () => this.toggleOutline());
+    this.button(tools, "panel-left", S.toolbarSidebar, () => this.toggleSidebar());
     this.darkButton = this.button(tools, "contrast", S.toolbarPageColor(pageColorName(view.plugin.settings.pageColor)), () => showPageColorMenu(view, this.darkButton));
 
     // Zotero's tools, in Zotero's order, then the active tool's color.
@@ -121,7 +121,7 @@ export class Toolbar {
     this.pageInput.value = doc ? String(this.view.pdfViewer.currentPageNumber) : "";
     this.outlineLoadedFor = null;
     this.outlineEl.empty();
-    if (this.body.hasClass("has-outline")) void this.loadOutline();
+    if (this.view.sidebar.isOpen()) void this.loadOutline();
     this.refresh();
   }
 
@@ -202,10 +202,8 @@ export class Toolbar {
     this.searchCount.setText(this.searchInput.value ? `${total ? current : 0} / ${total}` : "");
   }
 
-  private toggleOutline(): void {
-    const open = !this.body.hasClass("has-outline");
-    this.body.toggleClass("has-outline", open);
-    if (open) void this.loadOutline();
+  private toggleSidebar(): void {
+    if (this.view.sidebar.toggle()) void this.loadOutline();
     this.view.onResize();
   }
 
