@@ -49,7 +49,7 @@ The toolbar has Zotero's annotation tools, in Zotero's order: **Highlight text**
 - Without a tool, select text and a bar appears under it: a highlight/underline switch, the colors, a comment button and copy text. Underlines come in every color.
 - **Add note** places a sticky note where you click or tap, and opens its comment. Drag a note (mouse, finger or Pencil) to move it.
 - **Add text** writes on the page itself: click or tap to place a text box and type. The text is drawn in the tool's color at one of three sizes. Tap it later to edit it in place; drag its grip to move it; its bar has the colors, the sizes and delete. A box you empty is deleted.
-- **Select area** saves a figure, table or equation as an image: drag a rectangle around it. It's framed in the tool's color, saved as a PNG of that part of the page in its original colors, and shown in the paper note. It takes a comment like any annotation. Click an area to select it: drag inside it to move it, or drag a corner to resize it, and its image is taken again from the new place. With **Select area** on, any area can be dragged without selecting it first; start a new area outside the others.
+- **Select area** saves a figure, table or equation as an image: drag a rectangle around it. It's framed in the tool's color, saved as a PNG of that part of the page in its original colors, and shown in the paper note. It takes a comment like any annotation. Click an area to select it: drag inside it to move it, or drag a corner to resize it, and its image is taken again from the new place. With **Select area** on, a mouse or Pencil can drag any area without selecting it first (a finger needs the area selected, so it can still scroll); start a new area outside the others.
 - **Draw** turns on the last drawing tool; its arrow opens the pen, the highlighter, the eraser, the laser pointer and three widths (see Ink).
 - Each tool remembers its own color. The color button shows the current tool's color and changes it; for **Add text** it has the text sizes too. It's greyed out with no tool, the eraser or the laser.
 - The palette has Zotero's eight colors: yellow, red, green, blue, purple, magenta, orange and gray. You can give each a name (say, yellow = key point, red = question) in settings.
@@ -80,7 +80,7 @@ The toolbar's **Annotations and outline** button opens a sidebar with two tabs. 
 - Strokes are stored in PDF coordinates, so they stay sharp and in place at any zoom. In dark pages the highlighter blends so the text stays readable.
 
 ### Touch
-- Pinch with two fingers to zoom; it centers on your fingers. One finger scrolls, whatever tool is on.
+- Pinch with two fingers to zoom; it centers on your fingers. One finger scrolls, whatever tool is on, except on a note or a selected area, which it drags. A second finger cancels such a drag, so a pinch never moves them.
 - Apple Pencil marks text with Highlight and Underline, draws areas and ink, and places notes and text boxes. A palm resting on the screen while you draw doesn't move the page. If the Pencil writes text instead of drawing, turn off Scribble in the iPad's Settings → Apple Pencil.
 - Fingers place notes and text boxes with a tap, and select text with the iOS selection handles: the highlight bar appears under the selection and follows it as you drag the handles.
 - Rest a finger on a link to preview where it goes (see Citations).
@@ -166,7 +166,7 @@ All of these show up in Obsidian's settings search.
 - **Open PDFs in Paper+** and **Page color** (follow the theme, white, sepia, green or dark).
 - **Citations**: what clicking a citation does (open the cited paper in the browser, or jump to the reference list), whether hovering a link (or resting a finger on it) previews where it goes, and an optional Semantic Scholar API key, which makes lookups faster and more reliable.
 - **Library**: the folders for paper notes, PDFs and annotation data.
-- **Colors**: the five-color palette and a name for each color.
+- **Colors**: the eight-color palette and a name for each color.
 
 ## Known limitations
 
