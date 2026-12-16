@@ -168,6 +168,8 @@ export class AnnotationController {
         if (!vault.getAbstractFileByPath(folder)) await vault.createFolder(folder).catch(() => undefined);
         await vault.createBinary(path, png);
       }
+      // The view moved to another paper while it saved: this paper's store isn't here to ask, so the image stays.
+      if (this.paperKey !== key) return;
       // Deleted while it rendered: don't leave the image behind.
       const now = this.store?.get(id);
       if (now?.kind !== "image") await this.trashImageAt(path);
