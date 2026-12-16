@@ -60,7 +60,7 @@ export class AnnotationMover {
       c,
       "click",
       (e) => {
-        if (!this.clicks.swallows(Date.now())) return;
+        if (!this.clicks.swallows(Date.now(), e.clientX, e.clientY)) return;
         e.stopPropagation();
         e.preventDefault();
       },
@@ -80,8 +80,8 @@ export class AnnotationMover {
    * Whether a press on a note or area just ended. Its click can land on the element a drop redrew away (which then
    * still gets it), so the note and page click handlers ask too.
    */
-  justPressed(): boolean {
-    return this.clicks.swallows(Date.now());
+  justPressed(e: MouseEvent): boolean {
+    return this.clicks.swallows(Date.now(), e.clientX, e.clientY);
   }
 
   /** A finger came down anywhere. A second one means a pinch or a two-finger scroll: a drag goes back. */
@@ -158,19 +158,19 @@ export class AnnotationMover {
     if (g?.pointerId !== e.pointerId) return;
     e.preventDefault();
     const outcome = g.press.end();
-    this.end(outcome === "drag");
+    this.end(outcome === "drag", { x: e.clientX, y: e.clientY });
     if (outcome === "tap") this.host.tap(g.id, { x: e.clientX, y: e.clientY });
   }
 
-  /** Finish the drag; `save` keeps where it ended (else it goes back). */
-  private end(save: boolean): void {
+  /** Finish the drag; `save` keeps where it ended (else it goes back). `at`: where it was lifted, if it was. */
+  private end(save: boolean, at?: { x: number; y: number }): void {
     const g = this.grab;
     if (!g) return;
     this.grab = null;
     if (this.view.container.hasPointerCapture(g.pointerId)) this.view.container.releasePointerCapture(g.pointerId);
     if (!save) this.restore(g);
     for (const el of this.elements(g)) el.removeClass("is-dragging");
-    this.clicks.arm(Date.now());
+    if (at) this.clicks.arm(Date.now(), at.x, at.y);
     if (g.press.end() !== "drag") return;
     if (save && g.now.some((v, i) => v !== g.rect[i])) this.host.moveTo(g.id, g.now);
   }

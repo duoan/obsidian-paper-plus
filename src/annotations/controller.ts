@@ -52,7 +52,7 @@ export class AnnotationController {
   private selected: string | null = null;
   /** Hooks for later features (editor, notes) to react to created annotations. */
   onCreated: ((created: Annotation[], opts: { comment: boolean }) => void) | null = null;
-  onNoteClick: ((a: Annotation, el: HTMLElement) => void) | null = null;
+  onNoteClick: ((a: Annotation, el: HTMLElement, e: MouseEvent) => void) | null = null;
 
   constructor(
     private readonly view: PaperView,
@@ -73,8 +73,8 @@ export class AnnotationController {
     );
     this.editor = new AnnotationEditor(view, plugin, this);
     this.textBoxes = new TextBoxEditor(view, plugin, this);
-    this.onNoteClick = (a, el) => {
-      if (!this.mover.justPressed()) this.openNote(a, el);
+    this.onNoteClick = (a, el, e) => {
+      if (!this.mover.justPressed(e)) this.openNote(a, el);
     };
     this.onCreated = (created, opts) => {
       const first = created[0];
@@ -321,7 +321,7 @@ export class AnnotationController {
 
   /** A plain click on a page: place a note (note tool) or open the annotation under the pointer. */
   private onClick(e: MouseEvent): void {
-    if (this.mover.justPressed()) return;
+    if (this.mover.justPressed(e)) return;
     const tool = this.view.tools.active;
     if (isDrawTool(tool)) return; // drawing tools own the pointer
     const target = e.target as Element | null;
@@ -517,7 +517,7 @@ export class AnnotationController {
     const pv = this.pageView(page);
     if (!pv?.div || !pv.viewport) return;
     drawAnnotations(pv.div, pv.viewport, annotations, {
-      onNote: (a, el) => this.onNoteClick?.(a, el),
+      onNote: (a, el, e) => this.onNoteClick?.(a, el, e),
       editing: this.textBoxes.editing(page),
       selected: this.selected,
     });

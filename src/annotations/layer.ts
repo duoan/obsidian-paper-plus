@@ -41,7 +41,7 @@ export const AREA_CORNERS = ["nw", "ne", "sw", "se"] as const;
 
 export interface DrawOptions {
   /** A note's icon was clicked (not dragged). */
-  onNote: (a: Annotation, el: HTMLElement) => void;
+  onNote: (a: Annotation, el: HTMLElement, e: MouseEvent) => void;
   /** A text box being edited: kept as it is (and put back if pdf.js re-rendered the page), not drawn from the store. */
   editing?: { id: string; el: HTMLElement } | null;
   /** The selected area: drawn with corner handles, and moved or resized by dragging. */
@@ -69,7 +69,7 @@ export function drawAnnotations(pageDiv: HTMLElement, viewport: Viewport, annota
       setIcon(el, "sticky-note");
       el.addEventListener("click", (e) => {
         e.stopPropagation();
-        onNote(a, el);
+        onNote(a, el, e);
       });
       continue;
     }

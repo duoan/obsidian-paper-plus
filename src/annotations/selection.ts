@@ -5,6 +5,7 @@ import { selectionBarShows, toolColor } from "../reader/tools";
 import type { SelectionKind } from "../settings";
 import { S } from "../strings";
 import { colorLabel } from "./colors";
+import { onBarPress } from "./press";
 import { mergeLineRects, pdfRectFromFractions, type Viewport } from "./geometry";
 import type { PdfRect } from "./model";
 
@@ -136,9 +137,8 @@ export class SelectionBar {
       const b = bar.createEl("button", { cls: `pp-bar-button ${cls}` });
       setTooltip(b, label);
       b.setAttr("aria-label", label);
-      // Keep the selection alive while clicking.
-      b.addEventListener("pointerdown", (e) => e.preventDefault());
-      b.addEventListener("click", () => {
+      // Keeps the selection alive (no focus), and acts on lift: iPad may send no click.
+      onBarPress(b, () => {
         if (close) this.hide();
         onClick();
       });

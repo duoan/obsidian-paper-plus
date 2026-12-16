@@ -7,6 +7,7 @@ import { newId } from "../store/log";
 import { S } from "../strings";
 import { barShift } from "./barPlacement";
 import { colorLabel } from "./colors";
+import { onBarPress } from "./press";
 import type { AnnotationController } from "./controller";
 import { fractionsFromPdfRect, pdfRectFromFractions, type FractionRect } from "./geometry";
 import { placeTextBox } from "./layer";
@@ -172,9 +173,8 @@ export class TextBoxEditor {
     const button = (cls: string, label: string, onClick: () => void): HTMLButtonElement => {
       const b = bar.createEl("button", { cls: `pp-bar-button ${cls}`, attr: { "aria-label": label } });
       setTooltip(b, label);
-      // Keep the text focused (and the iPad keyboard up).
-      b.addEventListener("pointerdown", (e) => e.preventDefault());
-      b.addEventListener("click", onClick);
+      // Keeps the text focused (and the iPad keyboard up), and acts on lift: iPad may send no click.
+      onBarPress(b, onClick);
       return b;
     };
     const palette = this.plugin.settings.palette;
