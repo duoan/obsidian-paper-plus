@@ -21,26 +21,34 @@ export function imagePath(dataFolder: string, paperKey: string, id: string): str
   return `${dataFolder}/${paperKey}/images/${id}.png`;
 }
 
+/** The part of a pdf.js PageViewport an area needs: where a PDF rect lands on the page as shown. */
+export interface ViewportLike {
+  convertToViewportPoint(x: number, y: number): number[];
+}
+
 /**
- * How to render an area: the scale, the canvas size, and the offsets for pdf.js's
- * `page.getViewport({ scale, offsetX, offsetY, rotation: 0 })` that put the area's top-left corner at the canvas origin.
- * `viewBox` is the page's box, [x1, y1, x2, y2].
+ * How to render an area as it's shown (a rotated page's area comes out upright): the scale, the canvas size, and the
+ * offsets for `page.getViewport({ scale, rotation: page.rotate, offsetX, offsetY })` that put the area's top-left
+ * corner at the canvas origin. `shown` is the page's viewport at scale 1 with its own rotation.
  */
-export function areaRender(rect: PdfRect, viewBox: number[]): { scale: number; width: number; height: number; offsetX: number; offsetY: number } {
-  const [left = 0, , , top = 0] = viewBox;
-  const w = rect[2] - rect[0];
-  const h = rect[3] - rect[1];
+export function areaRender(rect: PdfRect, shown: ViewportLike): { scale: number; width: number; height: number; offsetX: number; offsetY: number } {
+  // Pages turn by quarter turns, so two opposite corners give the area's box as shown.
+  const [ax = 0, ay = 0] = shown.convertToViewportPoint(rect[0], rect[1]);
+  const [bx = 0, by = 0] = shown.convertToViewportPoint(rect[2], rect[3]);
+  const w = Math.abs(bx - ax);
+  const h = Math.abs(by - ay);
   const scale = Math.min(SCALE, MAX_SIDE / Math.max(w, h));
   // Nudged down so a side that should be exactly the limit doesn't round up past it.
   const px = (v: number): number => Math.max(1, Math.ceil(v * scale - 1e-6));
-  return { scale, width: px(w), height: px(h), offsetX: -(rect[0] - left) * scale, offsetY: -(top - rect[3]) * scale };
+  return { scale, width: px(w), height: px(h), offsetX: -Math.min(ax, bx) * scale, offsetY: -Math.min(ay, by) * scale };
 }
 
 /** A PNG of an area of a page, in the PDF's own colors (white paper, whatever the reader's page color). */
 export async function renderAreaPng(doc: PDFDocumentProxy, pageNumber: number, rect: PdfRect): Promise<ArrayBuffer> {
   const page = await doc.getPage(pageNumber);
-  const r = areaRender(rect, page.view);
-  const viewport = page.getViewport({ scale: r.scale, offsetX: r.offsetX, offsetY: r.offsetY, rotation: 0 });
+  const rotation = page.rotate;
+  const r = areaRender(rect, page.getViewport({ scale: 1, rotation }));
+  const viewport = page.getViewport({ scale: r.scale, offsetX: r.offsetX, offsetY: r.offsetY, rotation });
   const canvas = activeDocument.createElement("canvas");
   canvas.width = r.width;
   canvas.height = r.height;
