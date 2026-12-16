@@ -12,7 +12,7 @@ import type { AnnotationController } from "./controller";
 import { fractionsFromPdfRect, pdfRectFromFractions, type FractionRect } from "./geometry";
 import { placeTextBox } from "./layer";
 import type { Annotation, PdfRect } from "./model";
-import { textBoxIsEmpty, textBoxRect, uprightPage } from "./textBoxGeometry";
+import { keepOnPage, textBoxIsEmpty, textBoxRect, uprightPage } from "./textBoxGeometry";
 
 interface Session {
   /** The box as stored when editing began; null for a new one. */
@@ -233,7 +233,7 @@ export class TextBoxEditor {
       if (drag?.id !== e.pointerId || !layer) return;
       const box = layer.getBoundingClientRect();
       if (box.width <= 0 || box.height <= 0) return;
-      s.pos = { ...s.pos, left: drag.left + (e.clientX - drag.x) / box.width, top: drag.top + (e.clientY - drag.y) / box.height };
+      s.pos = keepOnPage(s.pos, drag.left + (e.clientX - drag.x) / box.width, drag.top + (e.clientY - drag.y) / box.height);
       s.el.setCssProps({ "--pp-l": `${(s.pos.left * 100).toFixed(4)}%`, "--pp-t": `${(s.pos.top * 100).toFixed(4)}%` });
     });
     const end = (e: PointerEvent): void => {

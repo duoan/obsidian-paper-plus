@@ -1,3 +1,4 @@
+import type { FractionRect } from "./geometry";
 import type { PdfRect } from "./model";
 
 /** A new text box's width in PDF points. */
@@ -22,6 +23,13 @@ export function textBoxRect(x: number, y: number, fontSize: number, page?: PdfRe
  */
 export function uprightPage(rotation: number): boolean {
   return ((rotation % 360) + 360) % 360 === 0;
+}
+
+/** Where a box moved by its grip to (left, top) ends up: kept whole on its page (all in fractions of the page). */
+export function keepOnPage(pos: FractionRect, left: number, top: number): FractionRect {
+  const clamp = (v: number, max: number): number => Math.max(0, Math.min(max, v));
+  const round = (v: number): number => Math.round(v * 1e6) / 1e6;
+  return { ...pos, left: round(clamp(left, 1 - pos.width)), top: round(clamp(top, 1 - pos.height)) };
 }
 
 /** Nothing but spaces and line breaks: such a box is removed, not kept invisible. */
