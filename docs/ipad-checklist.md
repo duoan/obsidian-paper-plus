@@ -5,9 +5,9 @@ Run this before the release that brings iPad support (Paper+ 1.2.0). Each step s
 ## Setup
 
 - [ ] 0.1 Pick the vault to test in. It must be in iCloud Drive's Obsidian folder, the only place Obsidian on iPad opens vaults from.
-- [ ] 0.2 On the Mac, with `PP_VAULT` set to that vault's folder, run `npm run deploy:mobile` in Paper+ (the deployed manifest says `isDesktopOnly: false`) and `npm run deploy` in Paper+ Agents, then turn both on in the vault.
+- [ ] 0.2 On the Mac, with `PP_VAULT` set to that vault's folder, run `npm run deploy:mobile` in Paper+ (the deployed manifest says `isDesktopOnly: false`), then turn Paper+ on in the vault.
 - [ ] 0.3 The vault needs papers. Import two or three with **Import paper** (for example arXiv `1706.03762`), and add one older or publisher PDF without links of its own, for 2.8.
-- [ ] 0.4 On the iPad, let iCloud finish syncing, then open the vault in Obsidian. Settings → Community plugins lists Paper+ and it's on. Paper+ Agents isn't offered on the iPad.
+- [ ] 0.4 On the iPad, let iCloud finish syncing, then open the vault in Obsidian. Settings → Community plugins lists Paper+ and it's on.
 - [ ] 0.5 Write down the iPadOS version (Settings → General → About) and the Obsidian version.
 
 ## iPad
@@ -36,22 +36,10 @@ Run this before the release that brings iPad support (Paper+ 1.2.0). Each step s
 - [ ] 3.5 The Pencil doesn't write text (Scribble). If it does, turn off Scribble in Settings → Apple Pencil and note it.
 - [ ] 3.6 With a keyboard attached, Cmd-Z and Cmd-Shift-Z undo and redo strokes. (There are no undo buttons; without a keyboard, the eraser is the way back.)
 
-### Summaries
-- [ ] 4.1 Settings → Paper+ → AI summary shows no agent rows. "Summarize with" offers automatic (Claude API key) and Claude API key.
-- [ ] 4.2 With the Claude API key set on the iPad, run Generate summary on a paper note: the summary and keywords are written. This spends from the API account, about $0.20–0.40.
-- [ ] 4.3 If the Mac's settings choose an agent (e.g. Claude Code), Generate summary on the iPad uses the key and says Claude Code isn't available on this device.
-
 ### Sync and export
-- [ ] 5.1 With the Mac's Obsidian closed, highlight and draw on a paper on the iPad. On the Mac, highlight and draw on the same paper offline. Bring both online: each device shows all the annotations and strokes, and none is lost.
-- [ ] 5.2 Erase on the iPad a stroke drawn on the Mac: it's gone on the Mac too after sync.
-- [ ] 5.3 Export annotated PDF on the iPad: the copy is written next to the PDF and opens in Obsidian's viewer with the annotations.
-
-## Mac with both plugins
-
-- [ ] 6.1 Turn on Paper+ Agents. Paper+'s settings show the agents in "Summarize with" and the agent rows.
-- [ ] 6.2 Turn Paper+ off and on again: the agents are still offered. Restart Obsidian: the same.
-- [ ] 6.3 Turn Paper+ Agents off: Paper+'s settings say to install it, at once. Generate summary with an agent chosen says the same and doesn't fall back to the key.
-- [ ] 6.4 Your call, since it spends from your account: Generate summary with Claude Code (or Codex, Antigravity) on a real paper. The summary is written; no `paper-plus-*` folder is left in the temp folder.
+- [ ] 4.1 With the Mac's Obsidian closed, highlight and draw on a paper on the iPad. On the Mac, highlight and draw on the same paper offline. Bring both online: each device shows all the annotations and strokes, and none is lost.
+- [ ] 4.2 Erase on the iPad a stroke drawn on the Mac: it's gone on the Mac too after sync.
+- [ ] 4.3 Export annotated PDF on the iPad: the copy is written next to the PDF and opens in Obsidian's viewer with the annotations.
 
 ## Record
 
