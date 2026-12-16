@@ -73,9 +73,7 @@ export class AnnotationController {
     this.editor = new AnnotationEditor(view, plugin, this);
     this.textBoxes = new TextBoxEditor(view, plugin, this);
     this.onNoteClick = (a, el) => {
-      if (this.mover.justDropped()) return;
-      const r = el.getBoundingClientRect();
-      this.openEditor(a, { x: r.left + r.width / 2, y: r.bottom });
+      if (!this.mover.justPressed()) this.openNote(a, el);
     };
     this.onCreated = (created, opts) => {
       const first = created[0];
@@ -193,6 +191,21 @@ export class AnnotationController {
     if (after?.kind === "image") void this.writeAreaImage(after, true);
   }
 
+  /** A tap on a note or area (AnnotationMover): open it, as a click would. */
+  tap(id: string, at: { x: number; y: number }): void {
+    const a = this.store?.get(id);
+    if (!a) return;
+    const el = this.pageView(a.page)?.div?.querySelector<HTMLElement>(`.pp-annot-layer [data-ann-id="${id}"]`);
+    if (a.kind === "note" && el) this.openNote(a, el);
+    else this.openEditor(a, at);
+  }
+
+  /** A note's editor, under its icon. */
+  private openNote(a: Annotation, el: HTMLElement): void {
+    const r = el.getBoundingClientRect();
+    this.openEditor(a, { x: r.left + r.width / 2, y: r.bottom });
+  }
+
   /** Select an area (or none): it gets corner handles and can be dragged. */
   private select(id: string | null): void {
     if (this.selected === id) return;
@@ -285,7 +298,7 @@ export class AnnotationController {
 
   /** A plain click on a page: place a note (note tool) or open the annotation under the pointer. */
   private onClick(e: MouseEvent): void {
-    if (this.mover.justDropped()) return;
+    if (this.mover.justPressed()) return;
     const tool = this.view.tools.active;
     if (isDrawTool(tool)) return; // drawing tools own the pointer
     const target = e.target as Element | null;

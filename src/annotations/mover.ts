@@ -3,6 +3,7 @@ import { cornerEdges, dragRect, MOVE, pageBounds, type Edges } from "./dragRect"
 import { pdfPointFromFraction, type Viewport } from "./geometry";
 import { annotationLayer, placeAt } from "./layer";
 import type { PdfRect } from "./model";
+import { ClickGuard, Press } from "./press";
 
 /** What the mover needs from the annotation controller. */
 export interface MoverHost {
@@ -10,6 +11,8 @@ export interface MoverHost {
   pageView(page: number): { div?: HTMLElement; viewport?: Viewport } | undefined;
   /** The drag ended somewhere else: save it (one undo step). */
   moveTo(id: string, rect: PdfRect): void;
+  /** A press that didn't move: open the annotation (its comment, colors, delete). */
+  tap(id: string, at: { x: number; y: number }): void;
 }
 
 interface Grab {
@@ -22,26 +25,22 @@ interface Grab {
   rect: PdfRect;
   now: PdfRect;
   start: [number, number];
-  client: [number, number];
-  moved: boolean;
+  press: Press;
 }
 
 /** Smallest area side, in PDF points, when resizing (an area needs 4 to be made). */
 const MIN_AREA = 8;
-/** How far (CSS px) the pointer moves before a press on a note or area becomes a drag rather than a tap. */
-const SLOP = 4;
 const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
 
 /**
  * Drags notes and areas around the page: a note by its icon; an area (once selected, or any area with the Select area
- * tool on) by its inside to move it and by its corner handles to resize it. A press that doesn't move is left to be a
- * click, which opens the annotation as before. Fingers drag notes and a selected area; they scroll everywhere else.
+ * tool on) by its inside to move it and by its corner handles to resize it. A press that doesn't move is a tap, which
+ * opens the annotation; the browser's click after a press is eaten (see ClickGuard). Fingers drag notes and a selected
+ * area; they scroll everywhere else.
  */
 export class AnnotationMover {
   private grab: Grab | null = null;
-  /** The click that ends a drag opens nothing. */
-  private swallowClick = false;
-  private lastDrop = 0;
+  private readonly clicks = new ClickGuard();
 
   constructor(
     private readonly view: PaperView,
@@ -57,8 +56,7 @@ export class AnnotationMover {
       c,
       "click",
       (e) => {
-        if (!this.swallowClick) return;
-        this.swallowClick = false;
+        if (!this.clicks.swallows(Date.now())) return;
         e.stopPropagation();
         e.preventDefault();
       },
@@ -68,15 +66,14 @@ export class AnnotationMover {
   }
 
   /**
-   * Whether a drag just ended. The click after it can land on the element the drop redrew away (which then still
-   * gets it), so the note and page click handlers ask too.
+   * Whether a press on a note or area just ended. Its click can land on the element a drop redrew away (which then
+   * still gets it), so the note and page click handlers ask too.
    */
-  justDropped(): boolean {
-    return Date.now() - this.lastDrop < 500;
+  justPressed(): boolean {
+    return this.clicks.swallows(Date.now());
   }
 
   private down(e: PointerEvent): void {
-    this.swallowClick = false;
     if (this.grab || e.button !== 0) return;
     const tool = this.view.tools.active;
     if (tool && tool !== "note" && tool !== "text" && tool !== "area") return;
@@ -111,8 +108,7 @@ export class AnnotationMover {
       rect,
       now: rect,
       start,
-      client: [e.clientX, e.clientY],
-      moved: false,
+      press: new Press(e.clientX, e.clientY),
     };
   }
 
@@ -120,8 +116,7 @@ export class AnnotationMover {
     const g = this.grab;
     if (g?.pointerId !== e.pointerId) return;
     e.preventDefault();
-    if (!g.moved && Math.hypot(e.clientX - g.client[0], e.clientY - g.client[1]) < SLOP) return;
-    g.moved = true;
+    if (!g.press.move(e.clientX, e.clientY)) return;
     const [x, y] = this.point(g.pageEl, g.viewport, e);
     g.now = dragRect(g.rect, g.edges, x - g.start[0], y - g.start[1], g.bounds, MIN_AREA);
     // Found again each time: a redraw (sync, zoom) may have replaced the element.
@@ -134,8 +129,10 @@ export class AnnotationMover {
   private up(e: PointerEvent): void {
     const g = this.grab;
     if (g?.pointerId !== e.pointerId) return;
-    if (g.moved) e.preventDefault();
-    this.end(g.moved);
+    e.preventDefault();
+    const tap = g.press.end() === "tap";
+    this.end(true);
+    if (tap) this.host.tap(g.id, { x: e.clientX, y: e.clientY });
   }
 
   /** Finish the drag; `save` keeps where it ended (else it goes back). */
@@ -148,9 +145,8 @@ export class AnnotationMover {
       el.removeClass("is-dragging");
       if (!save) placeAt(el, g.rect, g.viewport);
     }
-    if (!g.moved) return;
-    this.swallowClick = save;
-    this.lastDrop = Date.now();
+    this.clicks.arm(Date.now());
+    if (g.press.end() === "tap") return;
     if (save && g.now.some((v, i) => v !== g.rect[i])) this.host.moveTo(g.id, g.now);
   }
 
