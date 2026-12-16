@@ -139,6 +139,17 @@ export default class PaperPlusPlugin extends Plugin {
         return true;
       },
     });
+    const withEdits = (checking: boolean, redo: boolean): boolean => {
+      const view = this.app.workspace.getActiveViewOfType(PaperView);
+      if (!view || !(redo ? view.edits.canRedo() : view.edits.canUndo())) return false;
+      if (!checking) {
+        if (redo) view.edits.redo();
+        else view.edits.undo();
+      }
+      return true;
+    };
+    this.addCommand({ id: "undo-annotation", name: S.commandUndo, checkCallback: (checking) => withEdits(checking, false) });
+    this.addCommand({ id: "redo-annotation", name: S.commandRedo, checkCallback: (checking) => withEdits(checking, true) });
     this.addCommand({
       id: "highlight-selection",
       name: S.commandHighlight,

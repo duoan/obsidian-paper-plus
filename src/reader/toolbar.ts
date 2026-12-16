@@ -27,6 +27,8 @@ export class Toolbar {
   private readonly forwardButton: HTMLButtonElement;
   private readonly pageInput: HTMLInputElement;
   private readonly pageCount: HTMLSpanElement;
+  private readonly undoButton: HTMLButtonElement;
+  private readonly redoButton: HTMLButtonElement;
   private readonly searchBar: HTMLDivElement;
   private readonly searchInput: HTMLInputElement;
   private readonly searchCount: HTMLSpanElement;
@@ -92,6 +94,13 @@ export class Toolbar {
     this.colorButton.addEventListener("click", () => showColorMenu(view, this.colorButton));
     view.tools.onChange(() => this.updateTool());
 
+    // On iPad without a keyboard there's no Cmd-Z: undo and redo as buttons (hidden on desktop).
+    const edits = this.el.createDiv({ cls: "pp-toolbar-group pp-edit-steps" });
+    this.undoButton = this.button(edits, "undo-2", S.toolbarUndo, () => view.edits.undo());
+    this.redoButton = this.button(edits, "redo-2", S.toolbarRedo, () => view.edits.redo());
+    view.edits.onChange(() => this.refreshEdits());
+    this.refreshEdits();
+
     this.searchBar = parent.createDiv({ cls: "pp-searchbar" });
     this.searchInput = this.searchBar.createEl("input", { type: "search", attr: { "aria-label": S.toolbarSearch, placeholder: S.toolbarSearchPlaceholder } });
     this.button(this.searchBar, "chevron-up", S.toolbarFindPrevious, () => this.find(true, "again"));
@@ -150,6 +159,11 @@ export class Toolbar {
   refresh(): void {
     this.backButton.disabled = !this.view.history.canBack;
     this.forwardButton.disabled = !this.view.history.canForward;
+  }
+
+  private refreshEdits(): void {
+    this.undoButton.disabled = !this.view.edits.canUndo();
+    this.redoButton.disabled = !this.view.edits.canRedo();
   }
 
   private button(parent: HTMLElement, icon: string, label: string, onClick: () => void): HTMLButtonElement {

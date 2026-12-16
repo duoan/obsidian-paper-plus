@@ -47,7 +47,7 @@ Run this before the release that brings iPad support (Paper+ 1.2.0). Each step s
 - [ ] 3.10 With the pen on, resting the Pencil on a link draws and opens no preview. A finger on the same link previews it.
 - [ ] 3.11 The highlighter, the eraser (one drag erases what it touches) and the laser work with the Pencil. With the eraser or laser on, the color button is greyed out.
 - [ ] 3.12 The Pencil doesn't write text into the page (Scribble). If it does, turn off Scribble in Settings → Apple Pencil and note it.
-- [ ] 3.13 With a keyboard attached, Cmd-Z and Cmd-Shift-Z undo and redo annotations and strokes. (There are no undo buttons; without a keyboard, delete or erase instead.)
+- [ ] 3.13 Without a keyboard: the toolbar ends with Undo and Redo, greyed out until there's something to undo. Make a highlight, draw a stroke, delete a note: Undo takes them back one at a time, Redo puts them back. With a keyboard attached, Cmd-Z and Cmd-Shift-Z do the same.
 
 ### Annotation list
 - [ ] 4.1 Tap the Annotations and outline button: the sidebar opens on Annotations, with a card for every annotation made above, in page order, each with its color bar and page. The area's card shows its image; the text box's card shows its text.

@@ -54,7 +54,7 @@ The toolbar has Zotero's annotation tools, in Zotero's order: **Highlight text**
 - Each tool remembers its own color. The color button shows the current tool's color and changes it; for **Add text** it has the text sizes too. It's greyed out with no tool, the eraser or the laser.
 - The palette has Zotero's eight colors: yellow, red, green, blue, purple, magenta, orange and gray. You can give each a name (say, yellow = key point, red = question) in settings.
 - Click an annotation to change its color or kind, write a comment, copy a link to it, or delete it.
-- Cmd/Ctrl-Z and Cmd/Ctrl-Shift-Z undo and redo annotation and ink changes (one history per open PDF, for the current session).
+- Cmd/Ctrl-Z and Cmd/Ctrl-Shift-Z undo and redo annotation and ink changes (one history per open PDF, for the current session). On iPad and phones, Undo and Redo buttons sit at the end of the toolbar, and the **Undo annotation change** and **Redo annotation change** commands do the same anywhere.
 - The **Highlight selection** and **Underline selection** commands use the tools' colors.
 
 ### Annotation list

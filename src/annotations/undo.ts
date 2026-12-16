@@ -74,15 +74,19 @@ interface EditEntry {
 /** One view's undo history across annotations and ink. A step can hold several changes (an eraser drag). */
 export class EditHistory {
   private readonly stack = new UndoStack<EditEntry>();
+  private readonly listeners = new Set<() => void>();
 
   record(target: UndoTarget, changes: Change<LogRecord>[]): void {
-    if (changes.length) this.stack.record({ target, changes });
+    if (!changes.length) return;
+    this.stack.record({ target, changes });
+    this.changed();
   }
 
   undo(): boolean {
     const entry = this.stack.undo();
     if (!entry) return false;
     for (const change of [...entry.changes].reverse()) entry.target.apply(undoAction(change));
+    this.changed();
     return true;
   }
 
@@ -90,10 +94,30 @@ export class EditHistory {
     const entry = this.stack.redo();
     if (!entry) return false;
     for (const change of entry.changes) entry.target.apply(redoAction(change));
+    this.changed();
     return true;
   }
 
   clear(): void {
     this.stack.clear();
+    this.changed();
+  }
+
+  canUndo(): boolean {
+    return this.stack.canUndo();
+  }
+
+  canRedo(): boolean {
+    return this.stack.canRedo();
+  }
+
+  /** Called after every record, undo, redo and clear. Returns a function that stops it. */
+  onChange(cb: () => void): () => void {
+    this.listeners.add(cb);
+    return () => this.listeners.delete(cb);
+  }
+
+  private changed(): void {
+    for (const cb of this.listeners) cb();
   }
 }

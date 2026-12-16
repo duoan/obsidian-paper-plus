@@ -61,3 +61,23 @@ test("one edit history across ink and annotations: undo order is global, each st
   h.clear();
   expect(h.redo()).toBe(false);
 });
+
+test("EditHistory tells listeners whenever what can be undone or redone changes (for the iPad undo buttons)", () => {
+  const h = new EditHistory();
+  const target: UndoTarget = { apply: () => undefined };
+  const seen: [boolean, boolean][] = [];
+  const off = h.onChange(() => seen.push([h.canUndo(), h.canRedo()]));
+  h.record(target, [{ before: null, after: { id: "a", ts: 1 } }]);
+  h.undo();
+  h.redo();
+  h.clear();
+  expect(seen).toEqual([
+    [true, false],
+    [false, true],
+    [true, false],
+    [false, false],
+  ]);
+  off();
+  h.record(target, [{ before: null, after: { id: "b", ts: 2 } }]);
+  expect(seen).toHaveLength(4);
+});

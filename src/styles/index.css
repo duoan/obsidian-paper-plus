@@ -494,6 +494,11 @@
   display: none;
 }
 
+/* Undo and redo buttons only where there may be no keyboard. */
+body:not(.is-mobile) .pp-edit-steps {
+  display: none;
+}
+
 .pp-toolbar-button.is-active {
   color: var(--interactive-accent);
 }
