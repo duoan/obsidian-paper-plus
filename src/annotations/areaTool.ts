@@ -43,6 +43,8 @@ export class AreaTool {
   private down(e: PointerEvent): void {
     // Fingers scroll; a mouse or Pencil draws.
     if (this.view.tools.active !== "area" || (e.pointerType !== "mouse" && e.pointerType !== "pen") || e.button !== 0 || this.drag) return;
+    // A press on an area moves or resizes it (AnnotationMover); a new area starts outside the others.
+    if ((e.target as Element | null)?.closest(".pp-annot-image")) return;
     const pageEl = (e.target as Element | null)?.closest<HTMLElement>(".page");
     const page = Number(pageEl?.dataset.pageNumber);
     const viewport = page ? this.pageViewport(page) : undefined;

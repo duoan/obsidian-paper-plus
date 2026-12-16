@@ -15,6 +15,7 @@ import { AnnotationEditor } from "./editor";
 import { fractionsFromPdfRect, hitTest, pdfPointFromFraction, type Viewport } from "./geometry";
 import { annotationLayer, drawAnnotations } from "./layer";
 import type { Annotation, AnnotationKind, PdfRect } from "./model";
+import { AnnotationMover } from "./mover";
 import { currentRange, selectionByPage, SelectionBar } from "./selection";
 import { TextBoxEditor } from "./textBox";
 import { TextTool } from "./textTool";
@@ -32,6 +33,7 @@ export class AnnotationController {
   readonly selectionBar: SelectionBar;
   readonly editor: AnnotationEditor;
   readonly textBoxes: TextBoxEditor;
+  private readonly mover: AnnotationMover;
   /** Applies undo/redo steps from the view's edit history to this paper's annotations. */
   private readonly undoTarget: UndoTarget = { apply: (action) => this.apply(action as StoreAction<Annotation>) };
   private token = 0;
@@ -43,8 +45,10 @@ export class AnnotationController {
   private creatingNote: Promise<unknown> | null = null;
   private unsubscribe: (() => void) | null = null;
   private readonly listeners = new Set<() => void>();
-  /** Area images being written, by path. */
-  private readonly writingImages = new Set<string>();
+  /** Area images being written, by path: each write waits for the one before. */
+  private readonly imageJobs = new Map<string, Promise<void>>();
+  /** The selected area (opened by a click): it shows corner handles and can be dragged. */
+  private selected: string | null = null;
   /** Hooks for later features (editor, notes) to react to created annotations. */
   onCreated: ((created: Annotation[], opts: { comment: boolean }) => void) | null = null;
   onNoteClick: ((a: Annotation, el: HTMLElement) => void) | null = null;
@@ -60,6 +64,7 @@ export class AnnotationController {
       create: (kind, color, opts) => this.createFromSelection(kind, color, opts),
     });
     new TextTool(view, plugin, (kind, color) => this.createFromSelection(kind, color));
+    this.mover = new AnnotationMover(view, this);
     new AreaTool(
       view,
       (page) => this.pageView(page)?.viewport,
@@ -68,8 +73,9 @@ export class AnnotationController {
     this.editor = new AnnotationEditor(view, plugin, this);
     this.textBoxes = new TextBoxEditor(view, plugin, this);
     this.onNoteClick = (a, el) => {
+      if (this.mover.justDropped()) return;
       const r = el.getBoundingClientRect();
-      this.editor.show(a, { x: r.left + r.width / 2, y: r.bottom });
+      this.openEditor(a, { x: r.left + r.width / 2, y: r.bottom });
     };
     this.onCreated = (created, opts) => {
       const first = created[0];
@@ -78,7 +84,14 @@ export class AnnotationController {
     };
     view.registerDomEvent(view.container, "pointerdown", (e) => {
       this.down = { x: e.clientX, y: e.clientY, editorOpen: this.editor.isOpen() || this.textBoxes.closedBy(e) };
+      // A press anywhere but the selected area lets go of it.
+      const target = e.target as Element | null;
+      if (this.selected && !target?.closest(`[data-ann-id="${this.selected}"], .pp-annot-editor`)) this.select(null);
     });
+    view.registerDomEvent(activeDocument, "keydown", (e) => {
+      if (e.key === "Escape" && this.selected) this.select(null);
+    });
+    view.register(view.tools.onChange((tool) => tool !== "area" && this.select(null)));
     view.registerDomEvent(view.container, "click", (e) => this.onClick(e));
   }
 
@@ -122,32 +135,76 @@ export class AnnotationController {
   }
 
   /** Write an area's PNG if it isn't there: made here, put back by undo, or lost. */
-  async ensureAreaImage(a: Annotation): Promise<void> {
+  ensureAreaImage(a: Annotation): Promise<void> {
+    return this.writeAreaImage(a, false);
+  }
+
+  /**
+   * Render an area's PNG from its current rect and save it: only if it's missing, or (`replace`, after a move or a
+   * resize) over the old one. Writes of one image run one after another, each with the area as it is by then.
+   */
+  private writeAreaImage(a: Annotation, replace: boolean): Promise<void> {
     const key = this.paperKey;
-    const doc = this.doc;
-    const rect = a.rects[0];
-    if (a.kind !== "image" || !key || !doc || !rect || this.areaImage(a)) return;
-    const vault = this.plugin.app.vault;
+    if (a.kind !== "image" || !key) return Promise.resolve();
     const path = imagePath(this.plugin.settings.dataFolder, key, a.id);
-    if (this.writingImages.has(path)) return;
-    this.writingImages.add(path);
+    const job = (this.imageJobs.get(path) ?? Promise.resolve())
+      .then(() => this.saveAreaImage(key, a.id, path, replace))
+      .finally(() => {
+        if (this.imageJobs.get(path) === job) this.imageJobs.delete(path);
+      });
+    this.imageJobs.set(path, job);
+    return job;
+  }
+
+  private async saveAreaImage(key: string, id: string, path: string, replace: boolean): Promise<void> {
+    const vault = this.plugin.app.vault;
+    const a = this.paperKey === key ? this.store?.get(id) : undefined;
+    const doc = this.doc;
+    const rect = a?.rects[0];
+    if (a?.kind !== "image" || !doc || !rect) return;
+    const existing = vault.getAbstractFileByPath(path);
+    if (existing && !replace) return;
     try {
       const png = await renderAreaPng(doc, a.page, rect);
-      const folder = path.slice(0, path.lastIndexOf("/"));
-      if (!vault.getAbstractFileByPath(folder)) await vault.createFolder(folder).catch(() => undefined);
-      if (!vault.getAbstractFileByPath(path)) await vault.createBinary(path, png);
-      // Deleted while it rendered: don't leave the image behind.
-      if (this.store?.get(a.id)?.kind !== "image") await this.trashAreaImage(a);
+      if (this.paperKey !== key) return;
+      const file = vault.getAbstractFileByPath(path);
+      if (file instanceof TFile) await vault.modifyBinary(file, png);
       else {
-        this.editor.imageSaved(a);
+        const folder = path.slice(0, path.lastIndexOf("/"));
+        if (!vault.getAbstractFileByPath(folder)) await vault.createFolder(folder).catch(() => undefined);
+        await vault.createBinary(path, png);
+      }
+      // Deleted while it rendered: don't leave the image behind.
+      const now = this.store?.get(id);
+      if (now?.kind !== "image") await this.trashAreaImage(a);
+      else {
+        this.editor.imageSaved(now);
         this.changed();
       }
     } catch (e) {
       console.error("Paper+: could not save an area's image", e);
       new Notice(S.areaImageFailed);
-    } finally {
-      this.writingImages.delete(path);
     }
+  }
+
+  /** A note or area dragged somewhere else (one undo step); an area's image is taken again from its new place. */
+  moveTo(id: string, rect: PdfRect): void {
+    const after = this.update(id, { rects: [rect] });
+    if (after?.kind === "image") void this.writeAreaImage(after, true);
+  }
+
+  /** Select an area (or none): it gets corner handles and can be dragged. */
+  private select(id: string | null): void {
+    if (this.selected === id) return;
+    const pages = [this.selected, id].map((x) => (x ? this.store?.get(x)?.page : undefined));
+    this.selected = id;
+    for (const page of new Set(pages)) if (page) this.drawPage(page);
+  }
+
+  /** Open an annotation's editor; an area is selected too. */
+  private openEditor(a: Annotation, at: { x: number; y: number }, opts: { focus?: boolean } = {}): void {
+    this.select(a.kind === "image" ? a.id : null);
+    this.editor.show(a, at, opts);
   }
 
   /** An area was deleted (or its making undone): its image goes to the trash. */
@@ -207,14 +264,18 @@ export class AnnotationController {
     }
     const els = Array.from(this.pageView(a.page)?.div?.querySelectorAll<HTMLElement>(`[data-ann-id="${a.id}"]`) ?? []);
     const r = els.at(-1)?.getBoundingClientRect();
-    if (r) this.editor.show(a, { x: r.left + r.width / 2, y: r.bottom }, opts);
+    if (r) this.openEditor(a, { x: r.left + r.width / 2, y: r.bottom }, opts);
   }
 
   private apply(action: StoreAction<Annotation>): void {
     const store = this.store;
     if (!store) return;
     if ("put" in action) {
-      void this.ensureAreaImage(store.put(action.put));
+      const before = store.get(action.put.id);
+      const after = store.put(action.put);
+      // Undoing or redoing a move takes the image again from where the area is now.
+      const moved = !!before && JSON.stringify(before.rects) !== JSON.stringify(after.rects);
+      void this.writeAreaImage(after, moved);
       return;
     }
     const before = store.get(action.remove);
@@ -224,6 +285,7 @@ export class AnnotationController {
 
   /** A plain click on a page: place a note (note tool) or open the annotation under the pointer. */
   private onClick(e: MouseEvent): void {
+    if (this.mover.justDropped()) return;
     const tool = this.view.tools.active;
     if (isDrawTool(tool)) return; // drawing tools own the pointer
     const target = e.target as Element | null;
@@ -250,7 +312,7 @@ export class AnnotationController {
     }
     const hit = hitTest([x, y], onPage);
     if (hit?.kind === "text") this.textBoxes.edit(hit);
-    else if (hit) this.editor.show(hit, { x: e.clientX, y: e.clientY });
+    else if (hit) this.openEditor(hit, { x: e.clientX, y: e.clientY });
   }
 
   private placeNote(page: number, x: number, y: number, e: MouseEvent): void {
@@ -270,7 +332,7 @@ export class AnnotationController {
     });
     this.record([{ before: null, after: note }]);
     this.onCreated?.([note], { comment: false });
-    this.editor.show(note, { x: e.clientX, y: e.clientY }, { focus: true });
+    this.openEditor(note, { x: e.clientX, y: e.clientY }, { focus: true });
   }
 
   /** The paper key: the note's, else from the paper's ids, else from the file name (made unique if taken). */
@@ -418,7 +480,11 @@ export class AnnotationController {
   private drawPageWith(page: number, annotations: Annotation[]): void {
     const pv = this.pageView(page);
     if (!pv?.div || !pv.viewport) return;
-    drawAnnotations(pv.div, pv.viewport, annotations, (a, el) => this.onNoteClick?.(a, el), this.textBoxes.editing(page));
+    drawAnnotations(pv.div, pv.viewport, annotations, {
+      onNote: (a, el) => this.onNoteClick?.(a, el),
+      editing: this.textBoxes.editing(page),
+      selected: this.selected,
+    });
     const flash = this.flash;
     if (flash && Date.now() < flash.until) {
       pv.div.querySelectorAll(`[data-ann-id="${flash.id}"]`).forEach((el) => el.addClass("is-flash"));

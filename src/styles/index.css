@@ -1078,3 +1078,107 @@
   padding-top: 0;
   border-top: none;
 }
+
+/* Dragging notes and areas */
+.pp-annot-note {
+  z-index: 1;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.pp-annot-note.is-dragging {
+  cursor: grabbing;
+  opacity: 0.8;
+}
+
+.pp-area-handle {
+  display: none;
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--pp-c);
+  border-radius: 2px;
+  background-color: var(--background-primary);
+}
+
+.is-mobile .pp-area-handle {
+  width: 18px;
+  height: 18px;
+}
+
+.pp-area-nw {
+  left: -6px;
+  top: -6px;
+  cursor: nwse-resize;
+}
+
+.pp-area-ne {
+  right: -6px;
+  top: -6px;
+  cursor: nesw-resize;
+}
+
+.pp-area-sw {
+  left: -6px;
+  bottom: -6px;
+  cursor: nesw-resize;
+}
+
+.pp-area-se {
+  right: -6px;
+  bottom: -6px;
+  cursor: nwse-resize;
+}
+
+.is-mobile .pp-area-nw,
+.is-mobile .pp-area-sw {
+  left: -10px;
+}
+
+.is-mobile .pp-area-ne,
+.is-mobile .pp-area-se {
+  right: -10px;
+}
+
+.is-mobile .pp-area-nw,
+.is-mobile .pp-area-ne {
+  top: -10px;
+}
+
+.is-mobile .pp-area-sw,
+.is-mobile .pp-area-se {
+  bottom: -10px;
+}
+
+/* A selected area, or every area while Select area is on, can be moved (inside) and resized (corners). */
+.pp-annot-image.is-selected,
+.pp-container.pp-tool-area .pp-annot-image {
+  z-index: 1;
+  pointer-events: auto;
+  cursor: move;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.pp-annot-image.is-selected {
+  touch-action: none;
+  background-color: color-mix(in srgb, var(--pp-c) 8%, transparent);
+}
+
+.pp-annot-image.is-selected .pp-area-handle,
+.pp-container.pp-tool-area .pp-annot-image .pp-area-handle {
+  display: block;
+}
+
+.pp-annot-image.is-dragging {
+  background-color: color-mix(in srgb, var(--pp-c) 14%, transparent);
+}
+
+.pp-container.pp-tool-ink .pp-annot-image,
+.pp-container.pp-tool-highlight .pp-annot-image,
+.pp-container.pp-tool-underline .pp-annot-image {
+  pointer-events: none;
+}

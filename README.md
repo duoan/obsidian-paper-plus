@@ -47,9 +47,9 @@ The toolbar has Zotero's annotation tools, in Zotero's order: **Highlight text**
 
 - **Highlight text** and **Underline text**: with the tool on, drag over text (mouse or Apple Pencil) and it's marked at once, no popup. A selection across two pages makes one annotation per page.
 - Without a tool, select text and a bar appears under it: a highlight/underline switch, the colors, a comment button and copy text. Underlines come in every color.
-- **Add note** places a sticky note where you click or tap, and opens its comment.
+- **Add note** places a sticky note where you click or tap, and opens its comment. Drag a note (mouse, finger or Pencil) to move it.
 - **Add text** writes on the page itself: click or tap to place a text box and type. The text is drawn in the tool's color at one of three sizes. Tap it later to edit it in place; drag its grip to move it; its bar has the colors, the sizes and delete. A box you empty is deleted.
-- **Select area** saves a figure, table or equation as an image: drag a rectangle around it. It's framed in the tool's color, saved as a PNG of that part of the page in its original colors, and shown in the paper note. It takes a comment like any annotation.
+- **Select area** saves a figure, table or equation as an image: drag a rectangle around it. It's framed in the tool's color, saved as a PNG of that part of the page in its original colors, and shown in the paper note. It takes a comment like any annotation. Click an area to select it: drag inside it to move it, or drag a corner to resize it, and its image is taken again from the new place. With **Select area** on, any area can be dragged without selecting it first; start a new area outside the others.
 - **Draw** turns on the last drawing tool; its arrow opens the pen, the highlighter, the eraser, the laser pointer and three widths (see Ink).
 - Each tool remembers its own color. The color button shows the current tool's color and changes it; for **Add text** it has the text sizes too. It's greyed out with no tool, the eraser or the laser.
 - The palette has Zotero's eight colors: yellow, red, green, blue, purple, magenta, orange and gray. You can give each a name (say, yellow = key point, red = question) in settings.
@@ -174,7 +174,6 @@ All of these show up in Obsidian's settings search.
 - No OCR for scanned PDFs.
 - Apple Pencil's double-tap and squeeze aren't available to plugins, so switching to the eraser is done on the toolbar.
 - In an exported PDF, a text box Helvetica can't draw (Chinese, say) has no drawing of its own: the other reader draws it from its text with its own font, and a reader that doesn't do that shows it only as a comment.
-- An area can't be moved or resized after it's made; delete it and draw it again.
 
 ## Development
 
