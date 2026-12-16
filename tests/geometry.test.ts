@@ -104,3 +104,10 @@ test("fractionIn: a point as fractions of a box (the annotation layer, inside th
   expect(fractionIn(box, 110, 70)).toEqual([0.5, 0.5]);
   expect(fractionIn(box, 0, 500)).toEqual([0, 1]);
 });
+
+test("hitTest: a highlight, note or text box inside an area wins over the area, however new the area", () => {
+  const hl = ann("hl", "highlight", [[100, 690, 200, 702]], 1);
+  const area = ann("area", "image", [[50, 600, 300, 750]], 2);
+  expect(hitTest([150, 695], [hl, area])?.id).toBe("hl");
+  expect(hitTest([60, 610], [hl, area])?.id).toBe("area");
+});
