@@ -31,7 +31,6 @@ import { getPdfjs, type PdfjsBundle } from "./reader/pdfjs";
 import { DataFolderHider, folderToHide } from "./store/fileListHiding";
 import { installOpenRedirect, openWithDefaultViewer } from "./reader/redirect";
 import { mergeSettings, type PageColor, type PaperPlusSettings } from "./settings";
-import { registerPageColorIcons } from "./theme/pageColorMenu";
 import { PaperPlusSettingTab } from "./settingsTab";
 import { getDeviceId, platformLabel } from "./store/device";
 import { S } from "./strings";
@@ -58,7 +57,6 @@ export default class PaperPlusPlugin extends Plugin {
     this.settings = mergeSettings(await this.loadData());
     this.deviceId = getDeviceId(this.app, platformLabel(Platform));
     this.addSettingTab(new PaperPlusSettingTab(this.app, this));
-    registerPageColorIcons();
     this.dataHider = new DataFolderHider(this, () => folderToHide(this.settings));
     if (process.env.NODE_ENV !== "production") this.debugGetPdfjs = getPdfjs;
 
@@ -461,6 +459,13 @@ export default class PaperPlusPlugin extends Plugin {
   }
 
   /** Re-render open papers after a colour setting changes. */
+  /** A palette color or name changed: open toolbars show it. */
+  paletteChanged(): void {
+    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
+      if (leaf.view instanceof PaperView) leaf.view.toolbar.updateTool();
+    }
+  }
+
   refreshPageColors(): void {
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
       if (leaf.view instanceof PaperView) leaf.view.dark.refresh();

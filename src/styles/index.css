@@ -433,28 +433,33 @@
   mix-blend-mode: screen;
 }
 
-/* Ink tools */
-.pp-inkbar {
-  display: none;
-  align-items: center;
-  gap: var(--size-2-1);
-  padding: var(--size-2-2) var(--size-4-2);
-  border-top: 1px solid var(--background-modifier-border);
+/* Tools: the Draw button's menu chevron sits close to it; the color button shows the active tool's color. */
+.pp-toolbar-button.pp-toolbar-chevron {
+  padding-left: 0;
+  padding-right: 0;
+  margin-left: calc(-1 * var(--size-2-1));
 }
 
-.pp-inkbar.is-open {
-  display: flex;
+.pp-toolbar-chevron .svg-icon {
+  width: 12px;
+  height: 12px;
 }
 
-.pp-ink-width-dot {
-  width: var(--pp-dot);
-  height: var(--pp-dot);
+.pp-color-dot {
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
-  background-color: currentColor;
+  background-color: var(--pp-c);
+  border: 1px solid var(--background-modifier-border);
 }
 
-.pp-ink-width.is-active {
-  color: var(--interactive-accent);
+.pp-color-button:disabled .pp-color-dot {
+  background-color: transparent;
+  border: 1.5px dashed var(--text-muted);
+}
+
+.is-mobile .pp-zoom-step {
+  display: none;
 }
 
 .pp-toolbar-button.is-active {
@@ -594,4 +599,79 @@
   margin: 0 0 0 -7px;
   border-bottom-width: 0;
   border-top-color: var(--background-modifier-border-hover);
+}
+
+/* Paper+'s own menus (page color, tool color, drawing tools): the same on Mac and iPad. */
+.pp-popover {
+  position: absolute;
+  z-index: var(--layer-menu);
+  left: var(--pp-pop-left, 0);
+  top: var(--pp-pop-top, 0);
+  min-width: 190px;
+  max-height: calc(100% - 16px);
+  overflow-y: auto;
+  padding: var(--size-2-2);
+  background-color: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  box-shadow: var(--shadow-s);
+}
+
+.pp-popover-item {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+  width: 100%;
+  height: auto;
+  padding: var(--size-2-3) var(--size-4-2);
+  background-color: transparent;
+  box-shadow: none;
+  border-radius: var(--radius-s);
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  text-align: start;
+  justify-content: flex-start;
+}
+
+.is-mobile .pp-popover-item {
+  padding: var(--size-4-2) var(--size-4-3);
+  font-size: var(--font-ui-medium);
+}
+
+.pp-popover-item:hover {
+  background-color: var(--background-modifier-hover);
+}
+
+.pp-popover-swatch {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background-color: var(--pp-c);
+  border: 1px solid var(--background-modifier-border);
+}
+
+.pp-popover-icon,
+.pp-popover-check {
+  flex: 0 0 auto;
+  display: flex;
+  width: 16px;
+  height: 16px;
+  color: var(--icon-color);
+}
+
+.pp-popover-icon .svg-icon,
+.pp-popover-check .svg-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.pp-popover-label {
+  flex: 1 1 auto;
+}
+
+.pp-popover-sep {
+  height: 1px;
+  margin: var(--size-2-2) 0;
+  background-color: var(--background-modifier-border);
 }

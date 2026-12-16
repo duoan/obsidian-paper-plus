@@ -1,24 +1,27 @@
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import type { ActiveTool } from "../ink/input";
-import type { InkTool } from "../ink/model";
+import { colorLabel } from "../annotations/colors";
+import type { AnnotationTool } from "../settings";
 import { S } from "../strings";
 import { flattenOutline } from "./outline";
 import type { PaperView } from "./PaperView";
 import { setToolIcon } from "./icons";
 import { pageColorName, showPageColorMenu } from "../theme/pageColorMenu";
+import { DRAW_ICONS, drawToolName, showColorMenu, showDrawMenu } from "./toolMenus";
+import { isDrawTool, toolColor } from "./tools";
 
 interface FindMatchesCount {
   current: number;
   total: number;
 }
 
-/** Reader toolbar: history, page number, zoom, search, outline, dark pages, ink. */
+/** Reader toolbar: history, page number, zoom, search, sidebar, page color, then Zotero's tools and a color. */
 export class Toolbar {
   readonly el: HTMLDivElement;
   readonly darkButton: HTMLButtonElement;
-  readonly noteButton: HTMLButtonElement;
-  readonly inkButtons: Record<ActiveTool, HTMLButtonElement>;
-  private readonly inkBar: HTMLDivElement;
+  readonly toolButtons: Record<AnnotationTool, HTMLButtonElement>;
+  readonly drawButton: HTMLButtonElement;
+  readonly colorButton: HTMLButtonElement;
+  private readonly colorDot: HTMLDivElement;
 
   private readonly backButton: HTMLButtonElement;
   private readonly forwardButton: HTMLButtonElement;
@@ -58,8 +61,9 @@ export class Toolbar {
     });
 
     const zoom = this.el.createDiv({ cls: "pp-toolbar-group" });
-    this.button(zoom, "zoom-out", S.toolbarZoomOut, () => view.pdfViewer.decreaseScale());
-    this.button(zoom, "zoom-in", S.toolbarZoomIn, () => view.pdfViewer.increaseScale());
+    // On touch screens pinching zooms; the step buttons would only crowd the toolbar.
+    this.button(zoom, "zoom-out", S.toolbarZoomOut, () => view.pdfViewer.decreaseScale()).addClass("pp-zoom-step");
+    this.button(zoom, "zoom-in", S.toolbarZoomIn, () => view.pdfViewer.increaseScale()).addClass("pp-zoom-step");
     this.button(zoom, "move-horizontal", S.toolbarFitWidth, () => {
       view.pdfViewer.currentScaleValue = "page-width";
     });
@@ -68,17 +72,25 @@ export class Toolbar {
     this.button(tools, "search", S.toolbarSearch, () => this.toggleSearch());
     this.button(tools, "list", S.toolbarOutline, () => this.toggleOutline());
     this.darkButton = this.button(tools, "contrast", S.toolbarPageColor(pageColorName(view.plugin.settings.pageColor)), () => showPageColorMenu(view, this.darkButton));
-    this.noteButton = this.button(tools, "sticky-note", S.toolbarNote, () => view.annotations?.setNoteTool(!view.annotations.noteTool));
 
-    const ink = this.el.createDiv({ cls: "pp-toolbar-group" });
-    const inkButton = (tool: ActiveTool, icon: string, label: string) => this.button(ink, icon, label, () => view.inkTools?.toggle(tool));
-    this.inkButtons = {
-      pen: inkButton("pen", "pen-line", S.toolbarPen),
-      highlighter: inkButton("highlighter", "highlighter", S.toolbarHighlighter),
-      eraser: inkButton("eraser", "eraser", S.toolbarEraser),
-      laser: inkButton("laser", "pp-laser-pointer", S.toolbarLaser),
+    // Zotero's tools, in Zotero's order, then the active tool's color.
+    const annotate = this.el.createDiv({ cls: "pp-toolbar-group" });
+    const toolButton = (tool: AnnotationTool, icon: string, label: string) => this.button(annotate, icon, label, () => view.tools.toggle(tool));
+    this.toolButtons = {
+      highlight: toolButton("highlight", "highlighter", S.toolbarHighlightText),
+      underline: toolButton("underline", "underline", S.toolbarUnderlineText),
+      note: toolButton("note", "sticky-note", S.toolbarNote),
+      text: toolButton("text", "type", S.toolbarText),
+      area: toolButton("area", "square-dashed", S.toolbarArea),
     };
-    this.inkBar = parent.createDiv({ cls: "pp-inkbar" });
+    this.drawButton = this.button(annotate, DRAW_ICONS[view.plugin.settings.drawTool], "", () =>
+      view.tools.set(isDrawTool(view.tools.active) ? null : view.plugin.settings.drawTool),
+    );
+    this.button(annotate, "chevron-down", S.toolbarDrawMenu, () => showDrawMenu(view, this.drawButton)).addClass("pp-toolbar-chevron");
+    this.colorButton = annotate.createEl("button", { cls: "clickable-icon pp-toolbar-button pp-color-button" });
+    this.colorDot = this.colorButton.createDiv({ cls: "pp-color-dot" });
+    this.colorButton.addEventListener("click", () => showColorMenu(view, this.colorButton));
+    view.tools.onChange(() => this.updateTool());
 
     this.searchBar = parent.createDiv({ cls: "pp-searchbar" });
     this.searchInput = this.searchBar.createEl("input", { type: "search", attr: { "aria-label": S.toolbarSearch, placeholder: S.toolbarSearchPlaceholder } });
@@ -100,6 +112,7 @@ export class Toolbar {
       if (matchesCount) this.showCount(matchesCount);
     });
     this.refresh();
+    this.updateTool();
   }
 
   /** Called when a document finishes loading (or is closed, with null). */
@@ -119,40 +132,18 @@ export class Toolbar {
     this.darkButton.toggleClass("is-active", original);
   }
 
-  updateNoteTool(active: boolean): void {
-    this.noteButton.toggleClass("is-active", active);
-  }
-
-  /** Highlight the active ink tool; show colors and widths for the pen and highlighter. */
-  updateInkTool(tool: ActiveTool | null): void {
-    for (const [name, button] of Object.entries(this.inkButtons)) button.toggleClass("is-active", name === tool);
-    this.renderInkBar(tool === "pen" || tool === "highlighter" ? tool : null);
-  }
-
-  private renderInkBar(tool: InkTool | null): void {
-    this.inkBar.empty();
-    this.inkBar.toggleClass("is-open", tool !== null);
-    if (!tool) return;
-    const plugin = this.view.plugin;
-    const choice = plugin.settings.ink[tool];
-    const choose = (patch: Partial<typeof choice>) => {
-      plugin.settings.ink[tool] = { ...choice, ...patch };
-      void plugin.saveSettings();
-      this.renderInkBar(tool);
-    };
-    plugin.settings.palette.forEach((c, i) => {
-      const swatch = this.inkBar.createEl("button", { cls: "pp-bar-button pp-swatch", attr: { "aria-label": c.name || c.color } });
-      swatch.setCssProps({ "--pp-c": c.color });
-      swatch.toggleClass("is-active", i === choice.color);
-      swatch.addEventListener("click", () => choose({ color: i }));
-    });
-    this.inkBar.createDiv({ cls: "pp-editor-sep" });
-    [S.inkThin, S.inkMedium, S.inkThick].forEach((label, i) => {
-      const b = this.inkBar.createEl("button", { cls: "pp-bar-button pp-ink-width", attr: { "aria-label": label } });
-      b.createDiv({ cls: "pp-ink-width-dot" }).setCssProps({ "--pp-dot": `${4 + i * 4}px` });
-      b.toggleClass("is-active", i === choice.width);
-      b.addEventListener("click", () => choose({ width: i }));
-    });
+  /** Show the active tool, the Draw button's tool, and the color the color button would change. */
+  updateTool(): void {
+    const settings = this.view.plugin.settings;
+    const active = this.view.tools.active;
+    for (const [tool, button] of Object.entries(this.toolButtons)) button.toggleClass("is-active", tool === active);
+    setToolIcon(this.drawButton, DRAW_ICONS[settings.drawTool]);
+    this.drawButton.setAttribute("aria-label", S.toolbarDraw(drawToolName(settings.drawTool)));
+    this.drawButton.toggleClass("is-active", isDrawTool(active));
+    const color = toolColor(settings, active);
+    this.colorButton.disabled = color === null;
+    this.colorDot.setCssProps({ "--pp-c": color ?? "transparent" });
+    this.colorButton.setAttribute("aria-label", color ? S.toolbarColor(colorLabel(color, settings.palette)) : S.toolbarColorNone);
   }
 
   /** Sync button states with the navigation history. */

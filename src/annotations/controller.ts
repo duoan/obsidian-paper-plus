@@ -4,6 +4,7 @@ import type PaperPlusPlugin from "../main";
 import { ensurePaperNote, findNoteForPdf, findPaperNote, notePdfPath } from "../library/paperNote";
 import { identifyDocument } from "../reader/identify";
 import type { PaperView } from "../reader/PaperView";
+import { isDrawTool, toolColor } from "../reader/tools";
 import { newId } from "../store/log";
 import { fallbackKey, paperKeyFor } from "../store/paperKey";
 import type { RecordStore } from "../store/recordStore";
@@ -28,10 +29,9 @@ export class AnnotationController {
   readonly editor: AnnotationEditor;
   /** Applies undo/redo steps from the view's edit history to this paper's annotations. */
   private readonly undoTarget: UndoTarget = { apply: (action) => this.apply(action as StoreAction<Annotation>) };
-  /** When on, the next click on a page places a sticky note. */
-  noteTool = false;
   private token = 0;
-  private down: { x: number; y: number } | null = null;
+  /** Where the pointer went down, and whether an editor was open then (a click that closes it places nothing). */
+  private down: { x: number; y: number; editorOpen: boolean } | null = null;
   private doc: PDFDocumentProxy | null = null;
   private pendingFocus: string | null = null;
   private flash: { id: string; until: number } | null = null;
@@ -64,12 +64,9 @@ export class AnnotationController {
       void this.ensureNote();
     };
     view.registerDomEvent(view.container, "pointerdown", (e) => {
-      this.down = { x: e.clientX, y: e.clientY };
+      this.down = { x: e.clientX, y: e.clientY, editorOpen: this.editor.isOpen() };
     });
     view.registerDomEvent(view.container, "click", (e) => this.onClick(e));
-    view.registerDomEvent(activeDocument, "keydown", (e) => {
-      if (e.key === "Escape" && this.noteTool) this.setNoteTool(false);
-    });
   }
 
   get(id: string): Annotation | undefined {
@@ -109,13 +106,6 @@ export class AnnotationController {
     return this.plugin.app.fileManager.generateMarkdownLink(file, "", `#page=${a.page}&ann=${a.id}`, `p.${a.page}`);
   }
 
-  setNoteTool(on: boolean): void {
-    if (on && this.view.inkTools?.tool) this.view.inkTools.setTool(null);
-    this.noteTool = on;
-    this.view.container.toggleClass("pp-tool-note", on);
-    this.view.toolbar.updateNoteTool(on);
-  }
-
   /** Open the editor under an annotation's last rect. */
   showEditorFor(a: Annotation, opts: { focus?: boolean } = {}): void {
     const els = Array.from(this.pageView(a.page)?.div?.querySelectorAll<HTMLElement>(`[data-ann-id="${a.id}"]`) ?? []);
@@ -131,7 +121,8 @@ export class AnnotationController {
 
   /** A plain click on a page: place a note (note tool) or open the annotation under the pointer. */
   private onClick(e: MouseEvent): void {
-    if (this.view.inkTools?.tool) return; // ink tools own the pointer
+    const tool = this.view.tools.active;
+    if (isDrawTool(tool)) return; // drawing tools own the pointer
     const target = e.target as Element | null;
     if (!target || target.closest("a, .pp-annot-note, .pp-selection-bar, .pp-annot-editor")) return;
     if (this.down && Math.hypot(e.clientX - this.down.x, e.clientY - this.down.y) > 4) return;
@@ -142,8 +133,8 @@ export class AnnotationController {
     const box = annotationLayer(pv.div).getBoundingClientRect();
     if (box.width <= 0 || box.height <= 0) return;
     const [x, y] = pdfPointFromFraction((e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height, pv.viewport);
-    if (this.noteTool) {
-      this.placeNote(page, x, y, e);
+    if (tool === "note") {
+      if (!this.down?.editorOpen) this.placeNote(page, x, y, e);
       return;
     }
     const hit = hitTest(
@@ -164,12 +155,11 @@ export class AnnotationController {
       kind: "note",
       page,
       rects: [[round(x - size), round(y - size), round(x + size), round(y + size)]],
-      color: this.plugin.settings.palette[0]?.color ?? "#ffd400",
+      color: toolColor(this.plugin.settings, "note") ?? "#ffd400",
       created: Date.now(),
       author: this.plugin.deviceId,
     });
     this.record([{ before: null, after: note }]);
-    this.setNoteTool(false);
     this.onCreated?.([note], { comment: false });
     this.editor.show(note, { x: e.clientX, y: e.clientY }, { focus: true });
   }
@@ -252,7 +242,6 @@ export class AnnotationController {
     this.unsubscribe = null;
     this.selectionBar.hide();
     this.editor.hide();
-    if (this.noteTool) this.setNoteTool(false);
     const key = this.paperKey;
     this.store = null;
     this.paperKey = null;

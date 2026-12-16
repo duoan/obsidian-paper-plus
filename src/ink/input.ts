@@ -1,12 +1,14 @@
 import { pdfPointFromFraction, type Viewport } from "../annotations/geometry";
 import type PaperPlusPlugin from "../main";
 import type { PaperView } from "../reader/PaperView";
+import { isDrawTool } from "../reader/tools";
+import type { DrawTool } from "../settings";
 import { newId } from "../store/log";
 import { clampToBox, simplifyPoints, strokeHit, strokeOutlinePath, svgTransform } from "./geometry";
 import { Laser } from "./laser";
 import type { InkTool, Stroke } from "./model";
 
-export type ActiveTool = InkTool | "eraser" | "laser";
+export type ActiveTool = DrawTool;
 
 /** Width presets in PDF points (thin, medium, thick). */
 export const WIDTH_PRESETS: Record<InkTool, number[]> = { pen: [1, 1.5, 2.5], highlighter: [6, 10, 16] };
@@ -65,9 +67,8 @@ interface Gesture {
   frame: number;
 }
 
-/** The active ink tool and the pointer input that draws, erases or points with it. */
+/** The pointer input that draws, erases or points with the active drawing tool. */
 export class InkTools {
-  tool: ActiveTool | null = null;
   private gesture: Gesture | null = null;
   /** The pointer drawing the laser trail (anywhere over the reader, not only on pages). */
   private laserPointer: number | null = null;
@@ -92,30 +93,19 @@ export class InkTools {
     };
     view.registerDomEvent(c, "touchstart", holdPan, { passive: false });
     view.registerDomEvent(c, "touchmove", holdPan, { passive: false });
-    view.registerDomEvent(activeDocument, "keydown", (e) => {
-      if (e.key === "Escape" && this.tool) this.setTool(null);
-    });
+    // Switching tools drops a stroke or trail in progress.
+    view.register(view.tools.onChange(() => this.cancel()));
+  }
+
+  /** The active tool when it's a drawing tool. */
+  get tool(): ActiveTool | null {
+    const tool = this.view.tools.active;
+    return isDrawTool(tool) ? tool : null;
   }
 
   /** A stroke, an erase or the laser is in progress. */
   get busy(): boolean {
     return this.gesture !== null || this.laserPointer !== null;
-  }
-
-  setTool(tool: ActiveTool | null): void {
-    this.cancel();
-    this.tool = tool;
-    const c = this.view.container;
-    c.toggleClass("pp-tool-ink", tool !== null);
-    c.toggleClass("pp-tool-eraser", tool === "eraser");
-    c.toggleClass("pp-tool-laser", tool === "laser");
-    if (tool && this.view.annotations?.noteTool) this.view.annotations.setNoteTool(false);
-    this.view.toolbar.updateInkTool(tool);
-  }
-
-  /** Toolbar: pick a tool, or turn it off when it's already on. */
-  toggle(tool: ActiveTool): void {
-    this.setTool(this.tool === tool ? null : tool);
   }
 
   /** Color and width for a drawing tool, from the remembered choices. */

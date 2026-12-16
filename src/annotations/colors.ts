@@ -18,3 +18,12 @@ export function colorName(hex: string, palette: readonly PaletteColor[]): string
   if (label) return label.replace(/[|\]\n]/g, " ");
   return WORDS[lower] ?? lower.replace(/^#/, "");
 }
+
+/** What menus and labels call a color: the user's name as typed, else the color word capitalized, else the hex. */
+export function colorLabel(hex: string, palette: readonly PaletteColor[]): string {
+  const lower = hex.toLowerCase();
+  const label = palette.find((c) => c.color === lower)?.name.trim();
+  if (label) return label;
+  const word = WORDS[lower];
+  return word ? word.charAt(0).toUpperCase() + word.slice(1) : lower;
+}

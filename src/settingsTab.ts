@@ -64,6 +64,7 @@ export class PaperPlusSettingTab extends PluginSettingTab {
     Object.assign(this.plugin.settings, withSetting(this.plugin.settings, key, value));
     await this.plugin.saveSettings();
     if (key === "pageColor") this.plugin.refreshPageColors();
+    if (key.startsWith("palette.")) this.plugin.paletteChanged();
     if (key === "s2ApiKeySecret") this.plugin.resetCitations();
   }
 

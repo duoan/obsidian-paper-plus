@@ -21,6 +21,8 @@ import { InkTools } from "../ink/input";
 import { midpoint, pinchPair, pinchScale, type TouchPair } from "./pinch";
 import { isAnnotatedCopy } from "../export/name";
 import { PageInit } from "./pageInit";
+import { isDrawTool, ToolState, type ReaderTool } from "./tools";
+import { ANNOTATION_TOOLS } from "../settings";
 
 export { VIEW_TYPE };
 
@@ -40,6 +42,8 @@ export class PaperView extends FileView {
   readonly history = new NavigationHistory();
   /** Undo/redo of annotation and ink edits for the open paper (session only). */
   readonly edits = new EditHistory();
+  /** The active tool (Zotero's tools and the drawing tools): one at a time, or none. */
+  readonly tools = new ToolState();
   readonly toolbar: Toolbar;
   readonly dark: DarkRenderer;
   /** Created in onload, so a view that is never loaded leaves no document listeners behind. */
@@ -102,6 +106,7 @@ export class PaperView extends FileView {
     // Saved with the layout (getState), so a restart or tab history returns to the same page.
     this.eventBus.on("pagechanging", () => this.app.workspace.requestSaveLayout());
     this.toolbar = new Toolbar(this, toolbarHost, body, outlineEl);
+    this.tools.onChange((tool) => this.showTool(tool));
     this.dark = attachDarkRenderer(this, plugin);
     this.toolbar.updateDarkButton();
     this.scope = new Scope(this.app.scope);
@@ -111,6 +116,15 @@ export class PaperView extends FileView {
       this.toolbar.openSearch();
       return false;
     });
+  }
+
+  /** Container classes the tools' styles and pointer handling go by. */
+  private showTool(tool: ReaderTool | null): void {
+    const c = this.container;
+    c.toggleClass("pp-tool-ink", isDrawTool(tool));
+    c.toggleClass("pp-tool-eraser", tool === "eraser");
+    c.toggleClass("pp-tool-laser", tool === "laser");
+    for (const t of ANNOTATION_TOOLS) c.toggleClass(`pp-tool-${t}`, tool === t);
   }
 
   /** Mod+Z / Mod+Shift+Z: annotation undo/redo, except while typing in a field. */
@@ -196,6 +210,9 @@ export class PaperView extends FileView {
       { passive: false },
     );
     this.registerPinch();
+    this.registerDomEvent(activeDocument, "keydown", (e) => {
+      if (e.key === "Escape" && this.tools.active) this.tools.set(null);
+    });
     this.citations = new CitationController(this, this.plugin);
     this.citations.reset(this.pdfDocument);
     this.annotations = new AnnotationController(this, this.plugin);
@@ -287,6 +304,7 @@ export class PaperView extends FileView {
     this.linkService.setDocument(null, null);
     this.pdfDocument = null;
     this.citations?.reset(null);
+    this.tools.set(null);
     await Promise.all([this.annotations?.close(), this.ink?.close()]);
     this.history.clear();
     this.edits.clear();

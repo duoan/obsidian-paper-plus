@@ -11,6 +11,10 @@ const ICONS: Record<string, Shape[]> = {
     ["path", { d: "M10.9 13.1 7.3 16.7" }],
     ["circle", { cx: "5.5", cy: "18.5", r: "2.5" }],
   ],
+  // Line widths, thin to thick, for the pen and highlighter.
+  "pp-width-thin": [["path", { d: "M4 12h16", "stroke-width": "1.5" }]],
+  "pp-width-medium": [["path", { d: "M4 12h16", "stroke-width": "3" }]],
+  "pp-width-thick": [["path", { d: "M4 12h16", "stroke-width": "5" }]],
 };
 
 /** Like Obsidian's setIcon, also knowing Paper+'s own icons (ids starting "pp-"). */

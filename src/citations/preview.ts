@@ -141,7 +141,7 @@ export class LinkPreview {
   }
 
   private onDown(e: PointerEvent): void {
-    const link = this.plugin.settings.linkPreview && pressPreviews(e.pointerType, this.view.inkTools?.tool != null) ? linkFrom(e.target) : null;
+    const link = this.plugin.settings.linkPreview && pressPreviews(e.pointerType, this.view.tools.active !== null) ? linkFrom(e.target) : null;
     if (link) this.press.down(e.pointerId, e.clientX, e.clientY, link);
     else this.press.cancel();
   }
