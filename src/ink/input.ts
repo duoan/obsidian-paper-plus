@@ -4,7 +4,7 @@ import type { PaperView } from "../reader/PaperView";
 import { isDrawTool, pencilPans } from "../reader/tools";
 import type { DrawTool } from "../settings";
 import { newId } from "../store/log";
-import { clampToBox, simplifyPoints, strokeHit, strokeOutlinePath, svgTransform } from "./geometry";
+import { clampToBox, simplifyPoints, strokeHitAlong, strokeOutlinePath, svgTransform } from "./geometry";
 import { Laser } from "./laser";
 import type { InkTool, Stroke } from "./model";
 
@@ -64,6 +64,8 @@ interface Gesture {
   live: SVGSVGElement | null;
   livePath: SVGPathElement | null;
   erased: Set<string>;
+  /** The eraser's previous sample: everything between it and the next one is erased. */
+  lastErase: [number, number] | null;
   frame: number;
 }
 
@@ -139,7 +141,7 @@ export class InkTools {
     e.stopPropagation();
     this.capture(e.pointerId);
     const box = (pv.div.querySelector(":scope > .canvasWrapper") ?? pv.div).getBoundingClientRect();
-    this.gesture = { pointerId: e.pointerId, tool, page, pv: pv as Required<PageViewLike>, box, points: [], live: null, livePath: null, erased: new Set(), frame: 0 };
+    this.gesture = { pointerId: e.pointerId, tool, page, pv: pv as Required<PageViewLike>, box, points: [], live: null, livePath: null, erased: new Set(), lastErase: null, frame: 0 };
     this.handle(e);
   }
 
@@ -230,8 +232,11 @@ export class InkTools {
   private eraseAt(g: Gesture, point: [number, number, number]): void {
     const vp1 = g.pv.viewport.clone({ scale: 1 });
     const radius = (ERASER_PX * vp1.width) / g.box.width;
+    const to: [number, number] = [point[0], point[1]];
+    const from = g.lastErase ?? to;
+    g.lastErase = to;
     for (const s of this.view.ink?.all() ?? []) {
-      if (s.page !== g.page || g.erased.has(s.id) || !strokeHit(s, [point[0], point[1]], radius)) continue;
+      if (s.page !== g.page || g.erased.has(s.id) || !strokeHitAlong(s, from, to, radius)) continue;
       g.erased.add(s.id);
       g.pv.div.querySelector(`[data-ink-id="${s.id}"]`)?.addClass("is-erasing");
     }

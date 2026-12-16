@@ -112,6 +112,31 @@ export function strokeHit(stroke: Stroke, point: [number, number], radius: numbe
   return false;
 }
 
+/** Whether segments ab and cd cross (touching counts). */
+function crosses(a: readonly number[], b: readonly number[], c: readonly number[], d: readonly number[]): boolean {
+  const side = (p: readonly number[], q: readonly number[], r: readonly number[]): number =>
+    Math.sign(((q[0] ?? 0) - (p[0] ?? 0)) * ((r[1] ?? 0) - (p[1] ?? 0)) - ((q[1] ?? 0) - (p[1] ?? 0)) * ((r[0] ?? 0) - (p[0] ?? 0)));
+  return side(a, b, c) * side(a, b, d) <= 0 && side(c, d, a) * side(c, d, b) <= 0;
+}
+
+/** Distance between segments ab and cd. */
+function segmentGap(a: readonly number[], b: readonly number[], c: readonly number[], d: readonly number[]): number {
+  if (crosses(a, b, c, d)) return 0;
+  return Math.min(nearest(a, c, d).d, nearest(b, c, d).d, nearest(c, a, b).d, nearest(d, a, b).d);
+}
+
+/**
+ * Whether an eraser moving from `from` to `to` (PDF units) passes within `radius` of the stroke plus half its width.
+ * A fast swipe samples points far apart; the whole path between them erases, not just the samples.
+ */
+export function strokeHitAlong(stroke: Stroke, from: [number, number], to: [number, number], radius: number): boolean {
+  const reach = radius + stroke.width / 2;
+  const pts = stroke.points;
+  if (pts.length === 1) return nearest(pts[0]!, from, to).d <= reach;
+  for (let i = 1; i < pts.length; i++) if (segmentGap(from, to, pts[i - 1]!, pts[i]!) <= reach) return true;
+  return false;
+}
+
 const r6 = (v: number): string => String(Math.round(v * 1e6) / 1e6);
 
 /** SVG `transform` mapping PDF user space to the viewport (same matrix convention as pdf.js). */

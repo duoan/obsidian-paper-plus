@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { clampToBox, laserAlpha, simplifyPoints, strokeHit, strokeOutlinePath, svgTransform } from "../src/ink/geometry";
+import { clampToBox, laserAlpha, simplifyPoints, strokeHit, strokeHitAlong, strokeOutlinePath, svgTransform } from "../src/ink/geometry";
 import type { Stroke } from "../src/ink/model";
 
 type P = [number, number, number];
@@ -101,4 +101,13 @@ test("the saved (simplified) stroke reaches the same corners and ends as the liv
   }
   expect(bbox(strokeOutlinePath(pen(simplifyPoints(v))))[3]).toBeGreaterThan(9.5); // the V's tip is at y = 10
   expect(bbox(strokeOutlinePath(pen(simplifyPoints(shaft))))[2]).toBeGreaterThan(49.5); // the shaft ends at x = 50
+});
+
+test("strokeHitAlong: a fast eraser swipe whose samples land on both sides of a stroke still erases it", () => {
+  const s = stroke([[50, 0, 0.5], [50, 100, 0.5]], { width: 2 });
+  expect(strokeHit(s, [0, 50], 2) || strokeHit(s, [100, 50], 2)).toBe(false); // neither sample touches it
+  expect(strokeHitAlong(s, [0, 50], [100, 50], 2)).toBe(true);
+  expect(strokeHitAlong(s, [0, 150], [100, 150], 2)).toBe(false); // passes below its end
+  expect(strokeHitAlong(s, [0, 103], [100, 103], 2)).toBe(true); // within reach of its end
+  expect(strokeHitAlong(s, [52, 50], [52, 50], 2)).toBe(true); // a single sample, as strokeHit
 });
