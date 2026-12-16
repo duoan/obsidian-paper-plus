@@ -40,7 +40,8 @@ used in Obsidian notes.
 
 ## Non-goals
 
-- Editing the image of an area after it's made (resize/move); delete and redraw instead.
+- Editing an area's image itself (cropping, drawing on it). Moving and resizing the area were added after the first
+  round of feedback; the image is cut again from the PDF.
 - Tags on annotations, multi-select in the list, rotating text boxes (Zotero has these; later if wanted).
 - Finger drawing: fingers scroll and zoom, as before. Taps (note, text) work with fingers.
 
@@ -49,8 +50,9 @@ used in Obsidian notes.
 - Annotations from 1.1.0 change or get lost. Older records stay valid; new kinds are skipped by older Paper+
   versions, which only ever write their own records.
 - Visible clutter in the vault: area images live in the hidden data folder (`<dataFolder>/<paperKey>/images/`).
-- Breaking the iCloud rule that a device only writes its own files: an area image is written only by the device
-  that creates it (or puts it back with undo).
+- Breaking the iCloud rule that a device only writes its own files, for anything that can't be made again. Area
+  images are the one exception: the device that makes, moves or resizes an area writes its image, which is always
+  cut again from the PDF, so a sync conflict costs at most a conflict copy of a derivable image.
 
 ## Constraints
 

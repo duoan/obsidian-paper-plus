@@ -134,7 +134,7 @@ Annotations and ink are stored so that iCloud (or any sync that copies whole fil
 - Each device writes only its own files, `Papers/_data/<paper>/annotations.<device>.md` and `ink.<device>.md`, so two devices never write the same file.
 - Every annotation and stroke carries a timestamp. Paper+ reads all the devices' files for a paper, plus any conflict copies such as `annotations.ipad-7c21 2.md`, and keeps the newest version of each annotation. Deleting an annotation or erasing a stroke writes a deletion marker, so a deletion on one device wins over an older copy on another, including erasing a stroke drawn on the other device.
 - When sync brings in another device's file, the open PDF and the paper note update on their own.
-- An area's image is saved in `Papers/_data/<paper>/images/`, written only by the device that made the area.
+- An area's image is saved in `Papers/_data/<paper>/images/`. It's written by the device that made the area, and again by a device that moves or resizes it. The image can always be made again from the PDF, so if two devices change the same area before syncing, the worst case is a conflict copy of the image, never a lost annotation.
 
 The data files are ordinary markdown. Each annotation is a callout with the quoted text (a text box's text, an area's image), your comment and a link back to the PDF, so they stay readable and searchable without the plugin. Ink files hold one line of JSON per stroke in a `pp-ink` code block; the strokes themselves need Paper+ to be seen.
 
