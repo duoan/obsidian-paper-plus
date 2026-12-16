@@ -99,14 +99,14 @@ export function mergeLineRects(rects: BoxLike[]): BoxLike[] {
   return lines.sort((a, b) => a.top - b.top || a.left - b.left);
 }
 
-/** The annotation under a PDF-space point (with a little tolerance): anything over an area before the area, then the newest. */
+/** The annotation under a PDF-space point (with a little tolerance): the one drawn on top (notes and text boxes, then highlights and underlines, then areas), then the newest. */
 export function hitTest(point: [number, number], annotations: Annotation[], tolerance = 2): Annotation | null {
   const [x, y] = point;
   let best: Annotation | null = null;
   for (const a of annotations) {
     const hit = a.rects.some((r) => x >= r[0] - tolerance && x <= r[2] + tolerance && y >= r[1] - tolerance && y <= r[3] + tolerance);
-    // An area frames a whole figure: what's inside it (highlights, notes, text) is hit first, then the newest.
-    const rank = (x: Annotation): number => (x.kind === "image" ? 0 : 1);
+    // As they're drawn, top first: notes and text boxes over highlights and underlines, over areas; then the newest.
+    const rank = (x: Annotation): number => (x.kind === "image" ? 0 : x.kind === "note" || x.kind === "text" ? 2 : 1);
     if (hit && (!best || rank(a) > rank(best) || (rank(a) === rank(best) && a.created > best.created))) best = a;
   }
   return best;

@@ -111,3 +111,10 @@ test("hitTest: a highlight, note or text box inside an area wins over the area, 
   expect(hitTest([150, 695], [hl, area])?.id).toBe("hl");
   expect(hitTest([60, 610], [hl, area])?.id).toBe("area");
 });
+
+test("hitTest: a text box or note drawn over a newer highlight is what a tap on it opens", () => {
+  const box = ann("box", "text", [[100, 690, 300, 706]], 1);
+  const hl = ann("hl", "highlight", [[90, 688, 200, 702]], 2);
+  expect(hitTest([150, 695], [box, hl])?.id).toBe("box");
+  expect(hitTest([95, 689], [box, hl])?.id).toBe("hl");
+});

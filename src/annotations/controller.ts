@@ -203,9 +203,30 @@ export class AnnotationController {
   tap(id: string, at: { x: number; y: number }): void {
     const a = this.store?.get(id);
     if (!a) return;
-    const el = this.pageView(a.page)?.div?.querySelector<HTMLElement>(`.pp-annot-layer [data-ann-id="${id}"]`);
+    // A selected area takes every press inside it (to be dragged); a tap on a highlight or note in it opens that.
+    if (a.kind === "image") {
+      const point = this.pdfPointAt(a.page, at.x, at.y);
+      const top = point ? hitTest(point, this.all().filter((o) => o.page === a.page)) : null;
+      if (top && top.kind !== "image") return this.openTapped(top, at);
+    }
+    this.openTapped(a, at);
+  }
+
+  /** Open an annotation as a tap on it would: a note under its icon, a text box for editing, the rest in the editor. */
+  private openTapped(a: Annotation, at: { x: number; y: number }): void {
+    const el = this.pageView(a.page)?.div?.querySelector<HTMLElement>(`.pp-annot-layer [data-ann-id="${a.id}"]`);
     if (a.kind === "note" && el) this.openNote(a, el);
+    else if (a.kind === "text") this.textBoxes.edit(a);
     else this.openEditor(a, at, {}, true);
+  }
+
+  /** A screen point as a point on a page, in PDF space; null if the page isn't drawn. */
+  private pdfPointAt(page: number, clientX: number, clientY: number): [number, number] | null {
+    const pv = this.pageView(page);
+    if (!pv?.div || !pv.viewport) return null;
+    const box = annotationLayer(pv.div).getBoundingClientRect();
+    if (box.width <= 0 || box.height <= 0) return null;
+    return pdfPointFromFraction((clientX - box.left) / box.width, (clientY - box.top) / box.height, pv.viewport);
   }
 
   /** A note or area started moving: close its editor first, so a comment typed in it is its own undo step. */
