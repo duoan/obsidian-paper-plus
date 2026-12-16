@@ -460,6 +460,23 @@
   height: 12px;
 }
 
+/* On a touchscreen the chevron and a card's "…" need room for a finger. */
+.is-mobile .pp-toolbar-button.pp-toolbar-chevron {
+  min-width: 24px;
+  margin-left: 0;
+}
+
+.is-mobile .pp-toolbar-chevron .svg-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.is-mobile .pp-ann-more {
+  min-width: 32px;
+  min-height: 32px;
+  justify-content: center;
+}
+
 .pp-color-dot {
   width: 16px;
   height: 16px;
