@@ -7,13 +7,27 @@ import {
   PDFRawStream,
   PDFRef,
   PDFString,
+  StandardFonts,
+  type PDFFont,
   type PDFObject,
   type PDFPage,
 } from "@cantoo/pdf-lib";
 import type { Annotation, PdfRect } from "../annotations/model";
 import { strokeOutline } from "../ink/geometry";
 import type { Stroke } from "../ink/model";
-import { boundsOf, hexToRgb, highlightStream, inkStream, pdfDate, quadPoints, tint, underlineStream } from "./appearance";
+import {
+  boundsOf,
+  freeTextStream,
+  hexToRgb,
+  highlightStream,
+  inkStream,
+  pdfDate,
+  quadPoints,
+  squareStream,
+  tint,
+  underlineStream,
+  wrapText,
+} from "./appearance";
 
 export type ExportFailure = "password" | "unreadable";
 
@@ -35,6 +49,8 @@ export interface ExportResult {
   skipped: number;
 }
 
+/** An area's frame width in points (the reader draws 2 px). */
+const AREA_BORDER = 2;
 /** Highlight opacity, as the reader draws it. */
 const HIGHLIGHT_ALPHA = 0.45;
 /** Print; for notes also NoZoom and NoRotate, so the icon stays a fixed size. */
@@ -56,7 +72,8 @@ async function load(pdf: ArrayBuffer | Uint8Array): Promise<PDFDocument> {
 
 /**
  * A copy of `pdf` with the paper's annotations and ink written in as standard PDF annotations (Highlight, Underline,
- * Text, Ink, each with an appearance stream where readers need one). The PDF's own annotations and metadata are kept.
+ * Text, FreeText, Square, Ink, each with an appearance stream where readers need one). The PDF's own annotations and
+ * metadata are kept.
  */
 export async function exportAnnotatedPdf(
   pdf: ArrayBuffer | Uint8Array,
@@ -81,9 +98,11 @@ export async function exportAnnotatedPdf(
     written++;
   };
 
+  // Helvetica, for text boxes' appearances; only embedded when there are any.
+  const helv = annotations.some((a) => !a.deleted && a.kind === "text") ? await doc.embedFont(StandardFonts.Helvetica) : null;
   for (const a of annotations) {
     if (a.deleted || a.rects.length === 0) continue;
-    place(a.page, (page) => annotationDict(doc, page, a, author));
+    place(a.page, (page) => (a.kind === "text" ? freeTextDict(doc, page, a, author, helv) : annotationDict(doc, page, a, author)));
   }
   for (const s of strokes) {
     if (s.deleted || s.points.length === 0) continue;
@@ -181,6 +200,11 @@ function annotationDict(doc: PDFDocument, page: PDFPage, a: Annotation, author: 
   if (a.kind === "note") {
     return doc.context.obj({ ...base, ...contents, Subtype: "Text", Name: "Comment", Open: false, F: FLAG_NOTE, Rect: a.rects[0] });
   }
+  if (a.kind === "image") {
+    const rect = boundsOf(a.rects);
+    const content = squareStream(rect, hexToRgb(a.color), AREA_BORDER);
+    return doc.context.obj({ ...base, ...contents, Subtype: "Square", F: FLAG_PRINT, Rect: rect, BS: { W: AREA_BORDER }, AP: { N: appearance(doc, rect, content, false) } });
+  }
   const rect = boundsOf(a.rects, 1);
   const highlight = a.kind === "highlight";
   // The reader draws highlights multiplied at HIGHLIGHT_ALPHA; a tinted color multiplied at full opacity is the same.
@@ -196,6 +220,47 @@ function annotationDict(doc: PDFDocument, page: PDFPage, a: Annotation, author: 
     C: rgb,
     AP: { N: appearance(doc, rect, content, highlight) },
   });
+}
+
+/**
+ * A text box as FreeText: its text in /Contents and its font and color in /DA. When Helvetica can draw all of it, an
+ * appearance with the text wrapped as the reader wraps it; otherwise (Chinese, say) readers build one from /DA.
+ */
+function freeTextDict(doc: PDFDocument, page: PDFPage, a: Annotation, author: string, helv: PDFFont | null): PDFDict {
+  const { C: _color, ...base } = common(page, a, author); // FreeText's /C is a fill color in some readers
+  const rect = boundsOf(a.rects);
+  const text = a.comment ?? "";
+  const size = a.fontSize ?? 14;
+  const rgb = hexToRgb(a.color);
+  const ap = helv && drawableIn(helv, text) ? freeTextAppearance(doc, helv, rect, text, size, rgb) : null;
+  return doc.context.obj({
+    ...base,
+    Subtype: "FreeText",
+    F: FLAG_PRINT,
+    Rect: rect,
+    Contents: pdfText(text),
+    DA: PDFString.of(`/Helv ${size} Tf ${rgb.join(" ")} rg`),
+    BS: { W: 0 },
+    ...(ap ? { AP: { N: ap } } : {}),
+  });
+}
+
+/** Whether a standard font's encoding (WinAnsi for Helvetica) has every character of the text. */
+function drawableIn(font: PDFFont, text: string): boolean {
+  const chars = new Set(font.getCharacterSet());
+  return [...text.replace(/\n/g, "")].every((c) => chars.has(c.codePointAt(0) ?? -1));
+}
+
+/** The text wrapped to the box as the reader wraps it, in Helvetica. */
+function freeTextAppearance(doc: PDFDocument, helv: PDFFont, rect: PdfRect, text: string, size: number, rgb: [number, number, number]): PDFRef {
+  const lines = wrapText(text, rect[2] - rect[0], (s) => helv.widthOfTextAtSize(s, size)).map((line) => helv.encodeText(line).toString());
+  const stream = doc.context.flateStream(freeTextStream(rect, lines, size, rgb), {
+    Type: "XObject",
+    Subtype: "Form",
+    BBox: rect,
+    Resources: { Font: { Helv: helv.ref } },
+  });
+  return doc.context.register(stream);
 }
 
 function inkDict(doc: PDFDocument, page: PDFPage, s: Stroke, author: string): PDFDict {

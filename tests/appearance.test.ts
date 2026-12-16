@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { boundsOf, highlightStream, hexToRgb, inkStream, pdfDate, quadPoints, tint, underlineStream } from "../src/export/appearance";
+import { boundsOf, freeTextStream, hexToRgb, highlightStream, inkStream, pdfDate, quadPoints, squareStream, tint, underlineStream, wrapText } from "../src/export/appearance";
 import { strokeOutline, strokeOutlinePath } from "../src/ink/geometry";
 import type { Stroke } from "../src/ink/model";
 
@@ -59,4 +59,21 @@ test("tint: the color that, multiplied at full opacity, looks like the color mul
   expect(tint([1, 0.831, 0], 0.45)).toEqual([1, 0.924, 0.55]);
   expect(tint([1, 0.831, 0], 0.4)).toEqual([1, 0.932, 0.6]);
   expect(tint([0.2, 0.4, 0.6], 1)).toEqual([0.2, 0.4, 0.6]);
+});
+
+test("squareStream: a stroked rectangle inset by half the line width, so the border stays inside the area", () => {
+  expect(squareStream([100, 500, 300, 700], [0.18, 0.659, 0.898], 2)).toBe("2 w\n0.18 0.66 0.9 RG\n101 501 198 198 re\nS\n");
+});
+
+test("wrapText: words fill each line up to the width; line breaks are kept; a word too long gets a line of its own", () => {
+  const width = (s: string) => s.length * 10;
+  expect(wrapText("one two three four", 90, width)).toEqual(["one two", "three", "four"]);
+  expect(wrapText("a b\n\nc", 90, width)).toEqual(["a b", "", "c"]);
+  expect(wrapText("x supercalifragilistic y", 90, width)).toEqual(["x", "supercalifragilistic", "y"]);
+});
+
+test("freeTextStream: Helvetica in the text's color, first baseline under the box's top, one line per T*", () => {
+  expect(freeTextStream([100, 648, 300, 700], ["<48>", "<49>"], 20, [1, 0.4, 0.4])).toBe(
+    "BT\n/Helv 20 Tf\n1 0.4 0.4 rg\n26 TL\n100 681.89 Td\n<48> Tj\nT*\n<49> Tj\nET\n",
+  );
 });

@@ -85,3 +85,43 @@ export function pdfDate(ms: number): string {
   const p = (v: number): string => String(v).padStart(2, "0");
   return `D:${d.getUTCFullYear()}${p(d.getUTCMonth() + 1)}${p(d.getUTCDate())}${p(d.getUTCHours())}${p(d.getUTCMinutes())}${p(d.getUTCSeconds())}Z`;
 }
+
+/** An area's frame: a rectangle stroked inside the area (inset by half the line width). */
+export function squareStream(rect: PdfRect, rgb: Rgb, width: number): string {
+  const [x1, y1, x2, y2] = rect;
+  const h = width / 2;
+  return `${n2(width)} w\n${rgb.map(n2).join(" ")} RG\n${box(x1 + h, y1 + h, x2 - x1 - width, y2 - y1 - width)}S\n`;
+}
+
+/** Text broken into lines no wider than `maxWidth` (by `width`), word by word; its own line breaks are kept. */
+export function wrapText(text: string, maxWidth: number, width: (s: string) => number): string[] {
+  const lines: string[] = [];
+  for (const paragraph of text.split("\n")) {
+    let line = "";
+    for (const word of paragraph.split(/ +/).filter(Boolean)) {
+      const next = line ? `${line} ${word}` : word;
+      if (line && width(next) > maxWidth) {
+        lines.push(line);
+        line = word;
+      } else line = next;
+    }
+    lines.push(line);
+  }
+  return lines;
+}
+
+/** Line height of a text box, as a multiple of its font size (the reader's CSS line-height). */
+export const TEXT_LINE = 1.3;
+/** Where a line's baseline sits under its top, in font sizes: half the leading, then Helvetica's ascent (0.718). */
+const FIRST_BASELINE = (TEXT_LINE - (0.718 + 0.207)) / 2 + 0.718;
+
+/** A text box's text: Helvetica (/Helv) lines in its color from the box's top-left, `hexLines` already encoded. */
+export function freeTextStream(rect: PdfRect, hexLines: string[], fontSize: number, rgb: Rgb): string {
+  const out = ["BT", `/Helv ${n2(fontSize)} Tf`, `${rgb.map(n2).join(" ")} rg`, `${n2(fontSize * TEXT_LINE)} TL`, `${n2(rect[0])} ${n2(rect[3] - FIRST_BASELINE * fontSize)} Td`];
+  hexLines.forEach((line, i) => {
+    if (i > 0) out.push("T*");
+    out.push(`${line} Tj`);
+  });
+  out.push("ET");
+  return `${out.join("\n")}\n`;
+}

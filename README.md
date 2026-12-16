@@ -43,27 +43,46 @@ An Obsidian plugin for reading academic papers. It has its own PDF reader built 
 - On a touchscreen, rest a finger on the link for half a second to see the same preview. It stays when you lift your finger, so you can scroll it; tap anywhere else to close it. A quick tap follows the link as usual.
 
 ### Annotations
-- Select text and pick a color to highlight it, or use the underline and comment buttons in the bar that appears. The **Highlight selection** and **Underline selection** commands use the first palette color.
+The toolbar has Zotero's annotation tools, in Zotero's order: **Highlight text**, **Underline text**, **Add note**, **Add text**, **Select area** and **Draw**, then a color button. Click a tool to pick it; click it again, or press Esc, to put it down.
+
+- **Highlight text** and **Underline text**: with the tool on, drag over text (mouse or Apple Pencil) and it's marked at once, no popup. A selection across two pages makes one annotation per page.
+- Without a tool, select text and a bar appears under it: a highlight/underline switch, the colors, a comment button and copy text. Underlines come in every color.
+- **Add note** places a sticky note where you click or tap, and opens its comment.
+- **Add text** writes on the page itself: click or tap to place a text box and type. The text is drawn in the tool's color at one of three sizes. Tap it later to edit it in place; drag its grip to move it; its bar has the colors, the sizes and delete. A box you empty is deleted.
+- **Select area** saves a figure, table or equation as an image: drag a rectangle around it. It's framed in the tool's color, saved as a PNG of that part of the page in its original colors, and shown in the paper note. It takes a comment like any annotation.
+- **Draw** turns on the last drawing tool; its arrow opens the pen, the highlighter, the eraser, the laser pointer and three widths (see Ink).
+- Each tool remembers its own color. The color button shows the current tool's color and changes it; for **Add text** it has the text sizes too. It's greyed out with no tool, the eraser or the laser.
+- The palette has Zotero's eight colors: yellow, red, green, blue, purple, magenta, orange and gray. You can give each a name (say, yellow = key point, red = question) in settings.
 - Click an annotation to change its color or kind, write a comment, copy a link to it, or delete it.
-- The sticky-note button in the toolbar places a note anywhere on a page.
 - Cmd/Ctrl-Z and Cmd/Ctrl-Shift-Z undo and redo annotation and ink changes (one history per open PDF, for the current session).
-- The first annotation on a paper creates a short paper note in your notes folder (`Papers/` by default). Its `paper-plus` code block lists every annotation by page, each linking back to its place in the PDF, and updates as you annotate.
+- The **Highlight selection** and **Underline selection** commands use the tools' colors.
+
+### Annotation list
+The toolbar's **Annotations and outline** button opens a sidebar with two tabs. **Annotations** lists every annotation of the paper in reading order, as cards: a bar in its color, its kind, the page, the quote (or the text, or the area's image) and the comment.
+
+- Search the quotes and comments, or show only some colors or kinds with the dots and icons above the list.
+- Click a card to jump to its annotation; it flashes.
+- A card's **…** button (or a right-click) changes its color, switches highlight and underline, edits its comment or text, copies a link to it, copies it as Markdown, or deletes it.
+- **Drag a card into any note**: it drops as Markdown with a link back to that place in the PDF. A highlight or underline becomes a quote callout, a note or text box its text, an area its image, followed by the comment. On iPad, where dragging between panes is unreliable, **Copy as Markdown** does the same.
+- **Outline** is the paper's table of contents, as before.
+
+### Paper notes
+- The first annotation on a paper creates a short paper note in your notes folder (`Papers/` by default). Its `paper-plus` code block lists every annotation by page, each linking back to its place in the PDF, with area images shown, and updates as you annotate.
 - **Copy annotations as markdown** puts the same list on the clipboard, to paste into any note. **Open paper note** opens (or creates) the note for the current PDF.
-- The palette has five colors. You can give each a name (say, yellow = key point, red = question) in settings.
 
 ### Ink
-The toolbar's second group holds four tools. Click one to pick it; click it again, or press Esc, to put it down.
+**Draw** holds four tools.
 
-- **Pen** draws with your pen's pressure (a mouse draws an even line). **Highlighter** draws a wide, see-through stroke that doesn't hide the text. Both remember their own color (from the palette) and one of three widths, chosen in the bar under the toolbar.
+- **Pen** draws with your pen's pressure (a mouse draws an even line). **Highlighter** draws a wide, see-through stroke that doesn't hide the text. Both remember their own color and one of three widths.
 - **Eraser** removes every stroke it touches. One drag is one undo step.
 - **Laser pointer** leaves a red trail that fades after a moment. Nothing is saved, so it's handy when presenting a paper.
 - While a tool is on, the mouse belongs to it: text selection, links and annotation clicks come back when you put the tool down. A tap draws a dot.
 - Strokes are stored in PDF coordinates, so they stay sharp and in place at any zoom. In dark pages the highlighter blends so the text stays readable.
-- On iPad, Apple Pencil draws and fingers keep scrolling, even with a tool on. While a stroke is in progress, a palm resting on the screen doesn't move the page. If the Pencil writes text instead of drawing, turn off Scribble in the iPad's Settings → Apple Pencil.
 
 ### Touch
-- Pinch with two fingers to zoom; it centers on your fingers.
-- Select text with the iOS selection handles: the highlight bar appears under the selection and follows it as you drag the handles.
+- Pinch with two fingers to zoom; it centers on your fingers. One finger scrolls, whatever tool is on.
+- Apple Pencil marks text with Highlight and Underline, draws areas and ink, and places notes and text boxes. A palm resting on the screen while you draw doesn't move the page. If the Pencil writes text instead of drawing, turn off Scribble in the iPad's Settings → Apple Pencil.
+- Fingers place notes and text boxes with a tap, and select text with the iOS selection handles: the highlight bar appears under the selection and follows it as you drag the handles.
 - Rest a finger on a link to preview where it goes (see Citations).
 - On a phone the toolbar is a single row that scrolls sideways.
 
@@ -103,7 +122,7 @@ The parts between `%% pp:begin … %%` and `%% pp:end %%` belong to Paper+ and a
 Graph tips: filter with `tag:#paper` to see papers only. Unresolved reference links show papers you cite but haven't imported; turn on **Existing files only** to hide them.
 
 ### Export
-**Export annotated PDF** (in the command palette, and in a PDF's file menu) writes a copy next to the PDF, `paper.annotated.pdf`, with your highlights, underlines, notes and ink saved as standard PDF annotations. Preview, Acrobat, Chrome, Firefox and Obsidian's own viewer show them, and comments appear as the annotations' notes. The original PDF is never changed; exporting again replaces the copy.
+**Export annotated PDF** (in the command palette, and in a PDF's file menu) writes a copy next to the PDF, `paper.annotated.pdf`, with your highlights, underlines, notes, text boxes, areas and ink saved as standard PDF annotations (text boxes as FreeText, areas as framed Square annotations). Preview, Acrobat, Chrome, Firefox and Obsidian's own viewer show them, and comments appear as the annotations' notes. The original PDF is never changed; exporting again replaces the copy.
 
 - The copy opens in Obsidian's built-in viewer, since its annotations are part of the file. Opened in a Paper+ tab, it shows as a plain PDF: your live annotations and ink stay with the original, so they aren't drawn twice and keep linking to the original.
 - PDFs that are encrypted only against editing (common for publisher PDFs) export to an unencrypted copy. PDFs that need a password to open can't be exported.
@@ -115,8 +134,9 @@ Annotations and ink are stored so that iCloud (or any sync that copies whole fil
 - Each device writes only its own files, `Papers/_data/<paper>/annotations.<device>.md` and `ink.<device>.md`, so two devices never write the same file.
 - Every annotation and stroke carries a timestamp. Paper+ reads all the devices' files for a paper, plus any conflict copies such as `annotations.ipad-7c21 2.md`, and keeps the newest version of each annotation. Deleting an annotation or erasing a stroke writes a deletion marker, so a deletion on one device wins over an older copy on another, including erasing a stroke drawn on the other device.
 - When sync brings in another device's file, the open PDF and the paper note update on their own.
+- An area's image is saved in `Papers/_data/<paper>/images/`, written only by the device that made the area.
 
-The data files are ordinary markdown. Each annotation is a callout with the quoted text, your comment and a link back to the PDF, so they stay readable and searchable without the plugin. Ink files hold one line of JSON per stroke in a `pp-ink` code block; the strokes themselves need Paper+ to be seen.
+The data files are ordinary markdown. Each annotation is a callout with the quoted text (a text box's text, an area's image), your comment and a link back to the PDF, so they stay readable and searchable without the plugin. Ink files hold one line of JSON per stroke in a `pp-ink` code block; the strokes themselves need Paper+ to be seen.
 
 The data folder is hidden in Obsidian's file list; turn on **Show annotation data in the file list** to see it. It's still in the vault (Finder and the Files app show it), it syncs like any note, and it shows again if Paper+ is turned off. To keep it out of search and the graph as well, add it under **Settings → Files and links → Excluded files**; your comments then stop showing up in search.
 
@@ -153,6 +173,8 @@ All of these show up in Obsidian's settings search.
 - Citations work best with the PDF's internal links, which LaTeX papers built with `hyperref` and most arXiv PDFs have. Without them, Paper+ finds numbered and author-year citations in the text; other styles (`[BMR+20]`, superscript numbers) stay plain text. Scanned PDFs behave like a plain reader.
 - No OCR for scanned PDFs.
 - Apple Pencil's double-tap and squeeze aren't available to plugins, so switching to the eraser is done on the toolbar.
+- In an exported PDF, a text box Helvetica can't draw (Chinese, say) has no drawing of its own: the other reader draws it from its text with its own font, and a reader that doesn't do that shows it only as a comment.
+- An area can't be moved or resized after it's made; delete it and draw it again.
 
 ## Development
 

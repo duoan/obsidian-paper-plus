@@ -137,3 +137,34 @@ test("pages that share one /Annots array each get only their own annotations", a
   const out = await PDFDocument.load(bytes);
   expect([0, 1, 2].map((i) => annots(out, i).map((d) => name(d, "Subtype")))).toEqual([["Highlight"], [], []]);
 });
+
+test("a text box exports as FreeText (Chinese too) and an area as a Square around it", async () => {
+  const extra: Annotation[] = [
+    { ...rec, id: "t1", kind: "text", page: 1, color: "#ff6666", rects: [[100, 648, 300, 700]], comment: "注意 this", fontSize: 20 },
+    { ...rec, id: "t2", kind: "text", page: 1, color: "#2ea8e5", rects: [[100, 600, 300, 618.2]], comment: "Plain text", fontSize: 14 },
+    { ...rec, id: "i1", kind: "image", page: 1, color: "#2ea8e5", rects: [[100, 300, 300, 500]], comment: "the model" },
+  ];
+  const out = await exportAnnotatedPdf(await samplePdf(), extra, []);
+  expect(out).toMatchObject({ written: 3, skipped: 0 });
+  const doc = await PDFDocument.load(out.bytes);
+  const [, chinese, plain, square] = annots(doc);
+  expect(name(chinese!, "Subtype")).toBe("FreeText");
+  expect(text(chinese!, "Contents")).toBe("注意 this");
+  expect(text(chinese!, "DA")).toBe("/Helv 20 Tf 1 0.4 0.4 rg");
+  // Helvetica can't draw 注意: no appearance, readers build one from /DA.
+  expect(chinese!.has(PDFName.of("AP"))).toBe(false);
+  expect(plain!.lookup(PDFName.of("AP"), PDFDict).has(PDFName.of("N"))).toBe(true);
+  expect(name(square!, "Subtype")).toBe("Square");
+  expect(numbers(square!, "Rect")).toEqual([100, 300, 300, 500]);
+  expect(text(square!, "Contents")).toBe("the model");
+
+  const task = getDocument({ data: out.bytes.slice() });
+  try {
+    const list = (await (await (await task.promise).getPage(1)).getAnnotations()) as Array<{ subtype: string; rect: number[]; contentsObj?: { str: string } }>;
+    expect(list.map((a) => a.subtype)).toEqual(["Link", "FreeText", "FreeText", "Square"]);
+    expect(list[1]?.contentsObj?.str).toBe("注意 this");
+    expect(list[3]?.rect).toEqual([100, 300, 300, 500]);
+  } finally {
+    await task.destroy();
+  }
+});
