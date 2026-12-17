@@ -42,6 +42,8 @@ export class RecordStore<T extends LogRecord> {
   private saving: Promise<void> = Promise.resolve();
   /** Saves asked for and not done yet. */
   private pending = 0;
+  /** Let go as the plugin unloads: saves already asked for still run, nothing more is scheduled. */
+  private disposed = false;
   private failing = false;
 
   constructor(
@@ -243,7 +245,18 @@ export class RecordStore<T extends LogRecord> {
     }
   }
 
+  /**
+   * The plugin is unloading: stop the debounce and the retries. A store left retrying would otherwise write, after the
+   * plugin came back (enabled again, updated), its older records over what the new one saved.
+   */
+  dispose(): void {
+    this.disposed = true;
+    this.timers.clear(this.timer);
+    this.timer = undefined;
+  }
+
   private schedule(delayMs = this.saveDelayMs): void {
+    if (this.disposed) return;
     this.timers.clear(this.timer);
     this.timer = this.timers.set(() => void this.flush().catch(() => undefined), delayMs);
   }

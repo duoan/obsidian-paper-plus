@@ -280,3 +280,25 @@ test("a paper opened and closed without annotating leaves no file behind", async
   await s.flush();
   expect(io.writes).toEqual([`${FOLDER}/annotations.mac-aaaa.md`]);
 });
+
+test("a store let go as the plugin unloads makes its last save, then schedules nothing: no retry from an unloaded plugin", async () => {
+  const io = memoryVault();
+  let down = true;
+  const flaky: VaultIO = { ...io, write: (p, d) => (down ? Promise.reject(new Error("offline")) : io.write(p, d)) };
+  const pending = new Map<number, () => void>();
+  let next = 0;
+  const timers = { set: (cb: () => void) => (pending.set(++next, cb), next), clear: (id: number | undefined) => void pending.delete(id ?? -1) };
+  const s = new RecordStore<Rec>(flaky, FOLDER, "annotations", "mac-aaaa", codec, 400, timers);
+  s.onWriteError = () => undefined;
+  await s.load();
+  s.put({ id: "a", ts: 0, v: "older" });
+  const last = s.flush(); // the plugin's last save as it unloads...
+  s.dispose(); // ...and then it lets go of its stores
+  await last.catch(() => undefined);
+  expect(pending.size).toBe(0); // the failed last save scheduled no retry
+  down = false;
+  s.put({ id: "b", ts: 0, v: "after" }); // nothing should come of this either
+  for (const cb of pending.values()) cb();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(io.files.size).toBe(0); // nothing from this store is written after it was let go
+});

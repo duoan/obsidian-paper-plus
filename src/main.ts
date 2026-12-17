@@ -216,6 +216,7 @@ export default class PaperPlusPlugin extends Plugin {
 
   onunload(): void {
     this.saveEverything();
+    this.stores.dispose();
   }
 
   /**

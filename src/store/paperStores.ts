@@ -171,6 +171,11 @@ export class PaperStores {
     });
   }
 
+  /** The plugin is unloading (after its last flushAll): no store schedules a save or a retry any more. */
+  dispose(): void {
+    for (const entry of this.entries.values()) entry.store.dispose();
+  }
+
   async flushAll(): Promise<void> {
     await Promise.all([...this.entries.values()].map((e) => e.store.flush().catch(() => undefined)));
   }
