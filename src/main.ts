@@ -1,3 +1,4 @@
+import type { PDFDocumentLoadingTask } from "pdfjs-dist";
 import { MarkdownView, Notice, Platform, Plugin, TFile } from "obsidian";
 import { annotatedPath, isAnnotatedCopy } from "./export/name";
 import { exportFailureMessage, exportOutcome } from "./export/outcome";
@@ -33,6 +34,7 @@ import { missingPdfjsFeatures, staleLeaves } from "./reader/viewHelpers";
 import { PaperView, VIEW_TYPE } from "./reader/PaperView";
 import { toolColor } from "./reader/tools";
 import { getPdfjs, type PdfjsBundle } from "./reader/pdfjs";
+import { pdfTasks } from "./reader/pdfTasks";
 import { DataFolderHider, folderToHide } from "./store/fileListHiding";
 import { installOpenRedirect, openWithDefaultViewer } from "./reader/redirect";
 import { mergeSettings, type PageColor, type PaperPlusSettings } from "./settings";
@@ -321,14 +323,16 @@ export default class PaperPlusPlugin extends Plugin {
   private async identifyPdfBytes(bytes: ArrayBuffer, fileName: string): Promise<{ arxiv?: string; doi?: string; titles?: string[] }> {
     if (this.missingFeatures.length) return {};
     // pdf.js takes over the buffer it is given, so it gets a copy: the bytes are saved to the vault afterwards.
-    const task = getPdfjs().lib.getDocument({ data: new Uint8Array(bytes.slice(0)), enableHWA: false });
+    let task: PDFDocumentLoadingTask | null = null;
     try {
+      task = await pdfTasks.open(() => getPdfjs().lib.getDocument({ data: new Uint8Array(bytes.slice(0)), enableHWA: false }));
       const doc = await task.promise;
       return { ...((await identifyDocument(doc, fileName)) ?? {}), titles: await pdfTitles(doc) };
     } catch {
       return {};
     } finally {
-      void task.destroy();
+      // Awaited: a view opening the imported PDF next must find the worker free (pdfTasks makes it wait otherwise).
+      if (task) await pdfTasks.destroy(task);
     }
   }
 

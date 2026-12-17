@@ -12,6 +12,7 @@ import { NavigationHistory, type ViewLocation } from "./history";
 import { locateInPages, type PageBox } from "./location";
 import { pageFromState, resizeAction, wheelZoomFactor, zoomOrigin } from "./viewHelpers";
 import { getPdfjs } from "./pdfjs";
+import { pdfTasks } from "./pdfTasks";
 import { clampPage, parseSubpath } from "./subpath";
 import { Toolbar } from "./toolbar";
 import { AnnotationList } from "./annotationList";
@@ -275,10 +276,15 @@ export class PaperView extends FileView {
     }
     if (token !== this.loadToken) return;
 
-    const task = getPdfjs().lib.getDocument({ data: new Uint8Array(data), enableHWA: false });
-    this.loadingTask = task;
+    let task: PDFDocumentLoadingTask | null = null;
     let doc: PDFDocumentProxy;
     try {
+      task = await pdfTasks.open(() => getPdfjs().lib.getDocument({ data: new Uint8Array(data), enableHWA: false }));
+      if (token !== this.loadToken) {
+        void pdfTasks.destroy(task);
+        return;
+      }
+      this.loadingTask = task;
       doc = await task.promise;
     } catch (e) {
       if (token !== this.loadToken) return; // closed or replaced while loading, which cancels the load
@@ -287,7 +293,7 @@ export class PaperView extends FileView {
       return;
     }
     if (token !== this.loadToken) {
-      void task.destroy();
+      void pdfTasks.destroy(task);
       return;
     }
     this.pdfDocument = doc;
@@ -318,7 +324,7 @@ export class PaperView extends FileView {
     this.toolbar.documentChanged(null);
     const task = this.loadingTask;
     this.loadingTask = null;
-    await task?.destroy();
+    if (task) await pdfTasks.destroy(task);
   }
 
   async onClose(): Promise<void> {
