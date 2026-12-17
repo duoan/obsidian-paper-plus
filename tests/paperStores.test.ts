@@ -227,3 +227,23 @@ test("a store whose failing save finally works, with no view left, is let go: th
   expect(next).not.toBe(first);
   expect(next.all().map((r) => r.id)).toEqual(["h1"]);
 });
+
+test("a paper whose save still fails says so again when it's reopened, and says when it's saved at last", async () => {
+  const io = memoryVault();
+  let down = true;
+  const flaky: VaultIO = { ...io, write: (p, d) => (down ? Promise.reject(new Error("offline")) : io.write(p, d)) };
+  const stores = new PaperStores(host, flaky);
+  const said: string[] = [];
+  stores.onWriteError = (e, kind, key) => said.push(`failed ${kind} ${key}: ${e instanceof Error ? e.message : String(e)}`);
+  stores.onRecovered = (kind, key) => said.push(`saved ${kind} ${key}`);
+  const first = await stores.acquire("annotations", "k", "a.pdf");
+  first.put(highlight("h1"));
+  await stores.release("annotations", "k");
+  const again = await stores.acquire("annotations", "k", "a.pdf"); // still failing: you'd go on annotating unaware
+  again.put(highlight("h2"));
+  await again.flush().catch(() => undefined); // fails again: no third notice for the same run of failures
+  down = false;
+  await again.flush();
+  await again.flush(); // nothing new: no second "saved"
+  expect(said).toEqual(["failed annotations k: offline", "failed annotations k: offline", "saved annotations k"]);
+});

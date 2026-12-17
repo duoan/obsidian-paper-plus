@@ -112,7 +112,9 @@ export const S = {
   editorCopyLink: "Copy link to this annotation",
   editorDelete: "Delete",
   linkCopied: "Link copied",
-  saveFailed: (what: string, key: string, message: string) => `Paper+ couldn't save the ${what} of "${key}" (${message}). It keeps retrying; keep this PDF open until it works.`,
+  saveFailed: (what: string, key: string, message: string) =>
+    `Paper+ couldn't save the ${what} of "${key}" (${message}). It keeps trying, also after you close the PDF. Don't quit Obsidian until Paper+ says they're saved.`,
+  saveRecovered: (what: string, key: string) => `Paper+ saved the ${what} of "${key}".`,
   dataUnreadable: (message: string) => `Paper+ couldn't read this paper's annotations (${message}). If the vault is still syncing, reopen the PDF in a moment.`,
   blockUnreadable: "Couldn't read this paper's annotations yet. Reopen the note in a moment.",
   toolbarPen: "Pen",

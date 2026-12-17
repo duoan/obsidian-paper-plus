@@ -39,8 +39,10 @@ export class PaperStores {
   /** The PDF each paper key belongs to, as views report it (annotation files link to it). */
   private readonly pdfPaths = new Map<string, string>();
 
-  /** Told when a paper's records stop saving (they keep retrying). */
+  /** Told when a paper's records stop saving (they keep retrying), and again when it's opened while they still fail. */
   onWriteError: ((error: unknown, kind: LogKind, key: string) => void) | null = null;
+  /** Told when a paper's records save again after failing. */
+  onRecovered: ((kind: LogKind, key: string) => void) | null = null;
 
   constructor(
     private readonly host: StoreHost,
@@ -55,6 +57,7 @@ export class PaperStores {
     if (!entry) {
       const store = new RecordStore<LogRecord>(this.io, `${this.host.settings.dataFolder}/${key}`, kind, this.host.deviceId, this.codec(kind, key));
       store.onWriteError = (e) => this.onWriteError?.(e, kind, key);
+      store.onRecovered = () => this.onRecovered?.(kind, key);
       const created: Entry = { store, loaded: store.load(), ready: false, refs: 0 };
       // A store nobody uses goes once everything is saved: after its last view's save, or a failing save's retry.
       store.onSettled = () => this.dropIfDone(id, created);
@@ -73,6 +76,8 @@ export class PaperStores {
       if (this.entries.get(id) === entry) this.entries.delete(id);
       throw e;
     }
+    // Opened again while its saves still fail (its last view closed meanwhile): say so again, or you'd go on unaware.
+    if (entry.store.retrying && entry.refs === 1) this.onWriteError?.(entry.store.lastError, kind, key);
     return entry.store as unknown as RecordStore<KindRecord[K]>;
   }
 

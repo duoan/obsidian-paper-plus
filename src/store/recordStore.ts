@@ -25,8 +25,12 @@ export class RecordStore<T extends LogRecord> {
   readonly ownPath: string;
   /** Told when saving starts failing (once per run of failures); saving keeps retrying on its own. */
   onWriteError: ((error: unknown) => void) | null = null;
+  /** Told when a save works again after failing. */
+  onRecovered: (() => void) | null = null;
   /** Told after each save, written or failed. */
   onSettled: (() => void) | null = null;
+  /** Why the last save failed, while saving fails. */
+  lastError: unknown = null;
   /** Records read from other files (peers, conflict copies), by path. */
   private readonly files = new Map<string, T[]>();
   /** This device's latest record per id, tombstones included: exactly what our file holds. */
@@ -187,13 +191,18 @@ export class RecordStore<T extends LogRecord> {
         this.lastWritten = this.codec.encode([...this.own.values()]);
         return this.lastWritten;
       });
-      this.failing = false;
+      if (this.failing) {
+        this.failing = false;
+        this.lastError = null;
+        this.onRecovered?.();
+      }
       if (foundOnDisk) {
         this.recompute();
         this.notify();
       }
     } catch (e) {
       this.lastWritten = previous;
+      this.lastError = e;
       if (!this.failing) {
         this.failing = true;
         this.onWriteError?.(e);

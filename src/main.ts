@@ -92,6 +92,7 @@ export default class PaperPlusPlugin extends Plugin {
     this.registerDomEvent(activeWindow, "pagehide", () => this.saveEverything());
     this.stores.onWriteError = (e, kind, key) =>
       new Notice(S.saveFailed(kind === "ink" ? "ink" : "annotations", key, e instanceof Error ? e.message : String(e)), 15000);
+    this.stores.onRecovered = (kind, key) => new Notice(S.saveRecovered(kind === "ink" ? "ink" : "annotations", key));
     this.addCommand({
       id: "import-paper",
       name: S.commandImportPaper,
