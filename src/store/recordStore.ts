@@ -178,28 +178,36 @@ export class RecordStore<T extends LogRecord> {
   private async write(): Promise<void> {
     // Nothing of ours and no file yet: opening a paper you don't annotate leaves no file behind.
     if (this.lastWritten === null && this.own.size === 0) return;
-    const text = this.codec.encode([...this.own.values()]);
-    if (text === this.lastWritten) return;
     const previous = this.lastWritten;
-    this.lastWritten = text; // set before writing, so the vault's echo of this write is recognised
     let foundOnDisk = false;
+    const fold = (existing: string): void => {
+      for (const r of this.safeDecode(existing)) this.adoptOwn(r);
+      foundOnDisk = true;
+    };
     try {
+      if (previous === null) {
+        // We never read our file (it wasn't there when the paper loaded), yet it may be by now: iCloud putting it
+        // back, listed or not yet. Read it first, so its records are merged, not replaced.
+        const existing = await this.io.read(this.ownPath);
+        if (existing !== null) {
+          fold(existing);
+          this.lastWritten = existing;
+        }
+      }
+      const text = this.codec.encode([...this.own.values()]);
+      if (text === this.lastWritten) {
+        // Nothing to write; also when a save that threw had landed after all (the vault's echo showed our text).
+        this.recovered();
+        return;
+      }
+      this.lastWritten = text; // set before writing, so the vault's echo of this write is recognised
       await this.io.write(this.ownPath, text, (existing) => {
-        // Our file was on disk though we never read it (iCloud putting it back as the paper loaded): keep its records.
-        for (const r of this.safeDecode(existing)) this.adoptOwn(r);
-        foundOnDisk = true;
+        // Our file turned up on disk between that read and our create: keep its records too.
+        fold(existing);
         this.lastWritten = this.codec.encode([...this.own.values()]);
         return this.lastWritten;
       });
-      if (this.failing) {
-        this.failing = false;
-        this.lastError = null;
-        this.onRecovered?.();
-      }
-      if (foundOnDisk) {
-        this.recompute();
-        this.notify();
-      }
+      this.recovered();
     } catch (e) {
       this.lastWritten = previous;
       this.lastError = e;
@@ -209,7 +217,21 @@ export class RecordStore<T extends LogRecord> {
       }
       this.schedule(RETRY_MS);
       throw e;
+    } finally {
+      // Records found on disk show at once, whether or not the save that found them worked.
+      if (foundOnDisk) {
+        this.recompute();
+        this.notify();
+      }
     }
+  }
+
+  /** A save worked (or nothing was left to write): if saving was failing, say it's over. */
+  private recovered(): void {
+    if (!this.failing) return;
+    this.failing = false;
+    this.lastError = null;
+    this.onRecovered?.();
   }
 
   private async readPeer(path: string): Promise<string | null> {

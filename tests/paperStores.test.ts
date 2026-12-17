@@ -195,16 +195,18 @@ test("a paper reopened while its closing save is still being written keeps that 
 });
 
 test("a paper closed, reopened, edited and closed again keeps one store until its last save is written", async () => {
-  const { io, gated, land } = gatedVault();
+  const { io, gated, land, tick } = gatedVault();
   const stores = new PaperStores(host, gated);
   const first = await stores.acquire("annotations", "k", "a.pdf");
   first.put(highlight("h1"));
   const close1 = stores.release("annotations", "k"); // writing h1...
+  await tick();
   const again = await stores.acquire("annotations", "k", "a.pdf");
   again.put(highlight("h3"));
   const close2 = stores.release("annotations", "k"); // ...and h1 + h3 waits behind it
   await land(); // h1 lands, h1 + h3 not yet
   await close1;
+  expect(io.files.get(OWN)).not.toContain("h3");
   const third = await stores.acquire("annotations", "k", "a.pdf");
   expect(third).toBe(first); // not a second store without h3, racing this one to the file
   await land();
@@ -246,4 +248,53 @@ test("a paper whose save still fails says so again when it's reopened, and says 
   await again.flush();
   await again.flush(); // nothing new: no second "saved"
   expect(said).toEqual(["failed annotations k: offline", "failed annotations k: offline", "saved annotations k"]);
+});
+
+test("our own file listed by the vault before the store ever read it is merged, not replaced, on the first save", async () => {
+  const io = laggingVault();
+  const stores = new PaperStores(host, io);
+  const store = await stores.acquire("annotations", "k", "a.pdf"); // loads before our file is back: sees nothing
+  const earlier = new PaperStores(host, { list: () => Promise.resolve([]), read: () => Promise.resolve(null), write: (p, d) => (io.disk.set(p, d), Promise.resolve()) });
+  const before = await earlier.acquire("annotations", "k", "a.pdf");
+  before.put(highlight("h_old"));
+  await before.flush();
+  io.listed.add(OWN); // the vault lists it before the store got to read it
+  store.put(highlight("h_new"));
+  await store.flush();
+  expect(io.disk.get(OWN)).toContain("h_old");
+  expect(io.disk.get(OWN)).toContain("h_new");
+});
+
+test("records found on disk show at once, even when the save that found them fails", async () => {
+  const io = laggingVault();
+  const stores = new PaperStores(host, io);
+  stores.onWriteError = () => undefined;
+  const store = await stores.acquire("annotations", "k", "a.pdf");
+  const earlier = new PaperStores(host, { list: () => Promise.resolve([]), read: () => Promise.resolve(null), write: (p, d) => (io.disk.set(p, d), Promise.resolve()) });
+  const before = await earlier.acquire("annotations", "k", "a.pdf");
+  before.put(highlight("h_old"));
+  await before.flush();
+  const failing: VaultIO = { ...io, write: () => Promise.reject(new Error("disk full")) };
+  const s2 = await new PaperStores(host, failing).acquire("annotations", "k", "a.pdf");
+  s2.onWriteError = () => undefined;
+  s2.put(highlight("h_new"));
+  await s2.flush().catch(() => undefined);
+  expect(s2.all().map((r) => r.id).sort()).toEqual(["h_new", "h_old"]);
+  expect(store).toBeTruthy();
+});
+
+test("a save that threw but had landed after all counts as saved once the vault shows our text", async () => {
+  const io = memoryVault();
+  const landedButThrew: VaultIO = { ...io, write: (p, d) => (io.files.set(p, d), Promise.reject(new Error("timed out"))) };
+  const stores = new PaperStores(host, landedButThrew);
+  const said: string[] = [];
+  stores.onWriteError = () => said.push("failed");
+  stores.onRecovered = () => said.push("saved");
+  const store = await stores.acquire("annotations", "k", "a.pdf");
+  store.put(highlight("h1"));
+  await store.flush().catch(() => undefined);
+  await stores.fileChanged(OWN); // the vault's echo of the write that did land
+  await store.flush(); // the retry: nothing left to write
+  expect(said).toEqual(["failed", "saved"]);
+  expect(store.retrying).toBe(false);
 });
