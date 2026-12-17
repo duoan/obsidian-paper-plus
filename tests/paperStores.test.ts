@@ -171,3 +171,59 @@ test("our own file put back on disk after the paper loaded keeps its records whe
   expect(io.disk.get(OWN)).toContain("h_new");
   expect(store.all().map((r) => r.id).sort()).toEqual(["h_new", "h_old"]);
 });
+
+/** A vault whose writes land only when the test says so, in order. */
+function gatedVault() {
+  const io = memoryVault();
+  const gates: (() => void)[] = [];
+  const gated: VaultIO = { ...io, write: (p, d) => new Promise<void>((resolve) => gates.push(() => (io.files.set(p, d), resolve()))) };
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+  return { io, gated, tick, land: async () => (await tick(), gates.shift()?.(), await tick()) };
+}
+
+test("a paper reopened while its closing save is still being written keeps that store after the save lands", async () => {
+  const { gated, land } = gatedVault();
+  const stores = new PaperStores(host, gated);
+  const first = await stores.acquire("annotations", "k", "a.pdf");
+  first.put(highlight("h1"));
+  const closing = stores.release("annotations", "k");
+  const again = await stores.acquire("annotations", "k", "a.pdf"); // opened again before h1 is written
+  await land();
+  await closing;
+  expect(await stores.acquire("annotations", "k", "a.pdf")).toBe(again);
+  expect(again).toBe(first);
+});
+
+test("a paper closed, reopened, edited and closed again keeps one store until its last save is written", async () => {
+  const { io, gated, land } = gatedVault();
+  const stores = new PaperStores(host, gated);
+  const first = await stores.acquire("annotations", "k", "a.pdf");
+  first.put(highlight("h1"));
+  const close1 = stores.release("annotations", "k"); // writing h1...
+  const again = await stores.acquire("annotations", "k", "a.pdf");
+  again.put(highlight("h3"));
+  const close2 = stores.release("annotations", "k"); // ...and h1 + h3 waits behind it
+  await land(); // h1 lands, h1 + h3 not yet
+  await close1;
+  const third = await stores.acquire("annotations", "k", "a.pdf");
+  expect(third).toBe(first); // not a second store without h3, racing this one to the file
+  await land();
+  await close2;
+  expect(io.files.get(OWN)).toContain("h3");
+});
+
+test("a store whose failing save finally works, with no view left, is let go: the next open reads the file", async () => {
+  const io = memoryVault();
+  let down = true;
+  const flaky: VaultIO = { ...io, write: (p, d) => (down ? Promise.reject(new Error("offline")) : io.write(p, d)) };
+  const stores = new PaperStores(host, flaky);
+  const first = await stores.acquire("annotations", "k", "a.pdf");
+  first.put(highlight("h1"));
+  await stores.release("annotations", "k");
+  down = false;
+  await first.flush(); // the retry
+  expect(stores.open("annotations", "k")).toBeNull();
+  const next = await stores.acquire("annotations", "k", "a.pdf");
+  expect(next).not.toBe(first);
+  expect(next.all().map((r) => r.id)).toEqual(["h1"]);
+});

@@ -56,6 +56,8 @@ export class PaperStores {
       const store = new RecordStore<LogRecord>(this.io, `${this.host.settings.dataFolder}/${key}`, kind, this.host.deviceId, this.codec(kind, key));
       store.onWriteError = (e) => this.onWriteError?.(e, kind, key);
       const created: Entry = { store, loaded: store.load(), ready: false, refs: 0 };
+      // A store nobody uses goes once everything is saved: after its last view's save, or a failing save's retry.
+      store.onSettled = () => this.dropIfDone(id, created);
       created.loaded.then(
         () => (created.ready = true),
         () => undefined,
@@ -86,10 +88,17 @@ export class PaperStores {
     if (!entry) return;
     entry.refs--;
     if (entry.refs > 0) return;
-    // The store stays until its last save is done, or while that save keeps failing: a view that opens the paper
-    // meanwhile gets this store, not a second one racing it to the same file with fewer records.
     await entry.store.flush().catch(() => undefined); // reported through onWriteError; the store keeps retrying
-    if (entry.refs <= 0 && !entry.store.retrying && this.entries.get(id) === entry) this.entries.delete(id);
+    this.dropIfDone(id, entry);
+  }
+
+  /**
+   * Let go of a store nobody uses once everything in it is saved. Until then it stays, also while a save keeps
+   * failing: a view that opens the paper meanwhile gets this store, not a second one racing it to the same file with
+   * fewer records.
+   */
+  private dropIfDone(id: string, entry: Entry): void {
+    if (entry.refs <= 0 && entry.store.idle && this.entries.get(id) === entry) this.entries.delete(id);
   }
 
   /** A PDF was renamed or moved: annotation links written from now on point at its new path. */

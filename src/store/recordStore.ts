@@ -25,6 +25,8 @@ export class RecordStore<T extends LogRecord> {
   readonly ownPath: string;
   /** Told when saving starts failing (once per run of failures); saving keeps retrying on its own. */
   onWriteError: ((error: unknown) => void) | null = null;
+  /** Told after each save, written or failed. */
+  onSettled: (() => void) | null = null;
   /** Records read from other files (peers, conflict copies), by path. */
   private readonly files = new Map<string, T[]>();
   /** This device's latest record per id, tombstones included: exactly what our file holds. */
@@ -34,6 +36,8 @@ export class RecordStore<T extends LogRecord> {
   private timer: number | undefined;
   private lastWritten: string | null = null;
   private saving: Promise<void> = Promise.resolve();
+  /** Saves asked for and not done yet. */
+  private pending = 0;
   private failing = false;
 
   constructor(
@@ -80,6 +84,11 @@ export class RecordStore<T extends LogRecord> {
   /** Whether saving is failing (and being retried). */
   get retrying(): boolean {
     return this.failing;
+  }
+
+  /** Whether everything is saved: no save running, waiting or failing. */
+  get idle(): boolean {
+    return this.pending === 0 && this.timer === undefined && !this.failing;
   }
 
   all(): T[] {
@@ -150,7 +159,14 @@ export class RecordStore<T extends LogRecord> {
     this.timers.clear(this.timer);
     this.timer = undefined;
     // A failed save must not block the ones after it.
-    const run = this.saving.catch(() => undefined).then(() => this.write());
+    this.pending++;
+    const run = this.saving
+      .catch(() => undefined)
+      .then(() => this.write())
+      .finally(() => {
+        this.pending--;
+        this.onSettled?.();
+      });
     this.saving = run;
     return run;
   }
