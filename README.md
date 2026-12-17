@@ -183,20 +183,19 @@ npm install
 npm test          # unit tests (vitest)
 npm run lint      # eslint with eslint-plugin-obsidianmd
 npm run build     # typecheck + production bundle + scoped CSS
-npm run deploy    # build and copy main.js, manifest.json and styles.css into the test vault
-npm run deploy:mobile  # the same, with the deployed manifest marked not desktop-only, for the iPad
+npm run deploy    # build and copy main.js, manifest.json and styles.css into the vault in $PP_VAULT
 ```
 
-`npm run deploy` copies into `$PP_VAULT/.obsidian/plugins/paper-plus/`. `PP_VAULT` defaults to `~/Library/Mobile Documents/iCloud~md~obsidian/Documents/PaperPlusTest`, an iCloud vault that also opens on iPad. Files are copied rather than symlinked because iCloud doesn't sync symlinks.
+`npm run deploy` copies into `$PP_VAULT/.obsidian/plugins/paper-plus/`. Set `PP_VAULT` to the folder of the vault you test in; there's no default. A vault in iCloud's Obsidian folder (`~/Library/Mobile Documents/iCloud~md~obsidian/Documents/`) also opens on the iPad. Files are copied rather than symlinked because iCloud doesn't sync symlinks.
 
 `npm run deploy:dev` deploys a development build. That build also exposes `app.plugins.plugins["paper-plus"].debugGetPdfjs()`.
 
-The Obsidian CLI is useful while developing:
+The Obsidian CLI is useful while developing (here with a test vault named `Test`):
 
 ```bash
-obsidian vault=PaperPlusTest plugin:reload id=paper-plus
-obsidian vault=PaperPlusTest dev:errors
-obsidian vault=PaperPlusTest open path=Papers/pdf/1706.03762.pdf
+obsidian vault=Test plugin:reload id=paper-plus
+obsidian vault=Test dev:errors
+obsidian vault=Test open path=Papers/pdf/1706.03762.pdf
 ```
 
 `node scripts/make-sample-pdf.mjs <out.pdf>` writes a small synthetic paper for tests. It has citation links, an outline, a raster image and a References page.

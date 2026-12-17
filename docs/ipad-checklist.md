@@ -5,7 +5,7 @@ Run this before the release that brings iPad support (Paper+ 1.2.0). Each step s
 ## Setup
 
 - [ ] 0.1 Pick the vault to test in. It must be in iCloud Drive's Obsidian folder, the only place Obsidian on iPad opens vaults from.
-- [ ] 0.2 On the Mac, with `PP_VAULT` set to that vault's folder, run `npm run deploy:mobile` in Paper+ (the deployed manifest says `isDesktopOnly: false`), then turn Paper+ on in the vault.
+- [ ] 0.2 On the Mac, with `PP_VAULT` set to that vault's folder, run `npm run deploy` in Paper+, then turn Paper+ on in the vault.
 - [ ] 0.3 The vault needs papers. Import two or three with **Import paper** (for example arXiv `1706.03762`), and add one older or publisher PDF without links of its own, for 2.8.
 - [ ] 0.4 On the iPad, let iCloud finish syncing, then open the vault in Obsidian. Settings → Community plugins lists Paper+ and it's on.
 - [ ] 0.5 Write down the iPadOS version (Settings → General → About) and the Obsidian version.
