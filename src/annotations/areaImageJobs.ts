@@ -46,6 +46,11 @@ export class AreaImageJobs {
     return this.queue.run(path, () => this.cutAndSave(view, key, id, path, replace || this.dropped.get(path) === true));
   }
 
+  /** Whether the cut of the image at `path` was dropped and not redone yet: a paper opening redoes it, whoever drew it. */
+  wasDropped(path: string): boolean {
+    return this.dropped.has(path);
+  }
+
   /** An area was deleted (or its making undone): its image goes to the trash, unless the area is back by then. */
   trash<Doc>(view: ImageView<Doc>, key: string, id: string, path: string): Promise<void> {
     return this.queue.run(path, async () => {

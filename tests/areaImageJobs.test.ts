@@ -234,3 +234,45 @@ test("a cut dropped because its view moved on before the job's turn is handed on
   expect(two.cuts).toHaveLength(0);
   expect(handed).toEqual(["k/a1"]);
 });
+
+test("an image whose cut was dropped is known as such until it's cut, so the paper's next opening redoes it", async () => {
+  const { files } = vault();
+  const jobs = new AreaImageJobs(files);
+  const areas = new Map([["a1", area("a1")]]);
+  const one = view(areas);
+  const job = jobs.save(one.v, "k", "a1", PATH, true); // an area drawn on another device, moved here
+  await tick();
+  one.show(null);
+  one.cuts[0]!.reject(new Error("Worker was destroyed"));
+  await job;
+  expect(jobs.wasDropped(PATH)).toBe(true);
+  const again = view(areas);
+  const redo = jobs.save(again.v, "k", "a1", PATH, false);
+  await tick();
+  again.cuts[0]!.resolve(PNG);
+  await redo;
+  expect(jobs.wasDropped(PATH)).toBe(false);
+});
+
+test("a replace stays a replace when its redo is dropped again", async () => {
+  const { files, listed } = vault();
+  const jobs = new AreaImageJobs(files);
+  const old = new ArrayBuffer(4);
+  listed.set(PATH, old);
+  const areas = new Map([["a1", area("a1")]]);
+  const one = view(areas);
+  const moved = jobs.save(one.v, "k", "a1", PATH, true);
+  await tick();
+  one.show(null);
+  one.cuts[0]!.reject(new Error("Worker was destroyed"));
+  await moved;
+  const two = view(areas);
+  two.show(null); // closed again before its turn
+  await jobs.save(two.v, "k", "a1", PATH, false);
+  const three = view(areas);
+  const redo = jobs.save(three.v, "k", "a1", PATH, false);
+  await tick();
+  three.cuts[0]!.resolve(PNG);
+  await redo;
+  expect(listed.get(PATH)).toBe(PNG);
+});

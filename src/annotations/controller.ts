@@ -410,8 +410,14 @@ export class AnnotationController {
     });
     this.redrawAll();
     this.changed();
-    // This device's areas whose images went missing get them back.
-    for (const a of store.all()) if (a.kind === "image" && a.author === this.plugin.deviceId) void this.ensureAreaImage(a);
+    // This device's areas get their missing images; anyone's whose cut here was dropped (moved, then the view moved on)
+    // get it redone.
+    for (const a of store.all()) {
+      if (a.kind !== "image") continue;
+      if (a.author === this.plugin.deviceId || this.plugin.areaImages.wasDropped(imagePath(this.plugin.settings.dataFolder, key, a.id))) {
+        void this.ensureAreaImage(a);
+      }
+    }
     if (this.pendingFocus) {
       const id = this.pendingFocus;
       this.pendingFocus = null;
