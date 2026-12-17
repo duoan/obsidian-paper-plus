@@ -334,8 +334,8 @@ export default class PaperPlusPlugin extends Plugin {
     } catch {
       return {};
     } finally {
-      // Awaited: a view opening the imported PDF next must find the worker free (pdfTasks makes it wait otherwise).
-      if (task) await pdfTasks.destroy(task);
+      // Not awaited (a close that hangs mustn't hang the import): a view opening the imported PDF next waits for it.
+      if (task) void pdfTasks.destroy(task);
     }
   }
 

@@ -54,3 +54,9 @@ test("a close that fails doesn't keep PDFs from opening, and nothing waits when 
   await tasks.destroy({ destroy: () => Promise.reject(new Error("already gone")) });
   expect(await tasks.open(() => "a.pdf")).toBe("a.pdf");
 });
+
+test("a close that never ends holds opens back only for a while, not for good", async () => {
+  const tasks = new PdfTasks(20, (ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+  void tasks.destroy({ destroy: () => new Promise<void>(() => undefined) }); // pdf.js's worker never answers
+  expect(await tasks.open(() => "a.pdf")).toBe("a.pdf");
+});
