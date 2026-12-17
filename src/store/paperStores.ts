@@ -32,7 +32,7 @@ interface Entry {
 
 /**
  * One store per (kind, paper key), shared by PDF views and note blocks so an edit in one shows up in
- * the others at once. Reference-counted; flushed when the last user leaves.
+ * the others at once. Reference-counted; flushed when the last user leaves, and dropped once that save is done.
  */
 export class PaperStores {
   private readonly entries = new Map<string, Entry>();
@@ -86,8 +86,10 @@ export class PaperStores {
     if (!entry) return;
     entry.refs--;
     if (entry.refs > 0) return;
-    this.entries.delete(id);
+    // The store stays until its last save is done, or while that save keeps failing: a view that opens the paper
+    // meanwhile gets this store, not a second one racing it to the same file with fewer records.
     await entry.store.flush().catch(() => undefined); // reported through onWriteError; the store keeps retrying
+    if (entry.refs <= 0 && !entry.store.retrying && this.entries.get(id) === entry) this.entries.delete(id);
   }
 
   /** A PDF was renamed or moved: annotation links written from now on point at its new path. */

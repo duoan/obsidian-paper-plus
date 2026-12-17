@@ -94,3 +94,35 @@ test("leaving a new paper with its annotations and ink unsaved saves both, with 
   expect(io.files.get(OWN)).toContain("h1");
   expect(io.files.get("Papers/_data/k/ink.mac-aaaa.md")).toContain("s1");
 });
+
+test("a paper opened again while its closing save runs gets the same store, and keeps every record", async () => {
+  const io = obsidianLikeVault();
+  const stores = new PaperStores(host, io);
+  const first = await stores.acquire("annotations", "k", "a.pdf");
+  first.put(highlight("h1"));
+  const closing = stores.release("annotations", "k"); // its view closed: h1 is being saved...
+  const again = await stores.acquire("annotations", "k", "a.pdf"); // ...when the paper opens again
+  again.put(highlight("h2"));
+  await Promise.all([closing, again.flush()]);
+  expect(again).toBe(first);
+  expect(io.files.get(OWN)).toContain("h1");
+  expect(io.files.get(OWN)).toContain("h2");
+});
+
+test("a paper whose save keeps failing after its last view closed is still the one store for its file", async () => {
+  const io = memoryVault();
+  let down = true;
+  const flaky: VaultIO = { ...io, write: (p, d) => (down ? Promise.reject(new Error("offline")) : io.write(p, d)) };
+  const stores = new PaperStores(host, flaky);
+  const failures: string[] = [];
+  stores.onWriteError = (e) => failures.push(e instanceof Error ? e.message : String(e));
+  const first = await stores.acquire("annotations", "k", "a.pdf");
+  first.put(highlight("h1"));
+  await stores.release("annotations", "k");
+  expect(failures).toEqual(["offline"]); // a real failure is still reported
+  const again = await stores.acquire("annotations", "k", "a.pdf");
+  expect(again).toBe(first);
+  down = false;
+  await again.flush(); // (also stops the retry timer)
+  expect(io.files.get(OWN)).toContain("h1");
+});

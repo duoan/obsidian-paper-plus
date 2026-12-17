@@ -77,6 +77,11 @@ export class RecordStore<T extends LogRecord> {
     if (adopted) this.schedule();
   }
 
+  /** Whether saving is failing (and being retried). */
+  get retrying(): boolean {
+    return this.failing;
+  }
+
   all(): T[] {
     return liveRecords(this.merged);
   }
