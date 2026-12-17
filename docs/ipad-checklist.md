@@ -9,7 +9,7 @@ Run this before the release that brings iPad support (Paper+ 1.2.0). Each step s
 - [ ] 0.3 The vault needs papers. Import two or three with **Import paper** (for example arXiv `1706.03762`), and add one older or publisher PDF without links of its own, for 2.8.
 - [ ] 0.4 On the iPad, let iCloud finish syncing, then open the vault in Obsidian. Settings → Community plugins lists Paper+ and it's on.
 - [ ] 0.5 Write down the iPadOS version (Settings → General → About) and the Obsidian version.
-- [ ] 0.6 Open Paper+'s settings, in portrait and in landscape. Under Highlight colors, the explanation is a row of its own, and the eight color swatches and name fields line up in one column.
+- [ ] 0.6 Open Paper+'s settings, in portrait and in landscape. Under Highlight colors, the explanation is a row of its own, and the eight color swatches and name fields line up in one column. No setting's name and description are squeezed by its control: Clicking a citation's dropdown reads Open in browser / Jump to references and leaves its text room.
 
 ## iPad
 
