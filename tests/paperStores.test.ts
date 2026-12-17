@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { PaperStores } from "../src/store/paperStores";
 import type { VaultIO } from "../src/store/vaultIO";
+import { writeFile, type VaultOps } from "../src/store/vaultWrite";
 import { DEFAULT_SETTINGS } from "../src/settings";
 
 function memoryVault(): VaultIO & { files: Map<string, string> } {
@@ -50,4 +51,46 @@ test("open() gives a paper's store at once (for copying within a tap) only when 
   expect(stores.open("annotations", "k")).toBe(store);
   await stores.release("annotations", "k");
   expect(stores.open("annotations", "k")).toBeNull();
+});
+
+/**
+ * A vault like Obsidian's, written to through writeFile: createFolder and create throw "already exists", and an
+ * existence check answers a moment later (by then another save may have changed the answer).
+ */
+function obsidianLikeVault(): VaultIO & { files: Map<string, string> } {
+  const folders = new Set(["Papers", "Papers/_data"]);
+  const files = new Map<string, string>();
+  const later = <T>(value: T) => new Promise<T>((resolve) => setTimeout(() => resolve(value), 0));
+  const ops: VaultOps = {
+    hasFile: (p) => files.has(p),
+    exists: (p) => later(folders.has(p) || files.has(p)),
+    createFolder: (p) => (folders.has(p) || files.has(p) ? Promise.reject(new Error("Folder already exists.")) : (folders.add(p), later(undefined))),
+    create: (p, data) => (folders.has(p) || files.has(p) ? Promise.reject(new Error("File already exists.")) : (files.set(p, data), later(undefined))),
+    modify: (p, data) => (files.set(p, data), later(undefined)),
+  };
+  return {
+    files,
+    list: (folder) => Promise.resolve([...files.keys()].filter((p) => p.startsWith(folder + "/"))),
+    read: (path) => Promise.resolve(files.get(path) ?? null),
+    write: (path, data) => writeFile(ops, path, data),
+  };
+}
+
+const highlight = (id: string) => ({ id, ts: 0, kind: "highlight" as const, page: 2, rects: [[1, 2, 3, 4]] as [number, number, number, number][], color: "#ffd400", quote: "x", created: 1, author: "mac-aaaa" });
+const stroke = (id: string) => ({ id, ts: 0, page: 1, tool: "pen" as const, color: "#000000", width: 1, opacity: 1, points: [[1, 1, 0.5]] as [number, number, number][], created: 1, author: "mac-aaaa" });
+
+test("leaving a new paper with its annotations and ink unsaved saves both, with no failure reported", async () => {
+  const io = obsidianLikeVault();
+  const stores = new PaperStores(host, io);
+  const failures: string[] = [];
+  stores.onWriteError = (e, kind) => failures.push(`${kind}: ${e instanceof Error ? e.message : String(e)}`);
+  const annotations = await stores.acquire("annotations", "k", "a.pdf");
+  const ink = await stores.acquire("ink", "k", "a.pdf");
+  annotations.put(highlight("h1"));
+  ink.put(stroke("s1"));
+  // Switching to another PDF releases both at once; both write their first file into the paper's new folder.
+  await Promise.all([stores.release("annotations", "k"), stores.release("ink", "k")]);
+  expect(failures).toEqual([]);
+  expect(io.files.get(OWN)).toContain("h1");
+  expect(io.files.get("Papers/_data/k/ink.mac-aaaa.md")).toContain("s1");
 });

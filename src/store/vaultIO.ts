@@ -1,4 +1,5 @@
 import { normalizePath, TFile, type App } from "obsidian";
+import { writeFile, type VaultOps } from "./vaultWrite";
 
 /** The little file access the record store needs; in-memory in tests. */
 export interface VaultIO {
@@ -10,15 +11,27 @@ export interface VaultIO {
   write(path: string, data: string): Promise<void>;
 }
 
-async function ensureFolder(app: App, folder: string): Promise<void> {
-  let path = "";
-  for (const part of folder.split("/").filter(Boolean)) {
-    path = path ? `${path}/${part}` : part;
-    if (!(await app.vault.adapter.exists(path))) await app.vault.createFolder(path);
-  }
+function vaultOps(app: App): VaultOps {
+  return {
+    hasFile: (path) => app.vault.getFileByPath(path) !== null,
+    exists: (path) => app.vault.adapter.exists(path),
+    createFolder: async (path) => {
+      await app.vault.createFolder(path);
+    },
+    create: async (path, data) => {
+      await app.vault.create(path, data);
+    },
+    modify: async (path, data) => {
+      // Not listed yet: written to disk a moment ago by another save, and not yet picked up by the vault.
+      const file = app.vault.getFileByPath(path);
+      if (file) await app.vault.modify(file, data);
+      else await app.vault.adapter.write(path, data);
+    },
+  };
 }
 
 export function obsidianVaultIO(app: App): VaultIO {
+  const ops = vaultOps(app);
   return {
     async list(folder) {
       const f = app.vault.getFolderByPath(normalizePath(folder));
@@ -34,16 +47,6 @@ export function obsidianVaultIO(app: App): VaultIO {
       if (file) return app.vault.read(file);
       return (await app.vault.adapter.exists(normalizePath(path))) ? app.vault.adapter.read(normalizePath(path)) : null;
     },
-    async write(path, data) {
-      const p = normalizePath(path);
-      const file = app.vault.getFileByPath(p);
-      if (file) {
-        await app.vault.modify(file, data);
-        return;
-      }
-      const parent = p.split("/").slice(0, -1).join("/");
-      if (parent) await ensureFolder(app, parent);
-      await app.vault.create(p, data);
-    },
+    write: (path, data) => writeFile(ops, normalizePath(path), data),
   };
 }
