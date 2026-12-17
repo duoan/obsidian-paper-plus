@@ -11,9 +11,9 @@ export const S = {
   pageColorGreen: "Green",
   pageColorDark: "Dark",
   settingCitationClick: "Clicking a citation",
-  settingCitationClickDesc: "What a plain click on a citation like [12] does. Cmd/Ctrl-click does the other.",
-  citationClickBrowser: "Open the cited paper in the browser",
-  citationClickJump: "Jump to the reference list",
+  settingCitationClickDesc: "What a plain click on a citation like [12] does: open the cited paper in your browser, or jump to its entry in the reference list. Cmd/Ctrl-click does the other.",
+  citationClickBrowser: "Open in browser",
+  citationClickJump: "Jump to references",
   settingLinkPreview: "Preview links on hover",
   settingLinkPreviewDesc:
     "Rest the pointer on a citation or a link to a table, figure or section to see that part of the paper in a small window you can scroll.",

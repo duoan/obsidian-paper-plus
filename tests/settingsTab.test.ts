@@ -31,3 +31,14 @@ describe("highlight colors settings", () => {
     expect(first && "control" in first ? first.control : undefined).toBeUndefined();
   });
 });
+
+describe("settings rows on a narrow screen", () => {
+  test("dropdown choices are short, so a dropdown leaves its setting's name and description room on an iPad", () => {
+    const plugin = { settings: { ...DEFAULT_SETTINGS, palette: DEFAULT_SETTINGS.palette.map((c) => ({ ...c })) } } as unknown as PaperPlusPlugin;
+    const defs = new PaperPlusSettingTab({} as App, plugin).getSettingDefinitions();
+    const rows = defs.flatMap((d) => ("items" in d && Array.isArray(d.items) ? d.items : [d])) as SettingDefinition[];
+    const labels = rows.flatMap((r) => ("control" in r && r.control?.type === "dropdown" ? Object.values(r.control.options) : []));
+    expect(labels.length).toBeGreaterThan(5);
+    for (const label of labels) expect(label.length, label).toBeLessThanOrEqual(20);
+  });
+});
