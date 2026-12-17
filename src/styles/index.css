@@ -1210,3 +1210,8 @@ body:not(.is-mobile) .pp-edit-steps {
 .pp-container.pp-tool-underline .pp-annot-image {
   pointer-events: none;
 }
+
+/* Settings: "Color 1" … "Color 8" take the same width, so every row's color picker lines up. */
+.pp-settings-palette .setting-item-name {
+  font-variant-numeric: tabular-nums;
+}

@@ -46,7 +46,12 @@ export class PaperPlusSettingTab extends PluginSettingTab {
       {
         type: "group",
         heading: S.settingPalette,
-        items: this.plugin.settings.palette.map((_, i) => this.paletteColor(i)),
+        cls: "pp-settings-palette",
+        // The explanation gets a row of its own: on a color row its long text pushed that row's color out of line.
+        items: [
+          { name: S.settingPaletteIntro, desc: S.settingPaletteDesc, aliases: [S.settingPalette] },
+          ...this.plugin.settings.palette.map((_, i) => this.paletteColor(i)),
+        ],
       },
     ];
   }
@@ -72,11 +77,10 @@ export class PaperPlusSettingTab extends PluginSettingTab {
     return { name, desc, control: { type: "folder", key, placeholder: DEFAULT_SETTINGS[key] } };
   }
 
-  /** One palette entry: its color and an optional name. The first row explains the palette. */
+  /** One palette entry: its color and an optional name. */
   private paletteColor(i: number): SettingDefinition {
     return {
       name: `${S.paletteColor} ${i + 1}`,
-      ...(i === 0 ? { desc: S.settingPaletteDesc } : {}),
       aliases: [S.settingPalette],
       render: (setting) => {
         const entry = (): PaperPlusSettings["palette"][number] | undefined => this.plugin.settings.palette[i];

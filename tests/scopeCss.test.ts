@@ -16,3 +16,8 @@ test("scopeSelector: Obsidian's body classes (phone, tablet, theme) stay in fron
   expect(scopeSelector(".is-mobile .pp-toolbar-button")).toBe(".is-mobile .pp-view .pp-toolbar-button");
   expect(scopeSelector(".theme-dark .pp-annot")).toBe(".theme-dark .pp-view .pp-annot");
 });
+
+test("scopeSelector: rules for Paper+'s settings page stay global, since it lives outside any view", () => {
+  expect(scopeSelector(".pp-settings-palette .setting-item-name")).toBe(".pp-settings-palette .setting-item-name");
+  expect(scopeSelector(".pp-settingsx")).toBe(".pp-view .pp-settingsx");
+});
