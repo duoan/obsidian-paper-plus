@@ -302,3 +302,27 @@ test("a save that threw but had landed after all counts as saved once the vault 
   expect(said).toEqual(["failed", "saved"]);
   expect(store.retrying).toBe(false);
 });
+
+test("a store with a save still to come (a conflict copy folded in as it closed) isn't let go when its save lands", async () => {
+  const { io, gated, land, tick } = gatedVault();
+  const stores = new PaperStores(host, gated);
+  const first = await stores.acquire("annotations", "k", "a.pdf");
+  first.put(highlight("h1"));
+  const closing = stores.release("annotations", "k");
+  await tick();
+  const copy = "Papers/_data/k/annotations.mac-aaaa 2.md"; // iCloud's copy of our file, with a record of its own
+  const other = new PaperStores(host, { ...io, list: () => Promise.resolve([]) });
+  const s = await other.acquire("annotations", "k", "a.pdf");
+  s.put(highlight("h2"));
+  await s.flush();
+  io.files.set(copy, io.files.get(OWN)!);
+  io.files.delete(OWN);
+  await stores.fileChanged(copy); // folded in: a save of h2 is scheduled
+  await land();
+  await closing;
+  expect(stores.open("annotations", "k")).toBe(first); // not dropped with h2 unsaved
+  const done = first.flush();
+  await land();
+  await done;
+  expect(io.files.get(OWN)).toContain("h2");
+});
