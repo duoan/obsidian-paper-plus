@@ -161,6 +161,16 @@ export class AnnotationController {
   }
 
   /**
+   * Another view moved on from cutting an area's image: cut it here, if this view shows that paper with its document
+   * loaded. (Without the document the cut would be dropped again and handed back.)
+   */
+  takeOverAreaImage(key: string, id: string): void {
+    if (this.paperKey !== key || !this.doc) return;
+    const a = this.store?.get(id);
+    if (a?.kind === "image") void this.ensureAreaImage(a);
+  }
+
+  /**
    * Render an area's PNG from its current rect and save it: only if it's missing, or (`replace`, after a move or a
    * resize) over the old one. Writes and trashes of one image run one after another, from this view or another one
    * showing the paper (plugin.areaImages), each with the area as it is by then.

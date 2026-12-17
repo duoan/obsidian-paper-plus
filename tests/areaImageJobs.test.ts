@@ -178,3 +178,59 @@ test("a save the vault refuses is reported even if the view has reopened the pap
   await job;
   expect(one.failures.map((e) => (e as Error).message)).toEqual(["disk full"]);
 });
+
+test("a moved area's new image, dropped when its view moved on, replaces the old one when the paper opens again", async () => {
+  const { files, listed } = vault();
+  const jobs = new AreaImageJobs(files);
+  const old = new ArrayBuffer(4);
+  listed.set(PATH, old); // the image of where the area was
+  const areas = new Map([["a1", area("a1")]]);
+  const one = view(areas);
+  const moved = jobs.save(one.v, "k", "a1", PATH, true); // moved: cut it again over the old one...
+  await tick();
+  one.show({ key: "other", doc: {} }); // ...but the view opened another PDF first
+  one.cuts[0]!.reject(new Error("Worker was destroyed"));
+  await moved;
+  expect(listed.get(PATH)).toBe(old);
+  const again = view(areas); // the paper opens again: its missing images are cut, and this one isn't missing
+  const opened = jobs.save(again.v, "k", "a1", PATH, false);
+  await tick();
+  again.cuts[0]!.resolve(PNG);
+  await opened;
+  expect(listed.get(PATH)).toBe(PNG);
+  const later = view(areas); // and once replaced, it isn't cut again
+  await jobs.save(later.v, "k", "a1", PATH, false);
+  expect(later.cuts).toHaveLength(0);
+});
+
+test("a cut dropped when its view moved on is handed to another view still showing the paper", async () => {
+  const { files } = vault();
+  const jobs = new AreaImageJobs(files);
+  const handed: string[] = [];
+  jobs.onDropped = (key, id) => handed.push(`${key}/${id}`);
+  const one = view(new Map([["a1", area("a1")]]));
+  const job = jobs.save(one.v, "k", "a1", PATH, false);
+  await tick();
+  one.show(null); // its pane closed while the cut ran
+  one.cuts[0]!.reject(new Error("Worker was destroyed"));
+  await job;
+  expect(handed).toEqual(["k/a1"]);
+});
+
+test("a cut dropped because its view moved on before the job's turn is handed on too", async () => {
+  const { files } = vault();
+  const jobs = new AreaImageJobs(files);
+  const handed: string[] = [];
+  jobs.onDropped = (key, id) => handed.push(`${key}/${id}`);
+  const areas = new Map([["a1", area("a1")]]);
+  const one = view(areas);
+  const two = view(areas);
+  const first = jobs.save(one.v, "k", "a1", PATH, false);
+  const moved = jobs.save(two.v, "k", "a1", PATH, true); // moved in another pane: waits behind the first
+  await tick();
+  two.show({ key: "other", doc: {} }); // that pane moves on before its job's turn
+  one.cuts[0]!.resolve(PNG);
+  await Promise.all([first, moved]);
+  expect(two.cuts).toHaveLength(0);
+  expect(handed).toEqual(["k/a1"]);
+});

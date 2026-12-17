@@ -93,6 +93,12 @@ export default class PaperPlusPlugin extends Plugin {
     this.stores.onWriteError = (e, kind, key) =>
       new Notice(S.saveFailed(kind === "ink" ? "ink" : "annotations", key, e instanceof Error ? e.message : String(e)), 15000);
     this.stores.onRecovered = (kind, key) => new Notice(S.saveRecovered(kind === "ink" ? "ink" : "annotations", key));
+    // A view moved on while cutting an area's image (its pane closed, another PDF): a pane still showing the paper cuts it.
+    this.areaImages.onDropped = (key, id) => {
+      for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
+        if (leaf.view instanceof PaperView) leaf.view.annotations?.takeOverAreaImage(key, id);
+      }
+    };
     this.addCommand({
       id: "import-paper",
       name: S.commandImportPaper,

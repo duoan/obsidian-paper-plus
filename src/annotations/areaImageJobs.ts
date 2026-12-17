@@ -31,18 +31,26 @@ export interface ImageView<Doc> {
  */
 export class AreaImageJobs {
   private readonly queue = new PathQueue();
+  /**
+   * Cuts dropped because their view moved on (another PDF, the tab closed), by path: true if the image was to be
+   * replaced (after a move), so the next cut of that image replaces it even though one is there.
+   */
+  private readonly dropped = new Map<string, boolean>();
+  /** Told when a cut is dropped because its view moved on, so another view still showing the paper can do it. */
+  onDropped: ((key: string, id: string) => void) | null = null;
 
   constructor(private readonly files: ImageFiles) {}
 
   /** Cut an area's image and save it: only if it's missing, or over the old one with `replace`. */
   save<Doc>(view: ImageView<Doc>, key: string, id: string, path: string, replace: boolean): Promise<void> {
-    return this.queue.run(path, () => this.cutAndSave(view, key, id, path, replace));
+    return this.queue.run(path, () => this.cutAndSave(view, key, id, path, replace || this.dropped.get(path) === true));
   }
 
   /** An area was deleted (or its making undone): its image goes to the trash, unless the area is back by then. */
   trash<Doc>(view: ImageView<Doc>, key: string, id: string, path: string): Promise<void> {
     return this.queue.run(path, async () => {
       if (view.area(key, id)?.kind === "image") return;
+      this.dropped.delete(path);
       try {
         await this.files.trash(path);
       } catch (e) {
@@ -53,22 +61,29 @@ export class AreaImageJobs {
 
   private async cutAndSave<Doc>(view: ImageView<Doc>, key: string, id: string, path: string, replace: boolean): Promise<void> {
     const shown = view.showing();
-    const a = shown?.key === key ? view.area(key, id) : undefined;
+    if (shown?.key !== key) return this.drop(key, id, path, replace);
+    const a = view.area(key, id);
     const rect = a?.rects[0];
-    if (!shown || a?.kind !== "image" || !rect) return;
-    if (this.files.has(path) && !replace) return;
+    if (a?.kind !== "image" || !rect) return;
+    if (this.files.has(path) && !replace) {
+      this.dropped.delete(path);
+      return;
+    }
     let png: ArrayBuffer;
     try {
       png = await view.cut(shown.doc, a.page, rect);
     } catch (e) {
       // The view closed the document while cutting from it (another PDF, the tab closed, the paper reopened), which
-      // makes the render fail: not a failure to report. The image is cut again when the paper next opens here.
+      // makes the render fail: not a failure to report. Another view showing the paper cuts it, or this one when the
+      // paper next opens here.
       if (view.showing()?.doc === shown.doc) view.failed(e);
+      else this.drop(key, id, path, replace);
       return;
     }
-    if (view.showing()?.key !== key) return;
+    if (view.showing()?.key !== key) return this.drop(key, id, path, replace);
     try {
       await this.files.write(path, png);
+      this.dropped.delete(path);
       // The view moved to another paper while it saved: this paper's store isn't here to ask, so the image stays.
       if (view.showing()?.key !== key) return;
       // Deleted while it rendered: don't leave the image behind.
@@ -78,5 +93,11 @@ export class AreaImageJobs {
     } catch (e) {
       view.failed(e);
     }
+  }
+
+  /** A cut its view moved on from: remembered (a replace stays a replace) and handed to whoever shows the paper. */
+  private drop(key: string, id: string, path: string, replace: boolean): void {
+    this.dropped.set(path, replace || this.dropped.get(path) === true);
+    this.onDropped?.(key, id);
   }
 }
