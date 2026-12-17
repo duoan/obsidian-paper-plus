@@ -46,7 +46,7 @@
    - 给私有仓库装上目录的 GitHub App（只读）。目录会核对公开 release 和私有源码的构建结果是否一致。
 10. **通知**：建议打开 **Action required** 邮件通知。插件检查失败、需要处理时会收到邮件。
 
-## 2. 对照检查结果（2026-12-10）
+## 2. 对照检查结果（2026-12-10，1.2.0 时更新）
 
 | 要求 | 结果 |
 |---|---|
@@ -56,8 +56,8 @@
 | `LICENSE` | ✓：GitHub 的 license API 识别为 MIT |
 | 遵守打包进来的代码的许可证 | ✓：`THIRD_PARTY_NOTICES.md` 列出所有包，许可证全文附在 `main.js` 末尾 |
 | 没有 `fundingUrl` | ✓（不接受赞助就不要写这个字段） |
-| 官方 ESLint 插件 | ✓：已经用的是最新版 0.6.0（2026-11-14 发布），没有错误，也没有警告。目录扫描用的规则比本地 0.6.0 严：1.0.0 审核报了 1 个 Error（`click.ts` 直接写 `element.style`，连清空也不行，改用 `setCssStyles`）和 8 个 Warning（`require()`，改成 import 和 `import()`）。2026-12-11 对标签 1.0.1 的预览扫描：Completed，只有一项 Dependencies Pass，没有 Error、Warning |
-| 行为（Behavior）扫描 | ⚠（保留，2026-12-11 决定）：只在发版审核里跑，预览扫描不跑。1.0.1 的发版审核和 1.0.0 一样，有 2 个 Warning：用 `fs` 直接访问文件系统、用 `child_process` 执行命令。两个都来自 agent 路线（用本机的 Claude Code、Codex、agy 写总结），README 的 Privacy 节都写明了；去掉它们就得去掉这个功能，你选择保留。另有 2 个 Recommendation：枚举 vault 文件（论文索引）、读写剪贴板（复制标注）。都不影响上架 |
+| 官方 ESLint 插件 | ✓：已经用的是最新版 0.6.0（2026-11-14 发布），没有错误，也没有警告。目录扫描用的规则比本地 0.6.0 严：1.0.0 审核报了 1 个 Error（`click.ts` 直接写 `element.style`，连清空也不行，改用 `setCssStyles`）和 8 个 Warning（`require()`，改成 import 和 `import()`）。2026-12-11 对标签 1.0.1 的预览扫描：Completed，只有一项 Dependencies Pass，没有 Error、Warning。1.2.0 起 manifest 不再只限桌面，lint 会多开几条移动端规则（比如不许用正则后行断言，iOS 16.4 以前不支持），所以 lint 要在改过 manifest 的发版提交上跑（见第 5 节） |
+| 行为（Behavior）扫描 | 待看（1.2.0）：只在发版审核里跑，预览扫描不跑。1.0.0 到 1.1.0 有 2 个 Warning：用 `fs` 直接访问文件系统、用 `child_process` 执行命令，都来自 agent 路线（用本机的 Claude Code、Codex、agy 写总结）。1.2.0 去掉了全部 AI 功能，源码不再用 Node 模块（`tests/nodeFree.test.ts` 检查），这 2 个 Warning 应该消失。另有 2 个 Recommendation：枚举 vault 文件（论文索引）、读写剪贴板（复制标注），1.2.0 里仍然有。都不影响上架 |
 | **1.0.1 发版审核**（2026-12-11） | ✓ Completed：Releases（main.js、styles.css 的 artifact attestation 都验证通过）、Dependencies、Build verification（main.js 逐字节复现）都是 Pass；Manifest 和 Source code 没有任何问题；只剩上面那 2 个 Behavior Warning |
 | **目录条目公开** | ✓（2026-12-11 你点了 Publish）：https://community.obsidian.md/plugins/paper-plus 。README 的安装说明改成从 Obsidian 的社区插件里装 |
 | 不用 `innerHTML`、不打调试日志、不用全局 `app`、没有默认快捷键、命令 id 不带插件 id | ✓ |
@@ -65,26 +65,26 @@
 | `npm run build` 就是生产构建 | ✓：类型检查，然后 esbuild production，然后生成 CSS |
 | 发版流程 | ✓：`npm version`，然后 GitHub Actions 自动建草稿 release（见第 5 节） |
 | README 说明联网 | ✓：Privacy 节 |
-| README 说明需要账号或付费 | ✓（2026-12-10 补上）：只有 AI 总结需要 Anthropic、OpenAI 或 Google 的账号；其他功能都不需要账号，也不用付费 |
-| README 说明读写 vault 以外的文件 | ✓（2026-12-10 改正）：原先写着"不读写 vault 以外的文件"，但 agent 路线会在系统临时文件夹里放一份论文副本，还会到常见安装位置查找 agent 程序。现在这两点都写明了 |
-| 用了 Node/Electron API 就必须 `isDesktopOnly: true` | ✓（2026-12-10 改）：agent 路线会加载 `fs`、`os`、`path`、`child_process`。决定只做桌面版以后，manifest 改成了 `true` |
-| 设置页接入声明式设置 API（`getSettingDefinitions()`，Obsidian 1.13+） | ✓（2026-12-10 接入）：所有设置项都改成声明式。在 1.15.1 的设置搜索里搜 "Semantic Scholar"、"codex"、"highlight colors" 都能找到；当前没显示的设置项（比如没选 Codex 时的 Codex 模型）不会出现在搜索结果里 |
-| `minAppVersion` 合适 | ✓（2026-12-10 改）：提到 1.15.1，也就是实际测过的版本，也是当前 Obsidian 正式版。声明式设置 API 需要 1.13 以上，原来写的 1.11.4 已经不够了 |
-| 平台 | ⚠：只在 macOS 上测过。Windows 和 Linux 应该能用（agent 路线对 Windows 的路径做了处理），但没测过，README 里写明了 |
-| 三个 agent 的总结都真实可用 | ✓：Codex、Antigravity 和 Claude Code 都在测试 vault 里真实跑通过。Claude Code 那次（2026-12-10）用的是 Max 订阅，22 秒写好《Attention Is All You Need》的总结和 8 个关键词，临时文件夹删干净了，也没有留下会话记录。只有直接用 Claude API key 这条路还没真实跑过（要按次付费） |
-| README 有演示 | ✓：`docs/demo.gif`（40 秒，0.9 MB） |
+| README 说明需要账号或付费 | ✓（1.2.0 改）：没有 AI 以后，所有功能都不需要账号，也不用付费。Semantic Scholar 的 API key 是可选的 |
+| README 说明读写 vault 以外的文件 | ✓（1.2.0 改）：1.1.0 的 agent 路线会在系统临时文件夹里放一份论文副本，还会查找 agent 程序。去掉以后，插件不再读写 vault 以外的文件，也不运行任何程序，README 的 Privacy 节这样写 |
+| 用了 Node/Electron API 就必须 `isDesktopOnly: true` | ✓（1.2.0 改）：1.0.0 到 1.1.0 因为 agent 路线加载 `fs`、`os`、`path`、`child_process`，只能是 `true`。1.2.0 去掉了它们，`tests/nodeFree.test.ts` 检查打包结果不含 Node 模块，manifest 改成 `false`，iPad 和手机也能装 |
+| 设置页接入声明式设置 API（`getSettingDefinitions()`，Obsidian 1.13+） | ✓（2026-12-10 接入）：所有设置项都是声明式的，在 1.15.1 的设置搜索里搜 "Semantic Scholar"、"highlight colors" 都能找到。1.2.0 在 iPad 上测出两处排版问题（第一个颜色被说明文字挤开；引用设置的下拉框太宽），已修，并有测试限制下拉选项的长度 |
+| `minAppVersion` 合适 | ✓（2026-12-10 改）：提到 1.15.1，也就是实际测过的版本，也是当前 Obsidian 正式版。声明式设置 API 需要 1.13 以上，原来写的 1.11.4 已经不够了。1.2.0 起 iPad 也要 1.15.1 以上 |
+| 平台 | ⚠（1.2.0）：在 macOS 和 iPad 上测过，iPad 是你按 `docs/ipad-checklist.md` 的必过项真机测的。Windows、Linux、iPhone 和安卓应该能用，但没测过，README 里写明了 |
+| 三个 agent 的总结都真实可用 | 不再适用：1.2.0 去掉了全部 AI 功能（总结、导入时总结、概念笔记），agent 路线和 Claude API key 都没有了 |
+| README 有演示 | ⚠：`docs/demo.gif`（40 秒，0.9 MB）是 2026-12-10 录的，还是 1.1.0 的工具栏，要重录 |
 | 仓库公开，或者走"私有源码" | ✓（2026-12-10 公开）：见第 3 节决定 1 |
-| 目录截图 | ✓（2026-12-10）：`docs/screenshots/` 里 4 张 1200×800 的 PNG，每张不到 0.4 MB：暗色阅读和引用预览、从链接导入、高亮和手写、论文笔记和 graph view。都只截了 Obsidian 窗口，内容来自测试 vault |
+| 目录截图 | ⚠（1.2.0）：`docs/screenshots/` 里现在是 3 张 1200×800 的 PNG（暗色阅读和引用预览、从链接导入、高亮和手写），都是 2026-12-10 截的。原来的第 4 张（论文笔记里的 AI 总结和 graph view）在 1.2.0 删掉了；第 3 张的工具栏末尾还有已删掉的 AI 按钮，要重截。还没有手机截图 |
 
 ## 3. 需要你决定的
 
-### 已定：只做桌面版（2026-12-10）
+### 已改：支持 iPad，去掉 AI（1.2.0）
 
-你决定不做 iPad。于是：
+2026-12-10 你先决定只做桌面版：manifest 是 `isDesktopOnly: true`，保留本地 agent 路线写总结。后来改了：
 
-- manifest 改成 `isDesktopOnly: true`，符合"用了 Node API 就必须只支持桌面"的规则。
-- 本地 agent 路线（Claude Code、Codex、Antigravity）保留；没装 agent，或者在设置里选了 API key 时，用 Claude API key。
-- iPad 专用的文字和 iOS 专用的 CSS 删掉了，iPad 验证清单也删了。触摸、手写笔和双指缩放的代码保留，桌面的触摸屏和数位板也用得上。
+- 2026-12-13 重新做 iPad：先把 agent 拆到一个单独的桌面插件里，让 Paper+ 本身不再用 Node API。
+- 2026-12-15 你决定去掉全部 AI 功能，Mac 和 iPad 都去掉，那个单独的插件也不要了。
+- 1.2.0 的发版提交把 manifest 改成 `isDesktopOnly: false`。iPad 验证清单是 `docs/ipad-checklist.md`。
 
 ### 决定 1：源码公开还是私有（已定：公开，2026-12-10）
 
@@ -99,7 +99,7 @@
 
 ### 决定 2：其他
 
-- **付费类型选 Optional payment**：FAQ 说，依赖付费的第三方服务就选这个。AI 总结必须用付费 API 或订阅，其他功能免费。
+- **付费类型**：1.0.0 到 1.1.0 选的是 Optional payment（FAQ 说，依赖付费的第三方服务就选这个），因为 AI 总结要用付费 API 或订阅。1.2.0 没有 AI 了，所有功能免费，要在 Edit listing 里改成 **Free**。
 - **首个提交版本用 `1.0.0`**。在那之前，可以先发 `0.x` 给自己和少数人用 BRAT 试用（见第 6 节）。
 
 ## 4. 提交前的清单
@@ -109,7 +109,7 @@
 1. ✓ 确定 `minAppVersion`（1.15.1）。
 2. ✓ 设置页接入 `getSettingDefinitions()`，lint 没有警告了。
 3. ✓ 按决定 1 处理仓库（已公开）。
-4. ✓ 准备桌面截图，1200×800：见 `docs/screenshots/`。只做桌面版，不需要手机截图。
+4. ✓ 准备桌面截图，1200×800：见 `docs/screenshots/`。1.2.0 起手机上也能装，手机截图（900×1600）是可选的，还没做。
 5. 发 `1.0.0`（见第 5 节），然后到 community.obsidian.md 提交。
 6. 看自动审核的结果，有 Error 就修，然后发 `1.0.1`。
 7. 在 Edit listing 里填好图标、描述、分类、付费类型和截图，然后 Publish。
@@ -130,14 +130,14 @@
   5. 建一个**草稿** release，附上 `main.js`、`manifest.json`、`styles.css`。
 - `.github/workflows/ci.yml`：每次推送 main 或开 PR 时跑同样的检查。
 
-步骤：
+步骤（1.2.0 是这样发的）：
 
-```bash
-npm version 1.0.0
-git push origin main --follow-tags
-```
-
-然后到 GitHub 的 Releases 页面，检查草稿里的三个文件，补上更新说明，点 Publish。只有发布后的 release 用户才看得到。
+1. 在 main 上确认工作区干净，然后 `npm version x.y.z`。要同时改 manifest 的其他字段时（1.2.0 改了 `isDesktopOnly`），先改好再加 `--force`，让改动进同一个发版提交。
+2. **在发版提交上**把 Release 工作流的步骤都跑一遍：`npm ci`、`npm run typecheck`、`npm run lint`、`npm test`、`npm run build`。lint 有几条规则看 manifest 的 `isDesktopOnly`，在改 manifest 之前跑会漏掉。
+3. 先只推标签：`git push origin x.y.z`。Release 工作流会建好草稿。
+4. 用 `gh release download` 下载草稿里的三个文件，和本地构建核对哈希，再对每个文件跑 `gh attestation verify`。
+5. 补上更新说明，点 Publish，标为 Latest。只有发布后的 release 用户才看得到。
+6. 再推 main：`git push origin main`。目录读的是默认分支的 manifest，先发布再推 main，就不会出现 main 已经是新版本、release 却还没发布的空档。
 
 另外两点：
 
@@ -159,12 +159,10 @@ git push origin main --follow-tags
 
 ## 8. 风险
 
-- **体积**：`main.js` 约 3.5 MB，主要是 pdf.js。在桌面上加载很快，但下载和更新比一般插件大。
-- **Windows 和 Linux 没在 Obsidian 里测过**：单元测试从 2026-12-11 起在 CI 里跑 Linux、Windows、macOS 三个平台，但真实的界面只在 macOS 上试过。有人报问题时，需要在那两个平台上复现。
-- **Claude 模型**：默认模型 id 写在设置里。Anthropic 下线这个模型后，用户要手动改，或者等插件更新默认值。
-- **本地 agent 路线**：
-  - **订阅额度**：用户的 agent 如果登录的是订阅（Claude Pro/Max、ChatGPT、Google），这个插件就是让第三方工具使用订阅额度。Anthropic 对第三方产品使用 claude.ai 登录有限制：Agent SDK 文档写过，未经批准，第三方开发者不能在自己的产品里提供 claude.ai 登录或它的额度。OpenAI 和 Google 的条款也要各查一遍，确认是否适用于"运行用户自己装的 agent"。
-  - **命令行参数会变**：Codex 的 `--disable <功能名>`、agy 的 stream-json 输入格式（文档没写，是从程序里查出来的），都可能在新版本里改掉。改了以后，总结会显示 agent 自己的报错，不会写坏笔记；但插件需要跟着更新。
+- **体积**：`main.js` 约 2.9 MB（1.2.0），主要是 pdf.js。在 Mac 和 iPad 上都能正常加载，但下载和更新比一般插件大。
+- **Windows 和 Linux 没在 Obsidian 里测过**：单元测试从 2026-12-11 起在 CI 里跑 Linux、Windows、macOS 三个平台，但真实的界面只在 macOS 上试过。有人报问题时，需要在那两个平台上复现。iPhone 和安卓也没测过。
+- **旧版 iOS**：iOS 16.4 以前的 WebKit 不支持正则后行断言，插件代码里一个都不能有（lint 和 `tests/iosRegex.test.ts` 检查）。pdf.js 在 PDF 内搜索、且搜索词以空格开头时还会用到一个，旧版 iOS 上这种搜索会出错。
+- **设置在多台设备间共享**：`data.json` 随 vault 同步。还在用 1.1.0 的设备保存设置时，会把 1.2.0 的新选项（页面颜色、工具颜色、新增的三种颜色）重置掉，1.2.0 的发版说明提醒了所有设备都要更新。
 - **外部 API**：
   - Semantic Scholar 不带 key 时限流比较严。
   - arXiv 要求每 3 秒最多 1 个请求，导入时已经遵守。
@@ -179,4 +177,29 @@ git push origin main --follow-tags
 - **新功能**：没有内部链接的 PDF（如 Segment Anything、部分出版社或打印出来的 PDF），也能点引用了。插件从页面文字里读出参考文献列表，把 `[12]` 和 `(Gehring et al., 2016)` 这类引用变成链接，点击、⌘ 点击、悬停预览都和普通引用一样。有内部链接的 PDF 不受影响。
 - **CI**：单元测试也在 Windows 和 macOS 上跑。
 
-发布检查：Release 工作流每一步都通过（含构建来源证明）；草稿里的 `main.js`、`manifest.json`、`styles.css` 和本地构建逐字节相同，三个文件的 `gh attestation verify` 都通过；发布后 latest 是 `1.1.0`，公开下载的文件也和本地构建相同。目录会自动对新版本跑发版审核，结果出来后记在这里。
+发布检查：Release 工作流每一步都通过（含构建来源证明）；草稿里的 `main.js`、`manifest.json`、`styles.css` 和本地构建逐字节相同，三个文件的 `gh attestation verify` 都通过；发布后 latest 是 `1.1.0`，公开下载的文件也和本地构建相同。目录会自动对新版本跑发版审核，结果出来后记在这里。（这次的审核结果后来没有记下来。）
+
+## 10. 1.2.0（2026-12-16 发布）
+
+1.1.0 之后的改动，2026-12-16 按你的决定发成 `1.2.0`：
+
+- **iPad**：触摸滚动和双指缩放，Apple Pencil 高亮和手写（有压感，防手掌误触），长按引用或链接预览，工具栏上的撤销和重做按钮。manifest 改成 `isDesktopOnly: false`。
+- **Zotero 式标注工具**：高亮文字、下划线、便签、文本框、框选区域（存成图片）、手写。每个工具记住自己的颜色；调色板是 Zotero 的八种颜色。
+- **标注列表**：侧栏按阅读顺序列出所有标注，可以搜索、按颜色和种类筛选，拖进任意笔记。
+- **移动和撤销**：便签和区域可以拖动，区域可以调大小；所有标注和笔迹的改动都能撤销、重做。
+- **页面颜色**：白、豆沙、绿、暗，或者跟随主题。
+- **去掉全部 AI 功能**：总结、导入时总结、概念笔记和相关设置。
+
+发布前的检查：
+
+- 两个 QA：一个读代码审查，一个在 Personal 里实际操作测试。报的问题都修了，每个修复单独提交，并在 Obsidian 里验证过。
+- 产品经理的结论：可以发给所有人，前提是你先在自己的 iPad 上用发版版本跑一遍必过清单。
+- 你在 iPad 上测出两处设置页的排版问题（第一个颜色被说明文字挤开；引用设置的下拉框太宽，把说明挤到左边），都修了，你复查通过。
+- 重做发版提交时发现：manifest 改成不只桌面以后，lint 会报正则后行断言。之前那两次发版提交推上去都会构建失败。另有两处后行断言写在字符串里，插件加载时就会执行，旧版 iOS 上会让插件加载失败。四处都改写了，并加了测试。
+
+发布检查：Release 工作流每一步都通过（含构建来源证明）。草稿里的 `main.js`、`manifest.json`、`styles.css` 和本地构建逐字节相同，三个文件的 `gh attestation verify` 都通过，确认由标签 `1.2.0`、提交 `10f56a7` 构建。发布后 latest 是 `1.2.0`。推送 main 后，CI 在 Linux、Windows、macOS 上都通过。
+
+还要做的（你在目录里）：
+
+- 管理页点 **Check for new releases**，看 1.2.0 的发版审核结果，记在这里。预期 `fs`、`child_process` 的 Behavior Warning 消失。
+- **Edit listing**：描述去掉 AI 总结，付费类型改成 **Free**，删掉旧的第 4 张截图。第 3 张截图和 `docs/demo.gif` 要按新工具栏重做。
