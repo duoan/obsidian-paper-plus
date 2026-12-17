@@ -40,8 +40,11 @@ interface Placed {
 
 const BRACKET_LABEL = /^\[(\d{1,3})\]/;
 const DOTTED_LABEL = /^(\d{1,3})\.\s/;
-/** A year as references print it (2015, 2015b), not part of an arXiv id (2005.14165) or a DOI (10.1000/2019.5). */
-const YEAR = /(?<![\d.])(?:19|20)\d{2}[a-z]?(?![\p{L}\d]|\.\d)/gu;
+/**
+ * A year as references print it (2015, 2015b), not part of an arXiv id (2005.14165) or a DOI (10.1000/2019.5).
+ * The year is group 1; the character before it is matched rather than looked behind, which iOS before 16.4 can't parse.
+ */
+const YEAR = /(?:^|[^\d.])((?:19|20)\d{2}[a-z]?)(?![\p{L}\d]|\.\d)/gu;
 /** Accents some PDFs set as separate characters ("N´ev´eol"). */
 const SPACING_ACCENTS = /[´¨`ˆ˜ˇ˘˙˚˛˝¯]\s?/g;
 /** How far right of the column's edge a label may start: labels are often right-aligned ("[9]" under "[10]"). */
@@ -164,8 +167,9 @@ const PARTICLE = /^(?:van|von|de|der|den|di|da|du|le|la|del|della|dos|ten|ter)$/
  */
 function firstAuthorWords(text: string): string[] {
   const body = text.replace(/^\[\d{1,3}\]\s*|^\d{1,3}\.\s+/, "");
-  const cut = /,|\s(?:and|&)\s|(?<=\p{Ll})\.\s/u.exec(body);
-  const name = cut ? body.slice(0, cut.index) : body.slice(0, 60);
+  // A comma, "and", or a full stop after a lower-case letter (the letter is group 1 and stays in the name).
+  const cut = /,|\s(?:and|&)\s|(\p{Ll})\.\s/u.exec(body);
+  const name = cut ? body.slice(0, cut.index + (cut[1]?.length ?? 0)) : body.slice(0, 60);
   const words = name.split(/\s+/).filter(Boolean);
   if (words.length > 5 || words.some((w) => /^\p{Ll}/u.test(w) && !PARTICLE.test(w))) return [];
   return foldName(name)
@@ -187,14 +191,14 @@ export function parseBibliography(pages: TextItemLite[][], region: RefRegion, wi
   const entries = groups.map((group): BibEntry => {
     const first = group[0]!;
     const text = joinLines(group.map((p) => p.line));
-    const years = [...text.matchAll(YEAR)];
+    const years = [...text.matchAll(YEAR)].map((m) => ({ year: m[1]!, index: m.index + m[0].length - m[1]!.length }));
     return {
       page: first.page,
       x: first.line.x,
       top: first.line.y + 0.75 * first.line.h,
       label: labels.get(first) ?? null,
       firstAuthor: numeric ? [] : firstAuthorWords(text),
-      years: years.map((m) => m[0]),
+      years: years.map((y) => y.year),
       soloAuthor: !/\s(?:and|&)\s/.test(text.slice(0, Math.min(years[0]?.index ?? 150, 150))),
       text,
     };

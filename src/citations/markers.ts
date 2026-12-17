@@ -56,15 +56,21 @@ export function numericMarkers(raw: string): Marker[] {
 
 const ACCENTS = "´¨`ˆ˜ˇ˘˙˚˛˝¯";
 const PARTICLES = "[Vv]an|[Vv]on|[Dd]e|[Dd]er|[Dd]en|[Dd]i|[Dd]a|[Dd]u|[Ll]e|[Ll]a|[Dd]el|[Dd]ella|[Dd]os|[Tt]en|[Tt]er";
-/** A surname: capitalised, not an acronym (WMT, LSTM) or a possessive (LeCun's), maybe after "van den" and the like. */
-const NAME = `(?:(?:${PARTICLES})\\s+)*\\p{Lu}[\\p{Ll}'’${ACCENTS}][\\p{L}'’${ACCENTS}-]*(?<!['’]s)`;
+const WORD_CHAR = `[\\p{L}'’${ACCENTS}-]`;
+/**
+ * A surname: capitalised, not an acronym (WMT, LSTM) or a possessive (LeCun's), maybe after "van den" and the like.
+ * A name is always followed by a space or a comma, so it runs to the end of its word; the possessive check looks ahead
+ * over that word, as iOS before 16.4 can't parse a lookbehind.
+ */
+const NAME = `(?:(?:${PARTICLES})\\s+)*(?!${WORD_CHAR}*['’]s(?!${WORD_CHAR}))\\p{Lu}[\\p{Ll}'’${ACCENTS}]${WORD_CHAR}*`;
 const YEAR = "(?:19|20)\\d{2}[a-z]?(?![\\p{L}\\d])";
 /**
  * One author, two (and, &), three or more, or "et al.", then the year: after a comma ("Cho et al., 2014"), a space
- * (AAAI: "Cho et al. 2014") or an opening bracket ("Cho et al. (2014)").
+ * (AAAI: "Cho et al. 2014") or an opening bracket ("Cho et al. (2014)"). Group 1 is what comes before the first name
+ * (nothing, or a character that isn't part of a word), so a name only starts a word.
  */
 const AUTHOR_YEAR = new RegExp(
-  `(?<![\\p{L}'’-])(${NAME})(?:(\\s+et\\s+al\\.?)|\\s+(?:and|&)\\s+(${NAME})|((?:,\\s+${NAME})+,?\\s+(?:and|&)\\s+${NAME}))?(?:,\\s*|\\s+[[(]\\s*|\\s+)(${YEAR})`,
+  `(^|[^\\p{L}'’-])(${NAME})(?:(\\s+et\\s+al\\.?)|\\s+(?:and|&)\\s+(${NAME})|((?:,\\s+${NAME})+,?\\s+(?:and|&)\\s+${NAME}))?(?:,\\s*|\\s+[[(]\\s*|\\s+)(${YEAR})`,
   "gu",
 );
 const MORE_YEARS = new RegExp(`^\\s*,\\s*(${YEAR})`, "u");
@@ -81,16 +87,17 @@ export function authorYearMarkers(raw: string, accept: (key: CitationKey) => boo
   const out: Marker[] = [];
   const re = new RegExp(AUTHOR_YEAR);
   for (let m = re.exec(text); m; m = re.exec(text)) {
-    const name = surname(m[1]!);
-    const second = m[3] ? surname(m[3]) : undefined;
-    const authors = m[2] || m[4] ? 3 : second ? 2 : 1;
+    const start = m.index + m[1]!.length;
+    const name = surname(m[2]!);
+    const second = m[4] ? surname(m[4]) : undefined;
+    const authors = m[3] || m[5] ? 3 : second ? 2 : 1;
     const key = (year: string): CitationKey => (second ? { name, year, second, authors } : { name, year, authors });
-    if (!accept(key(m[5]!))) {
-      re.lastIndex = m.index + 1;
+    if (!accept(key(m[6]!))) {
+      re.lastIndex = start + 1;
       continue;
     }
     const end = m.index + m[0].length;
-    out.push({ ...span(at, m.index, end), key: key(m[5]!) });
+    out.push({ ...span(at, start, end), key: key(m[6]!) });
     let rest = end;
     for (let more = MORE_YEARS.exec(text.slice(rest)); more; more = MORE_YEARS.exec(text.slice(rest))) {
       const yearEnd = rest + more[0].length;

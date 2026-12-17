@@ -90,3 +90,13 @@ test("a word before the authors doesn't hide the citation, given which names the
     ["Sang and De Meulder, 2003", { name: "sang", year: "2003", second: "meulder", authors: 2 }],
   ]);
 });
+
+test("a possessive (either apostrophe), on the first or second author, or a capital inside a hyphenated word isn't a citation", () => {
+  const raw = "LeCun’s 2015 work, Smith and Lee’s 2019 one, the pre-Hinton, 2006 era, O'Neil's, 2001, and then (Cho, 2014).";
+  expect(shown(raw, authorYearMarkers(raw))).toEqual([["Cho, 2014", { name: "cho", year: "2014", authors: 1 }]]);
+});
+
+test("a citation at the very start of the text starts at its first letter", () => {
+  const raw = "Vaswani et al., 2017 introduced it.";
+  expect(shown(raw, authorYearMarkers(raw))).toEqual([["Vaswani et al., 2017", { name: "vaswani", year: "2017", authors: 3 }]]);
+});
