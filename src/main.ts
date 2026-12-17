@@ -5,6 +5,7 @@ import { exportFailureMessage, exportOutcome } from "./export/outcome";
 import { exportAnnotatedPdf } from "./export/pdf";
 import { pdfForKey, pdfLink, registerAnnotationsBlock } from "./annotations/codeBlock";
 import { PaperStores } from "./store/paperStores";
+import { noticeError, paperName } from "./store/saveNotice";
 import { obsidianVaultIO } from "./store/vaultIO";
 import { imagePath } from "./annotations/areaImage";
 import { AreaImageJobs } from "./annotations/areaImageJobs";
@@ -92,9 +93,11 @@ export default class PaperPlusPlugin extends Plugin {
       if (activeDocument.visibilityState === "hidden") this.saveEverything();
     });
     this.registerDomEvent(activeWindow, "pagehide", () => this.saveEverything());
-    this.stores.onWriteError = (e, kind, key) =>
-      new Notice(S.saveFailed(kind === "ink" ? "ink" : "annotations", key, e instanceof Error ? e.message : String(e)), 15000);
-    this.stores.onRecovered = (kind, key) => new Notice(S.saveRecovered(kind === "ink" ? "ink" : "annotations", key));
+    this.stores.onWriteError = (e, kind, key) => {
+      console.error(`Paper+: could not save the ${kind} of ${key}`, e);
+      new Notice(S.saveFailed(kind, paperName(key, this.stores.pdfPath(key)), noticeError(e)), 15000);
+    };
+    this.stores.onRecovered = (kind, key) => new Notice(S.saveRecovered(kind, paperName(key, this.stores.pdfPath(key))));
     // A view moved on while cutting an area's image (its pane closed, another PDF): a pane still showing the paper cuts it.
     this.areaImages.onDropped = (key, id) => {
       for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
