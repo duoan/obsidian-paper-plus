@@ -37,6 +37,7 @@ export class InkController {
       void this.plugin.stores.release("ink", key);
       return;
     }
+    this.plugin.stores.reportIfFailing("ink", key);
     this.store = store;
     this.key = key;
     this.unsubscribe = store.onChange(() => this.redrawAll());

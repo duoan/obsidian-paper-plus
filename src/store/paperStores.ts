@@ -39,7 +39,7 @@ export class PaperStores {
   /** The PDF each paper key belongs to, as views report it (annotation files link to it). */
   private readonly pdfPaths = new Map<string, string>();
 
-  /** Told when a paper's records stop saving (they keep retrying), and again when it's opened while they still fail. */
+  /** Told when a paper's records stop saving (they keep retrying), and again when a view opens it while they still fail. */
   onWriteError: ((error: unknown, kind: LogKind, key: string) => void) | null = null;
   /** Told when a paper's records save again after failing. */
   onRecovered: ((kind: LogKind, key: string) => void) | null = null;
@@ -76,9 +76,16 @@ export class PaperStores {
       if (this.entries.get(id) === entry) this.entries.delete(id);
       throw e;
     }
-    // Opened again while its saves still fail (its last view closed meanwhile): say so again, or you'd go on unaware.
-    if (entry.store.retrying && entry.refs === 1) this.onWriteError?.(entry.store.lastError, kind, key);
     return entry.store as unknown as RecordStore<KindRecord[K]>;
+  }
+
+  /**
+   * A PDF view opened a paper: if its saves still fail (its last view closed meanwhile), say so again, or you'd go on
+   * annotating unaware. Only views ask: a note's annotations block redrawn, an export or a copy shouldn't.
+   */
+  reportIfFailing(kind: LogKind, key: string): void {
+    const store = this.entries.get(`${kind}:${key}`)?.store;
+    if (store?.retrying) this.onWriteError?.(store.lastError, kind, key);
   }
 
   /** A paper's store right now, if a view already has it open and loaded; null otherwise. */

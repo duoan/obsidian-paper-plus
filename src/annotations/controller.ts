@@ -400,6 +400,7 @@ export class AnnotationController {
       void this.plugin.stores.release("annotations", key);
       return;
     }
+    this.plugin.stores.reportIfFailing("annotations", key);
     this.doc = doc;
     this.store = store;
     this.paperKey = key;

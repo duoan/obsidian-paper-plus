@@ -241,13 +241,17 @@ test("a paper whose save still fails says so again when it's reopened, and says 
   const first = await stores.acquire("annotations", "k", "a.pdf");
   first.put(highlight("h1"));
   await stores.release("annotations", "k");
-  const again = await stores.acquire("annotations", "k", "a.pdf"); // still failing: you'd go on annotating unaware
+  const block = await stores.acquire("annotations", "k"); // the paper note's annotations block, redrawn: no notice
+  await stores.release("annotations", "k");
+  const again = await stores.acquire("annotations", "k", "a.pdf"); // the PDF opened again while it still fails...
+  stores.reportIfFailing("annotations", "k"); // ...which its view reports, or you'd go on annotating unaware
   again.put(highlight("h2"));
   await again.flush().catch(() => undefined); // fails again: no third notice for the same run of failures
   down = false;
   await again.flush();
   await again.flush(); // nothing new: no second "saved"
   expect(said).toEqual(["failed annotations k: offline", "failed annotations k: offline", "saved annotations k"]);
+  expect(block).toBe(again);
 });
 
 test("our own file listed by the vault before the store ever read it is merged, not replaced, on the first save", async () => {
