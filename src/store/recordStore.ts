@@ -162,9 +162,20 @@ export class RecordStore<T extends LogRecord> {
     if (text === this.lastWritten) return;
     const previous = this.lastWritten;
     this.lastWritten = text; // set before writing, so the vault's echo of this write is recognised
+    let foundOnDisk = false;
     try {
-      await this.io.write(this.ownPath, text);
+      await this.io.write(this.ownPath, text, (existing) => {
+        // Our file was on disk though we never read it (iCloud putting it back as the paper loaded): keep its records.
+        for (const r of this.safeDecode(existing)) this.adoptOwn(r);
+        foundOnDisk = true;
+        this.lastWritten = this.codec.encode([...this.own.values()]);
+        return this.lastWritten;
+      });
       this.failing = false;
+      if (foundOnDisk) {
+        this.recompute();
+        this.notify();
+      }
     } catch (e) {
       this.lastWritten = previous;
       if (!this.failing) {

@@ -67,12 +67,13 @@ function obsidianLikeVault(): VaultIO & { files: Map<string, string> } {
     createFolder: (p) => (folders.has(p) || files.has(p) ? Promise.reject(new Error("Folder already exists.")) : (folders.add(p), later(undefined))),
     create: (p, data) => (folders.has(p) || files.has(p) ? Promise.reject(new Error("File already exists.")) : (files.set(p, data), later(undefined))),
     modify: (p, data) => (files.set(p, data), later(undefined)),
+    read: (p) => (files.has(p) ? later(files.get(p)!) : Promise.reject(new Error("ENOENT"))),
   };
   return {
     files,
     list: (folder) => Promise.resolve([...files.keys()].filter((p) => p.startsWith(folder + "/"))),
     read: (path) => Promise.resolve(files.get(path) ?? null),
-    write: (path, data) => writeFile(ops, path, data),
+    write: (path, data, merge) => writeFile(ops, path, data, merge),
   };
 }
 
@@ -125,4 +126,48 @@ test("a paper whose save keeps failing after its last view closed is still the o
   down = false;
   await again.flush(); // (also stops the retry timer)
   expect(io.files.get(OWN)).toContain("h1");
+});
+
+/**
+ * A vault whose list lags the disk, like Obsidian's while iCloud puts a file back: the file is on disk (read and create
+ * see it) before the vault lists it.
+ */
+function laggingVault(): VaultIO & { disk: Map<string, string>; listed: Set<string> } {
+  const folders = new Set(["Papers", "Papers/_data", "Papers/_data/k"]);
+  const disk = new Map<string, string>();
+  const listed = new Set<string>();
+  const ops: VaultOps = {
+    hasFile: (p) => listed.has(p),
+    exists: (p) => Promise.resolve(folders.has(p) || disk.has(p)),
+    createFolder: (p) => (folders.has(p) || disk.has(p) ? Promise.reject(new Error("Folder already exists.")) : (folders.add(p), Promise.resolve())),
+    create: (p, data) => (disk.has(p) ? Promise.reject(new Error("File already exists.")) : (disk.set(p, data), Promise.resolve())),
+    modify: (p, data) => (disk.set(p, data), Promise.resolve()),
+    read: (p) => (disk.has(p) ? Promise.resolve(disk.get(p)!) : Promise.reject(new Error("ENOENT"))),
+  };
+  return {
+    disk,
+    listed,
+    list: (folder) => Promise.resolve([...listed].filter((p) => p.startsWith(folder + "/"))),
+    read: (path) => Promise.resolve(disk.get(path) ?? null),
+    write: (path, data, merge) => writeFile(ops, path, data, merge),
+  };
+}
+
+test("our own file put back on disk after the paper loaded keeps its records when we save, with no failure", async () => {
+  const io = laggingVault();
+  const stores = new PaperStores(host, io);
+  const failures: string[] = [];
+  stores.onWriteError = (e) => failures.push(e instanceof Error ? e.message : String(e));
+  const store = await stores.acquire("annotations", "k", "a.pdf"); // loads before our file is back: sees nothing
+  // iCloud puts our file back (written on this device earlier); the vault hasn't listed it yet.
+  const earlier = new PaperStores(host, { list: () => Promise.resolve([]), read: () => Promise.resolve(null), write: (p, d) => (io.disk.set(p, d), Promise.resolve()) });
+  const before = await earlier.acquire("annotations", "k", "a.pdf");
+  before.put(highlight("h_old"));
+  await before.flush();
+  store.put(highlight("h_new"));
+  await store.flush();
+  expect(failures).toEqual([]);
+  expect(io.disk.get(OWN)).toContain("h_old");
+  expect(io.disk.get(OWN)).toContain("h_new");
+  expect(store.all().map((r) => r.id).sort()).toEqual(["h_new", "h_old"]);
 });

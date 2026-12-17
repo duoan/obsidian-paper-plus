@@ -7,8 +7,11 @@ export interface VaultIO {
   list(folder: string): Promise<string[]>;
   /** File contents, or null if it doesn't exist. */
   read(path: string): Promise<string | null>;
-  /** Create or replace a file, creating parent folders. */
-  write(path: string, data: string): Promise<void>;
+  /**
+   * Create or replace a file, creating parent folders. A file found on disk only when it's created (not yet listed, so
+   * never read) isn't overwritten: with `merge` its contents are merged into `data`, without it the write fails.
+   */
+  write(path: string, data: string, merge?: (existing: string) => string): Promise<void>;
 }
 
 function vaultOps(app: App): VaultOps {
@@ -26,6 +29,10 @@ function vaultOps(app: App): VaultOps {
       const file = app.vault.getFileByPath(path);
       if (file) await app.vault.modify(file, data);
       else await app.vault.adapter.write(path, data);
+    },
+    read: (path) => {
+      const file = app.vault.getFileByPath(path);
+      return file ? app.vault.read(file) : app.vault.adapter.read(path);
     },
   };
 }
@@ -47,6 +54,6 @@ export function obsidianVaultIO(app: App): VaultIO {
       if (file) return app.vault.read(file);
       return (await app.vault.adapter.exists(normalizePath(path))) ? app.vault.adapter.read(normalizePath(path)) : null;
     },
-    write: (path, data) => writeFile(ops, normalizePath(path), data),
+    write: (path, data, merge) => writeFile(ops, normalizePath(path), data, merge),
   };
 }

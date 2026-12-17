@@ -33,6 +33,7 @@ function vault() {
       files.set(p, data);
       return Promise.resolve();
     },
+    read: (p) => (files.has(p) ? Promise.resolve(files.get(p)!) : Promise.reject(new Error("ENOENT"))),
   };
   return { ops, folders, files, meanwhile: (path: string, fn: () => void) => others.set(path, fn) };
 }
@@ -47,12 +48,20 @@ test("a paper's folder made by another save between our check and our create isn
   expect(v.files.get(OWN)).toBe("ours");
 });
 
-test("a file made by another save before ours is replaced with ours, not a failure", async () => {
+test("a file found on disk only when we create it is never overwritten unread: without a merge the write fails", async () => {
   const v = vault();
   v.folders.add(FOLDER);
-  v.meanwhile(FOLDER, () => v.files.set(OWN, "older")); // e.g. a second store of this paper, saving at the same moment
-  await writeFile(v.ops, OWN, "ours");
-  expect(v.files.get(OWN)).toBe("ours");
+  v.meanwhile(FOLDER, () => v.files.set(OWN, "theirs")); // e.g. iCloud putting the file back, not yet listed
+  await expect(writeFile(v.ops, OWN, "ours")).rejects.toThrow("File already exists.");
+  expect(v.files.get(OWN)).toBe("theirs");
+});
+
+test("with a merge, a file found on disk when we create it is merged with ours, not a failure", async () => {
+  const v = vault();
+  v.folders.add(FOLDER);
+  v.meanwhile(FOLDER, () => v.files.set(OWN, "theirs"));
+  await writeFile(v.ops, OWN, "ours", (existing) => `${existing}+ours`);
+  expect(v.files.get(OWN)).toBe("theirs+ours");
 });
 
 test("a write that really fails still fails", async () => {

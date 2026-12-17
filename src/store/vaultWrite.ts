@@ -10,17 +10,22 @@ export interface VaultOps {
   create(path: string, data: string): Promise<void>;
   /** Replace an existing file's contents. */
   modify(path: string, data: string): Promise<void>;
+  /** An existing file's contents, listed by the vault or not. */
+  read(path: string): Promise<string>;
 }
 
 /**
  * Create or replace the file at `path`, creating its parent folders.
  *
- * Other saves can make the same folder or file between our check and our create: a new paper's annotations and ink
- * are saved together when its view closes, an area's image goes into the same folder, and a paper reopened while it
- * saves can save it again. Obsidian then throws "already exists". That isn't a failure: the folder is there to use, and
- * the file is replaced with ours. Anything else, or a path still missing after the error, fails the write.
+ * Other saves can make the same folder between our check and our create: a new paper's annotations and ink are saved
+ * together when its view closes, and an area's image goes into the same folder. Obsidian then throws "already exists".
+ * That isn't a failure: the folder is there to use.
+ *
+ * A file is different: one found on disk only when we create it (iCloud putting it back before the vault lists it) has
+ * contents we never read, so it is never overwritten as it is. With `merge`, its contents are merged into ours and
+ * that is written; without, the write fails. Anything else, or a path still missing after the error, fails the write.
  */
-export async function writeFile(ops: VaultOps, path: string, data: string): Promise<void> {
+export async function writeFile(ops: VaultOps, path: string, data: string, merge?: (existing: string) => string): Promise<void> {
   if (ops.hasFile(path)) {
     await ops.modify(path, data);
     return;
@@ -30,8 +35,8 @@ export async function writeFile(ops: VaultOps, path: string, data: string): Prom
   try {
     await ops.create(path, data);
   } catch (e) {
-    if (!(await ops.exists(path))) throw e;
-    await ops.modify(path, data);
+    if (!merge || !(await ops.exists(path))) throw e;
+    await ops.modify(path, merge(await ops.read(path)));
   }
 }
 
