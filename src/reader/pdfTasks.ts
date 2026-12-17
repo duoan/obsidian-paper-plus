@@ -32,6 +32,7 @@ export class PdfTasks {
 
   /** Start opening a document once no other is being closed (or after waiting `maxWaitMs`). */
   async open<T>(start: () => T): Promise<T> {
+    if (!this.closing.size) return start();
     let timedOut = false;
     const timeout = this.sleep(this.maxWaitMs).then(() => (timedOut = true));
     while (this.closing.size && !timedOut) await Promise.race([Promise.all(this.closing), timeout]);
