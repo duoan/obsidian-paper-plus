@@ -114,3 +114,67 @@ test("a trash waits for the image's write, and is skipped when the area is back 
   await jobs.trash(one.v, "k", "a1", PATH);
   expect(listed.has(PATH)).toBe(false);
 });
+
+test("switching to another PDF while an area's image is cut is no failure: its document was closed", async () => {
+  const { files, listed } = vault();
+  const jobs = new AreaImageJobs(files);
+  const one = view(new Map([["a1", area("a1")]]));
+  const job = jobs.save(one.v, "k", "a1", PATH, false);
+  await tick();
+  one.show({ key: "other", doc: {} }); // the view opened another PDF and destroyed this one's document...
+  one.cuts[0]!.reject(new Error("Worker was destroyed")); // ...so the render fails
+  await job;
+  expect(one.failures).toEqual([]);
+  expect(listed.has(PATH)).toBe(false); // cut again when the paper next opens here
+});
+
+test("closing the tab, or reopening the same paper, while an image is cut is no failure either", async () => {
+  const { files } = vault();
+  const jobs = new AreaImageJobs(files);
+  const areas = new Map([["a1", area("a1")]]);
+  const closed = view(areas);
+  const reopened = view(areas);
+  const jobs1 = [jobs.save(closed.v, "k", "a1", PATH, false), jobs.save(reopened.v, "k", "a1", "Papers/_data/k/images/b.png", false)];
+  await tick();
+  closed.show(null);
+  reopened.show({ key: "k", doc: {} }); // the same paper, opened again: a new document
+  closed.cuts[0]!.reject(new Error("Worker was destroyed"));
+  reopened.cuts[0]!.reject(new Error("Worker was destroyed"));
+  await Promise.all(jobs1);
+  expect(closed.failures).toEqual([]);
+  expect(reopened.failures).toEqual([]);
+});
+
+test("a cut that fails while its view still shows the document is reported", async () => {
+  const { files } = vault();
+  const jobs = new AreaImageJobs(files);
+  const one = view(new Map([["a1", area("a1")]]));
+  const job = jobs.save(one.v, "k", "a1", PATH, false);
+  await tick();
+  one.cuts[0]!.reject(new Error("bad page"));
+  await job;
+  expect(one.failures).toHaveLength(1);
+});
+
+test("a save the vault refuses is reported", async () => {
+  const { files } = vault();
+  const jobs = new AreaImageJobs({ ...files, write: () => Promise.reject(new Error("disk full")) });
+  const one = view(new Map([["a1", area("a1")]]));
+  const job = jobs.save(one.v, "k", "a1", PATH, false);
+  await tick();
+  one.cuts[0]!.resolve(PNG);
+  await job;
+  expect(one.failures.map((e) => (e as Error).message)).toEqual(["disk full"]);
+});
+
+test("a save the vault refuses is reported even if the view has reopened the paper meanwhile", async () => {
+  const { files } = vault();
+  const jobs = new AreaImageJobs({ ...files, write: () => Promise.reject(new Error("disk full")) });
+  const one = view(new Map([["a1", area("a1")]]));
+  const job = jobs.save(one.v, "k", "a1", PATH, false);
+  await tick();
+  one.show({ key: "k", doc: {} });
+  one.cuts[0]!.resolve(PNG);
+  await job;
+  expect(one.failures.map((e) => (e as Error).message)).toEqual(["disk full"]);
+});

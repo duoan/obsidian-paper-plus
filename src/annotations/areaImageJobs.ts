@@ -57,9 +57,17 @@ export class AreaImageJobs {
     const rect = a?.rects[0];
     if (!shown || a?.kind !== "image" || !rect) return;
     if (this.files.has(path) && !replace) return;
+    let png: ArrayBuffer;
     try {
-      const png = await view.cut(shown.doc, a.page, rect);
-      if (view.showing()?.key !== key) return;
+      png = await view.cut(shown.doc, a.page, rect);
+    } catch (e) {
+      // The view closed the document while cutting from it (another PDF, the tab closed, the paper reopened), which
+      // makes the render fail: not a failure to report. The image is cut again when the paper next opens here.
+      if (view.showing()?.doc === shown.doc) view.failed(e);
+      return;
+    }
+    if (view.showing()?.key !== key) return;
+    try {
       await this.files.write(path, png);
       // The view moved to another paper while it saved: this paper's store isn't here to ask, so the image stays.
       if (view.showing()?.key !== key) return;
