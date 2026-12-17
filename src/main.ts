@@ -6,6 +6,8 @@ import { pdfForKey, pdfLink, registerAnnotationsBlock } from "./annotations/code
 import { PaperStores } from "./store/paperStores";
 import { obsidianVaultIO } from "./store/vaultIO";
 import { imagePath } from "./annotations/areaImage";
+import { AreaImageJobs } from "./annotations/areaImageJobs";
+import { obsidianImageFiles } from "./annotations/imageFiles";
 import type { Annotation } from "./annotations/model";
 import { annotationsToMarkdown } from "./annotations/summary";
 import { paperIds, paperNoteKey } from "./library/frontmatter";
@@ -46,6 +48,8 @@ export default class PaperPlusPlugin extends Plugin {
   deviceId = "";
   /** Shared per-paper record stores (annotations, ink) used by PDF views and note blocks. */
   readonly stores = new PaperStores(this, obsidianVaultIO(this.app));
+  /** Area images being written or trashed, one job at a time per image across every view (two panes share a paper's). */
+  readonly areaImages = new AreaImageJobs(obsidianImageFiles(this.app));
   /** Network access for metadata lookups and downloads. */
   readonly http = obsidianHttp();
   /** arXiv API client shared by every import, so its 3-second spacing holds across them. */

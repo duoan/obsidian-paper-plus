@@ -10,13 +10,13 @@ import { fallbackKey, paperKeyFor } from "../store/paperKey";
 import type { RecordStore } from "../store/recordStore";
 import { S } from "../strings";
 import { imagePath, renderAreaPng } from "./areaImage";
+import type { ImageView } from "./areaImageJobs";
 import { AreaTool } from "./areaTool";
 import { AnnotationEditor } from "./editor";
 import { fractionsFromPdfRect, hitTest, pdfPointFromFraction, type Viewport } from "./geometry";
 import { annotationLayer, drawAnnotations } from "./layer";
 import type { Annotation, AnnotationKind, PdfRect } from "./model";
 import { AnnotationMover } from "./mover";
-import { PathQueue } from "./pathQueue";
 import { currentRange, selectionByPage, SelectionBar } from "./selection";
 import { TextBoxEditor } from "./textBox";
 import { TextTool } from "./textTool";
@@ -46,8 +46,20 @@ export class AnnotationController {
   private creatingNote: Promise<unknown> | null = null;
   private unsubscribe: (() => void) | null = null;
   private readonly listeners = new Set<() => void>();
-  /** Area images being written, by path: each write waits for the one before. */
-  private readonly imageQueue = new PathQueue();
+  /** What this view's area-image jobs (the plugin's, shared by every view) ask of it. */
+  private readonly imageView: ImageView<PDFDocumentProxy> = {
+    showing: () => (this.paperKey && this.doc ? { key: this.paperKey, doc: this.doc } : null),
+    area: (key, id) => (this.paperKey === key ? this.store?.get(id) : undefined),
+    cut: renderAreaPng,
+    saved: (a) => {
+      this.editor.imageSaved(a);
+      this.changed();
+    },
+    failed: (e) => {
+      console.error("Paper+: could not save an area's image", e);
+      new Notice(S.areaImageFailed);
+    },
+  };
   /** The selected area (opened by a click): it shows corner handles and can be dragged. */
   private selected: string | null = null;
   /** Hooks for later features (editor, notes) to react to created annotations. */
@@ -150,47 +162,13 @@ export class AnnotationController {
 
   /**
    * Render an area's PNG from its current rect and save it: only if it's missing, or (`replace`, after a move or a
-   * resize) over the old one. Writes and trashes of one image run one after another (imageQueue), each with the area
-   * as it is by then.
+   * resize) over the old one. Writes and trashes of one image run one after another, from this view or another one
+   * showing the paper (plugin.areaImages), each with the area as it is by then.
    */
   private writeAreaImage(a: Annotation, replace: boolean): Promise<void> {
     const key = this.paperKey;
     if (a.kind !== "image" || !key) return Promise.resolve();
-    const path = imagePath(this.plugin.settings.dataFolder, key, a.id);
-    return this.imageQueue.run(path, () => this.saveAreaImage(key, a.id, path, replace));
-  }
-
-  private async saveAreaImage(key: string, id: string, path: string, replace: boolean): Promise<void> {
-    const vault = this.plugin.app.vault;
-    const a = this.paperKey === key ? this.store?.get(id) : undefined;
-    const doc = this.doc;
-    const rect = a?.rects[0];
-    if (a?.kind !== "image" || !doc || !rect) return;
-    const existing = vault.getAbstractFileByPath(path);
-    if (existing && !replace) return;
-    try {
-      const png = await renderAreaPng(doc, a.page, rect);
-      if (this.paperKey !== key) return;
-      const file = vault.getAbstractFileByPath(path);
-      if (file instanceof TFile) await vault.modifyBinary(file, png);
-      else {
-        const folder = path.slice(0, path.lastIndexOf("/"));
-        if (!vault.getAbstractFileByPath(folder)) await vault.createFolder(folder).catch(() => undefined);
-        await vault.createBinary(path, png);
-      }
-      // The view moved to another paper while it saved: this paper's store isn't here to ask, so the image stays.
-      if (this.paperKey !== key) return;
-      // Deleted while it rendered: don't leave the image behind.
-      const now = this.store?.get(id);
-      if (now?.kind !== "image") await this.trashImageAt(path);
-      else {
-        this.editor.imageSaved(now);
-        this.changed();
-      }
-    } catch (e) {
-      console.error("Paper+: could not save an area's image", e);
-      new Notice(S.areaImageFailed);
-    }
+    return this.plugin.areaImages.save(this.imageView, key, a.id, imagePath(this.plugin.settings.dataFolder, key, a.id), replace);
   }
 
   /** A note or area dragged somewhere else (one undo step); an area's image is taken again from its new place. */
@@ -264,20 +242,7 @@ export class AnnotationController {
   private trashAreaImage(a: Annotation): Promise<void> {
     const key = this.paperKey;
     if (a.kind !== "image" || !key) return Promise.resolve();
-    const path = imagePath(this.plugin.settings.dataFolder, key, a.id);
-    return this.imageQueue.run(path, async () => {
-      if (this.paperKey === key && this.store?.get(a.id)?.kind === "image") return;
-      try {
-        await this.trashImageAt(path);
-      } catch (e) {
-        console.error("Paper+: could not move an area's image to the trash", e);
-      }
-    });
-  }
-
-  private async trashImageAt(path: string): Promise<void> {
-    const file = this.plugin.app.vault.getAbstractFileByPath(path);
-    if (file instanceof TFile) await this.plugin.app.fileManager.trashFile(file);
+    return this.plugin.areaImages.trash(this.imageView, key, a.id, imagePath(this.plugin.settings.dataFolder, key, a.id));
   }
 
   private createArea(page: number, rect: PdfRect): void {
