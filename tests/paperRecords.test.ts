@@ -204,3 +204,16 @@ test("a store that can't be read after the view moved on: its edits were finishe
   await expect(opened).rejects.toMatchObject({ unsaved: 1 });
   expect(finished).toBe(0);
 });
+
+test("mayArrive: a jump waits for loading only for marks not here yet (a saved one); a mark made while loading is here", async () => {
+  const { io, open } = slowVault();
+  const annotations = new PaperRecords(new PaperStores(host, io), "annotations", () => undefined);
+  expect(annotations.mayArrive("saved1")).toBe(true); // nothing open yet: a link to a saved mark waits
+  const opened = annotations.open(Promise.resolve("k"), "a.pdf");
+  annotations.records?.put(highlight("h1"));
+  expect(annotations.mayArrive("h1")).toBe(false);
+  expect(annotations.mayArrive("saved1")).toBe(true);
+  open();
+  await opened;
+  expect(annotations.mayArrive("saved1")).toBe(false); // loaded: what isn't there won't come
+});

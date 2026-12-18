@@ -73,10 +73,12 @@ export class AnnotationController {
       plugin.stores,
       "annotations",
       () => this.recordsChanged(),
-      // The paper's annotations couldn't be read: a comment or text box being written goes with the other marks.
+      // The paper's annotations couldn't be read: a comment or text box being written goes with the other marks, and
+      // a jump waiting for them won't happen.
       () => {
         this.editor.hide();
         this.textBoxes.finish();
+        this.pendingFocus = null;
       },
     );
     const onRendered = (e: { pageNumber: number }): void => this.drawPage(e.pageNumber);
@@ -450,11 +452,11 @@ export class AnnotationController {
 
   /** Scroll an annotation into view (a third down the viewport) and flash it; waits for loading if needed. */
   focus(id: string): void {
-    const a = this.data.store?.get(id);
-    if (!this.data.store) {
+    if (this.data.mayArrive(id)) {
       this.pendingFocus = id;
       return;
     }
+    const a = this.get(id);
     const pv = a ? this.pageView(a.page) : undefined;
     const rect = a?.rects[0];
     if (!a || !pv?.div || !pv.viewport || !rect) return;

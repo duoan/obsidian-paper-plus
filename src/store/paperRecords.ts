@@ -89,6 +89,11 @@ export class PaperRecords<K extends LogKind> {
     return this.store ?? this.waiting;
   }
 
+  /** Whether a record may still come: it isn't among the marks made while loading, and the store hasn't loaded. */
+  mayArrive(id: string): boolean {
+    return !this.store && !this.waiting?.get(id);
+  }
+
   /**
    * Load a paper's store (closing what was open). Marks can be made from the moment this is called. Resolves with
    * the store and the marks made meanwhile, now in it; with null if closed or replaced meanwhile (those marks are
