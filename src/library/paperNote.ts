@@ -24,11 +24,36 @@ export function notePdfPath(app: App, note: TFile): string | null {
   return app.metadataCache.getFirstLinkpathDest(target, note.path)?.path ?? target;
 }
 
-/** The first note whose frontmatter pp-key is `key`. */
+/**
+ * Paper notes Paper+ made in this session, by key. The metadata cache reads a new note's frontmatter only seconds
+ * later (longer on iCloud); until then these are the only way to find it, or the next mark would make "<title> 2".
+ */
+const madeNotes = new WeakMap<App, Map<string, TFile>>();
+/** Paper notes being made now, by key: a second ask waits for the first instead of making another. */
+const makingNotes = new WeakMap<App, Map<string, Promise<TFile>>>();
+
+function perApp<V>(map: WeakMap<App, Map<string, V>>, app: App): Map<string, V> {
+  let byKey = map.get(app);
+  if (!byKey) map.set(app, (byKey = new Map<string, V>()));
+  return byKey;
+}
+
+/** Paper+ made this paper note just now: find it by its key before the metadata cache has read it. */
+export function rememberPaperNote(app: App, key: string, note: TFile): void {
+  perApp(madeNotes, app).set(key, note);
+}
+
+/** The first note whose frontmatter pp-key is `key` (or the note Paper+ just made for it, not yet in the cache). */
 export function findPaperNote(app: App, key: string): TFile | null {
   for (const note of app.vault.getMarkdownFiles()) {
     if (paperNoteKey(app.metadataCache.getFileCache(note)?.frontmatter) === key) return note;
   }
+  const made = madeNotes.get(app);
+  const note = made?.get(key);
+  if (!note) return null;
+  // Still there, and not read yet. Once read, the cache decides (above): the user may have changed its pp-key.
+  if (app.vault.getAbstractFileByPath(note.path) === note && !app.metadataCache.getFileCache(note)) return note;
+  made?.delete(key);
   return null;
 }
 
@@ -54,12 +79,22 @@ export async function ensureFolder(app: App, folder: string): Promise<void> {
 }
 
 /** The paper's note, creating a minimal one if there is none yet. */
-export async function ensurePaperNote(app: App, settings: PaperPlusSettings, key: string, pdf: TFile, title: string): Promise<TFile> {
+export function ensurePaperNote(app: App, settings: PaperPlusSettings, key: string, pdf: TFile, title: string): Promise<TFile> {
   const existing = findPaperNote(app, key);
-  if (existing) return existing;
-  await ensureFolder(app, settings.notesFolder);
-  const path = freeNotePath(app, settings.notesFolder, sanitizeTitle(title));
-  return app.vault.create(path, minimalPaperNote({ key, title, pdfPath: pdf.path, date: localDate() }));
+  if (existing) return Promise.resolve(existing);
+  const making = perApp(makingNotes, app);
+  let note = making.get(key);
+  if (!note) {
+    note = (async () => {
+      await ensureFolder(app, settings.notesFolder);
+      const path = freeNotePath(app, settings.notesFolder, sanitizeTitle(title));
+      const made = await app.vault.create(path, minimalPaperNote({ key, title, pdfPath: pdf.path, date: localDate() }));
+      rememberPaperNote(app, key, made);
+      return made;
+    })().finally(() => making.delete(key));
+    making.set(key, note);
+  }
+  return note;
 }
 
 /**

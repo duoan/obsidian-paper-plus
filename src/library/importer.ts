@@ -8,7 +8,7 @@ import { isPdf, lookupPaper, pdfDownloadUrl } from "./lookup";
 import type { PaperMeta } from "./meta";
 import { paperNote } from "./noteTemplate";
 import { fetchOpenAlex } from "./openalex";
-import { ensureFolder, findNoteForPdf, findPaperNote, freeNotePath, localDate, notePdfPath, upgradePaperNote } from "./paperNote";
+import { ensureFolder, findNoteForPdf, findPaperNote, freeNotePath, localDate, notePdfPath, rememberPaperNote, upgradePaperNote } from "./paperNote";
 import { autoNamedPdf, pdfFileName, sanitizeTitle } from "./sanitize";
 import { buildPaperIndex, relinkVault } from "./vaultIndex";
 
@@ -79,6 +79,7 @@ export class PaperImporter {
       await ensureFolder(app, settings.notesFolder);
       const path = freeNotePath(app, settings.notesFolder, sanitizeTitle(meta.title));
       note = await app.vault.create(path, paperNote(meta, { key, date: localDate(), ...(pdfPath ? { pdfPath } : {}), ...(references === undefined ? {} : { references }) }));
+      rememberPaperNote(app, key, note); // annotating it at once finds this note, not a second one
       created = true;
     }
     await relinkVault(app, ids, note);
