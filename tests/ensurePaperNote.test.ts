@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 import type { App, TFile } from "obsidian";
-import { ensurePaperNote, findPaperNote } from "../src/library/paperNote";
+import { ensurePaperNote, findPaperNote, makePaperNote } from "../src/library/paperNote";
 import { DEFAULT_SETTINGS } from "../src/settings";
 
 vi.mock("obsidian", () => ({ normalizePath: (p: string) => p }));
@@ -72,4 +72,24 @@ test("a paper note deleted before the metadata cache read it isn't found; the ne
   const again = await ensurePaperNote(app, settings, KEY, pdf, "Attention Is All You Need");
   expect(again).not.toBe(note);
   expect([...files.keys()]).toEqual(["Papers/Attention Is All You Need.md"]);
+});
+
+test("an import making a paper's note while a first mark is making it gets that note to fill in, not a second one", async () => {
+  const { app, files } = laggingVault();
+  const fromMark = ensurePaperNote(app, settings, KEY, pdf, "Attention Is All You Need");
+  let importMade = 0;
+  const fromImport = await makePaperNote(app, KEY, () => (importMade++, Promise.reject(new Error("not called"))));
+  expect(fromImport).toEqual({ note: await fromMark, made: false });
+  expect(importMade).toBe(0);
+  expect(files.size).toBe(1);
+});
+
+test("a first mark while an import makes the paper's note gets the imported note", async () => {
+  const { app, files } = laggingVault();
+  const create = (app.vault as unknown as { create: (path: string) => Promise<TFile> }).create;
+  const fromImport = makePaperNote(app, KEY, () => create("Papers/Attention Is All You Need.md"));
+  const fromMark = await ensurePaperNote(app, settings, KEY, pdf, "Attention Is All You Need");
+  expect(await fromImport).toEqual({ note: fromMark, made: true });
+  expect(findPaperNote(app, KEY)).toBe(fromMark); // and found by its key before the metadata cache has read it
+  expect(files.size).toBe(1);
 });

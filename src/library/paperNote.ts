@@ -78,22 +78,32 @@ export async function ensureFolder(app: App, folder: string): Promise<void> {
   }
 }
 
-/** The paper's note, creating a minimal one if there is none yet. */
-export function ensurePaperNote(app: App, settings: PaperPlusSettings, key: string, pdf: TFile, title: string): Promise<TFile> {
+/**
+ * Make a paper's note with `make`, unless it has one: found by its key, or being made right now (by a first mark or an
+ * import). `made`: this call made it.
+ */
+export async function makePaperNote(app: App, key: string, make: () => Promise<TFile>): Promise<{ note: TFile; made: boolean }> {
   const existing = findPaperNote(app, key);
-  if (existing) return Promise.resolve(existing);
+  if (existing) return { note: existing, made: false };
   const making = perApp(makingNotes, app);
-  let note = making.get(key);
-  if (!note) {
-    note = (async () => {
-      await ensureFolder(app, settings.notesFolder);
-      const path = freeNotePath(app, settings.notesFolder, sanitizeTitle(title));
-      const made = await app.vault.create(path, minimalPaperNote({ key, title, pdfPath: pdf.path, date: localDate() }));
-      rememberPaperNote(app, key, made);
-      return made;
-    })().finally(() => making.delete(key));
-    making.set(key, note);
-  }
+  const other = making.get(key);
+  if (other) return { note: await other, made: false };
+  const note = (async () => {
+    const made = await make();
+    rememberPaperNote(app, key, made);
+    return made;
+  })().finally(() => making.delete(key));
+  making.set(key, note);
+  return { note: await note, made: true };
+}
+
+/** The paper's note, creating a minimal one if there is none yet. */
+export async function ensurePaperNote(app: App, settings: PaperPlusSettings, key: string, pdf: TFile, title: string): Promise<TFile> {
+  const { note } = await makePaperNote(app, key, async () => {
+    await ensureFolder(app, settings.notesFolder);
+    const path = freeNotePath(app, settings.notesFolder, sanitizeTitle(title));
+    return app.vault.create(path, minimalPaperNote({ key, title, pdfPath: pdf.path, date: localDate() }));
+  });
   return note;
 }
 

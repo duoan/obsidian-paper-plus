@@ -8,7 +8,7 @@ import { isPdf, lookupPaper, pdfDownloadUrl } from "./lookup";
 import type { PaperMeta } from "./meta";
 import { paperNote } from "./noteTemplate";
 import { fetchOpenAlex } from "./openalex";
-import { ensureFolder, findNoteForPdf, findPaperNote, freeNotePath, localDate, notePdfPath, rememberPaperNote, upgradePaperNote } from "./paperNote";
+import { ensureFolder, findNoteForPdf, findPaperNote, freeNotePath, localDate, makePaperNote, notePdfPath, upgradePaperNote } from "./paperNote";
 import { autoNamedPdf, pdfFileName, sanitizeTitle } from "./sanitize";
 import { buildPaperIndex, relinkVault } from "./vaultIndex";
 
@@ -66,8 +66,19 @@ export class PaperImporter {
     const extra = { ...(problem ? { pdfProblem: problem } : {}), ...(refs.status === "unavailable" ? { referencesLater: true } : {}) };
     let note: TFile;
     let created = false;
-    if (existing) {
-      note = await upgradePaperNote(app, existing, meta, { ...(pdfPath ? { pdfPath } : {}), ...(references === undefined ? {} : { references }) });
+    // No note when this import began: make it, unless a first mark made one meanwhile (filled in below, like any other).
+    const outcome = existing
+      ? { note: existing, made: false }
+      : await makePaperNote(app, key, async () => {
+          await ensureFolder(app, settings.notesFolder);
+          const path = freeNotePath(app, settings.notesFolder, sanitizeTitle(meta.title));
+          return app.vault.create(path, paperNote(meta, { key, date: localDate(), ...(pdfPath ? { pdfPath } : {}), ...(references === undefined ? {} : { references }) }));
+        });
+    if (outcome.made) {
+      note = outcome.note;
+      created = true;
+    } else {
+      note = await upgradePaperNote(app, outcome.note, meta, { ...(pdfPath ? { pdfPath } : {}), ...(references === undefined ? {} : { references }) });
       // A renamed PDF: Obsidian updates links only when the user's "update internal links" setting is on.
       const linked = notePdfPath(app, note);
       if (pdf && linked !== pdf.path && !(linked && app.vault.getFileByPath(linked))) {
@@ -75,12 +86,6 @@ export class PaperImporter {
           fm.pdf = `[[${pdf.path}]]`;
         });
       }
-    } else {
-      await ensureFolder(app, settings.notesFolder);
-      const path = freeNotePath(app, settings.notesFolder, sanitizeTitle(meta.title));
-      note = await app.vault.create(path, paperNote(meta, { key, date: localDate(), ...(pdfPath ? { pdfPath } : {}), ...(references === undefined ? {} : { references }) }));
-      rememberPaperNote(app, key, note); // annotating it at once finds this note, not a second one
-      created = true;
     }
     await relinkVault(app, ids, note);
     return { key, note, pdf, created, meta, ...extra };
