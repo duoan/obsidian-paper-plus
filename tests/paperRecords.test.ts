@@ -220,3 +220,24 @@ test("mayArrive: a jump waits for loading only for marks not here yet (a saved o
   await opened;
   expect(annotations.mayArrive("saved1")).toBe(false); // loaded: what isn't there won't come
 });
+
+test("undo and redo across loading: a mark made while loading, undone after, stays gone; one undone while loading, redone after, is saved", async () => {
+  const { io, files, open } = slowVault();
+  const stores = new PaperStores(host, io);
+  const annotations = new PaperRecords(stores, "annotations", () => undefined);
+  const opened = annotations.open(Promise.resolve("k"), "a.pdf");
+  // Undo steps hold the records as they were made, as the view's edit history does.
+  const kept = annotations.records!.put(highlight("h1"));
+  const undone = annotations.records!.put(area("a1"));
+  annotations.records!.remove(undone.id); // undo while loading
+  open();
+  await opened;
+  expect(annotations.store?.all().map((a) => a.id)).toEqual(["h1"]);
+  annotations.records!.remove(kept.id); // undo after loading
+  annotations.records!.put(undone); // redo after loading
+  await stores.flushAll();
+  expect(await savedIds(files, "annotations", "k")).toEqual(["a1"]);
+  annotations.records!.put(kept); // redo again: back, newer than its removal
+  await stores.flushAll();
+  expect(await savedIds(files, "annotations", "k")).toEqual(["a1", "h1"]);
+});
