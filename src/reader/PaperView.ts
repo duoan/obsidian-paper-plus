@@ -259,12 +259,15 @@ export class PaperView extends FileView {
     if (isAnnotatedCopy(file.path) || !annotations || !ink) return;
     const key = annotations.keyFor(doc, file);
     const results = await Promise.allSettled([annotations.open(doc, file, key), ink.open(key, file.path)]);
-    const failures = results.flatMap((r) => (r.status === "rejected" ? [r.reason as unknown] : []));
-    if (!failures.length) return;
-    const unsaved = failures.reduce<number>((n, e) => n + (e instanceof StoreLoadError ? e.unsaved : 0), 0);
+    const kinds = ["annotations", "ink"] as const;
+    const failures = results.flatMap((r, i) => (r.status === "rejected" ? [{ kind: kinds[i], error: r.reason as unknown }] : []));
     const first = failures[0];
+    if (!first) return;
+    const unsaved = failures.reduce<number>((n, f) => n + (f.error instanceof StoreLoadError ? f.error.unsaved : 0), 0);
+    const what = failures.map((f) => f.kind).join(" and ");
+    const message = first.error instanceof Error ? first.error.message : String(first.error);
     // Once the view has moved on, only lost marks are worth a notice.
-    if (this.file === file || unsaved) new Notice(S.dataUnreadable(file.basename, first instanceof Error ? first.message : String(first), unsaved), 10000);
+    if (this.file === file || unsaved) new Notice(S.dataUnreadable(what, file.basename, message, unsaved), 10000);
   }
 
   async onLoadFile(file: TFile): Promise<void> {

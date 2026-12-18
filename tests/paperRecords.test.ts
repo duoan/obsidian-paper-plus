@@ -166,12 +166,15 @@ test("a store that can't be read: opening fails, says how many marks made meanwh
   expect(redraws).toBe(3); // two marks, then gone from the page
 });
 
-test("the notice for a store that can't be read names the paper and says how many marks made while opening were lost", () => {
-  expect(S.dataUnreadable("Attention", "offline")).toBe(
+test("the notice for a store that can't be read names what and whose, and how many marks made while opening were lost", () => {
+  expect(S.dataUnreadable("annotations", "Attention", "offline")).toBe(
     'Paper+ couldn\'t read the annotations of "Attention" (offline). If the vault is still syncing, reopen the PDF in a moment.',
   );
-  expect(S.dataUnreadable("Attention", "offline", 1)).toContain("(offline). The mark you made while it was opening couldn't be saved. If");
-  expect(S.dataUnreadable("Attention", "offline", 3)).toContain("(offline). The 3 marks you made while it was opening couldn't be saved. If");
+  expect(S.dataUnreadable("ink", "Attention", "offline")).toMatch(/^Paper\+ couldn't read the ink of "Attention" \(offline\)\. If/);
+  expect(S.dataUnreadable("annotations and ink", "Attention", "offline", 1)).toContain(
+    'the annotations and ink of "Attention" (offline). The mark you made while it was opening couldn\'t be saved. If',
+  );
+  expect(S.dataUnreadable("annotations", "Attention", "offline", 3)).toContain("(offline). The 3 marks you made while it was opening couldn't be saved. If");
 });
 
 test("a store that can't be read: edits still open (a text box being written) are put first, so the notice counts them", async () => {
