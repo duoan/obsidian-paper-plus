@@ -23,6 +23,7 @@ import { InkController } from "../ink/controller";
 import { InkTools } from "../ink/input";
 import { midpoint, pinchPair, pinchScale, type TouchPair } from "./pinch";
 import { isAnnotatedCopy } from "../export/name";
+import { StoreLoadError } from "../store/paperRecords";
 import { PageInit } from "./pageInit";
 import { isDrawTool, ToolState, type ReaderTool } from "./tools";
 import { ANNOTATION_TOOLS } from "../settings";
@@ -248,19 +249,22 @@ export class PaperView extends FileView {
   }
 
   /**
-   * Annotations first (they settle the paper key), then ink under the same key. An exported copy (x.annotated.pdf)
-   * already has them drawn into the PDF, and shares the paper's arXiv id: it opens as a plain PDF, without the
-   * paper's live annotations, so they're neither shown twice nor relinked to the copy.
+   * Annotations and ink load together, under the key the annotations controller works out. The pages show (and the
+   * tools work) before that: marks made meanwhile wait in the controllers and are saved once their store has loaded.
+   * An exported copy (x.annotated.pdf) already has them drawn into the PDF, and shares the paper's arXiv id: it opens
+   * as a plain PDF, without the paper's live annotations, so they're neither shown twice nor relinked to the copy.
    */
   private async openPaperData(doc: PDFDocumentProxy, file: TFile): Promise<void> {
-    if (isAnnotatedCopy(file.path)) return;
-    try {
-      await this.annotations?.open(doc, file);
-      const key = this.annotations?.paperKey;
-      if (key && this.file === file) await this.ink?.open(key, file.path);
-    } catch (e) {
-      if (this.file === file) new Notice(S.dataUnreadable(e instanceof Error ? e.message : String(e)), 10000);
-    }
+    const { annotations, ink } = this;
+    if (isAnnotatedCopy(file.path) || !annotations || !ink) return;
+    const key = annotations.keyFor(doc, file);
+    const results = await Promise.allSettled([annotations.open(doc, file, key), ink.open(key, file.path)]);
+    const failures = results.flatMap((r) => (r.status === "rejected" ? [r.reason as unknown] : []));
+    if (!failures.length) return;
+    const unsaved = failures.reduce<number>((n, e) => n + (e instanceof StoreLoadError ? e.unsaved : 0), 0);
+    const first = failures[0];
+    // Once the view has moved on, only lost marks are worth a notice.
+    if (this.file === file || unsaved) new Notice(S.dataUnreadable(file.basename, first instanceof Error ? first.message : String(first), unsaved), 10000);
   }
 
   async onLoadFile(file: TFile): Promise<void> {

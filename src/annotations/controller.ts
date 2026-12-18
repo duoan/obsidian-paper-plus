@@ -7,7 +7,7 @@ import type { PaperView } from "../reader/PaperView";
 import { isDrawTool, toolColor } from "../reader/tools";
 import { newId } from "../store/log";
 import { fallbackKey, paperKeyFor } from "../store/paperKey";
-import type { RecordStore } from "../store/recordStore";
+import { PaperRecords } from "../store/paperRecords";
 import { S } from "../strings";
 import { imagePath, renderAreaPng } from "./areaImage";
 import type { ImageView } from "./areaImageJobs";
@@ -29,15 +29,14 @@ interface PageViewLike {
 
 /** Annotations for the paper open in one PaperView: storage, drawing, and creating from selections. */
 export class AnnotationController {
-  store: RecordStore<Annotation> | null = null;
-  paperKey: string | null = null;
+  /** The paper's annotations: its store once loaded, and the marks made while it loads. */
+  private readonly data: PaperRecords<"annotations">;
   readonly selectionBar: SelectionBar;
   readonly editor: AnnotationEditor;
   readonly textBoxes: TextBoxEditor;
   private readonly mover: AnnotationMover;
   /** Applies undo/redo steps from the view's edit history to this paper's annotations. */
   private readonly undoTarget: UndoTarget = { apply: (action) => this.apply(action as StoreAction<Annotation>) };
-  private token = 0;
   /** Where the pointer went down, and whether an editor was open then (a click that closes it places nothing). */
   private down: { x: number; y: number; editorOpen: boolean } | null = null;
   private doc: PDFDocumentProxy | null = null;
@@ -49,7 +48,7 @@ export class AnnotationController {
   /** What this view's area-image jobs (the plugin's, shared by every view) ask of it. */
   private readonly imageView: ImageView<PDFDocumentProxy> = {
     showing: () => (this.paperKey && this.doc ? { key: this.paperKey, doc: this.doc } : null),
-    area: (key, id) => (this.paperKey === key ? this.store?.get(id) : undefined),
+    area: (key, id) => (this.paperKey === key ? this.get(id) : undefined),
     cut: renderAreaPng,
     saved: (a) => {
       this.editor.imageSaved(a);
@@ -70,6 +69,7 @@ export class AnnotationController {
     private readonly view: PaperView,
     private readonly plugin: PaperPlusPlugin,
   ) {
+    this.data = new PaperRecords(plugin.stores, "annotations", () => this.recordsChanged());
     const onRendered = (e: { pageNumber: number }): void => this.drawPage(e.pageNumber);
     view.eventBus.on("pagerendered", onRendered);
     view.register(() => view.eventBus.off("pagerendered", onRendered));
@@ -106,14 +106,31 @@ export class AnnotationController {
     view.registerDomEvent(view.container, "click", (e) => this.onClick(e));
   }
 
+  /** The paper key, once worked out and its annotations have loaded. */
+  get paperKey(): string | null {
+    return this.data.key;
+  }
+
+  /** Marks can be made: the paper's annotations have loaded, or are loading (marks made then wait for them). */
+  get writable(): boolean {
+    return this.data.records !== null;
+  }
+
+  /** Annotations were added, changed or removed (here, by undo, or on another device). */
+  private recordsChanged(): void {
+    this.dropGone();
+    this.redrawAll();
+    this.changed();
+  }
+
   /** An annotation open for editing was deleted (from the list, by undo, or on another device): its editor goes. */
   private dropGone(): void {
-    const store = this.store;
-    if (!store) return;
+    const records = this.data.records;
+    if (!records) return;
     const box = this.textBoxes.editingId();
-    if (box && !store.get(box)) this.textBoxes.abandon();
+    if (box && !records.get(box)) this.textBoxes.abandon();
     const shown = this.editor.showing();
-    if (shown && !store.get(shown)) this.editor.dismiss();
+    if (shown && !records.get(shown)) this.editor.dismiss();
   }
 
   /** Told when this paper's annotations change, load or go away. */
@@ -127,23 +144,24 @@ export class AnnotationController {
   }
 
   get(id: string): Annotation | undefined {
-    return this.store?.get(id);
+    return this.data.records?.get(id);
   }
 
   /** Change an annotation; records an undo step unless told not to (comment typing records one on close). */
   update(id: string, patch: Partial<Annotation>, recordUndo = true): Annotation | null {
-    const store = this.store;
-    const before = store?.get(id);
-    if (!store || !before) return null;
-    const after = store.put({ ...before, ...patch, id });
+    const records = this.data.records;
+    const before = records?.get(id);
+    if (!records || !before) return null;
+    const after = records.put({ ...before, ...patch, id });
     if (recordUndo) this.record([{ before, after }]);
     return after;
   }
 
   delete(id: string): void {
-    const before = this.store?.get(id);
-    if (!this.store || !before) return;
-    this.store.remove(id);
+    const records = this.data.records;
+    const before = records?.get(id);
+    if (!records || !before) return;
+    records.remove(id);
     this.record([{ before, after: null }]);
     void this.trashAreaImage(before);
   }
@@ -166,7 +184,7 @@ export class AnnotationController {
    */
   takeOverAreaImage(key: string, id: string): void {
     if (this.paperKey !== key || !this.doc) return;
-    const a = this.store?.get(id);
+    const a = this.get(id);
     if (a?.kind === "image") void this.ensureAreaImage(a);
   }
 
@@ -189,7 +207,7 @@ export class AnnotationController {
 
   /** A tap on a note or area (AnnotationMover): open it, as a click would. */
   tap(id: string, at: { x: number; y: number }): void {
-    const a = this.store?.get(id);
+    const a = this.get(id);
     if (!a) return;
     // A selected area takes every press inside it (to be dragged); a tap on a highlight or note in it opens that.
     if (a.kind === "image") {
@@ -231,7 +249,7 @@ export class AnnotationController {
   /** Select an area (or none): it gets corner handles and can be dragged. */
   private select(id: string | null): void {
     if (this.selected === id) return;
-    const pages = [this.selected, id].map((x) => (x ? this.store?.get(x)?.page : undefined));
+    const pages = [this.selected, id].map((x) => (x ? this.get(x)?.page : undefined));
     this.selected = id;
     for (const page of new Set(pages)) if (page) this.drawPage(page);
   }
@@ -256,9 +274,9 @@ export class AnnotationController {
   }
 
   private createArea(page: number, rect: PdfRect): void {
-    const store = this.store;
-    if (!store) return;
-    const area = store.put({
+    const records = this.data.records;
+    if (!records) return;
+    const area = records.put({
       id: newId(),
       ts: 0,
       kind: "image",
@@ -279,9 +297,9 @@ export class AnnotationController {
 
   /** Save a text box's edit (or a new box) as one undo step. */
   commitTextBox(before: Annotation | null, after: Annotation): void {
-    const store = this.store;
-    if (!store) return;
-    const saved = store.put(after);
+    const records = this.data.records;
+    if (!records) return;
+    const saved = records.put(after);
     this.record([{ before, after: saved }]);
     if (!before) this.onCreated?.([saved], { comment: false });
   }
@@ -310,18 +328,18 @@ export class AnnotationController {
   }
 
   private apply(action: StoreAction<Annotation>): void {
-    const store = this.store;
-    if (!store) return;
+    const records = this.data.records;
+    if (!records) return;
     if ("put" in action) {
-      const before = store.get(action.put.id);
-      const after = store.put(action.put);
+      const before = records.get(action.put.id);
+      const after = records.put(action.put);
       // Undoing or redoing a move takes the image again from where the area is now.
       const moved = !!before && JSON.stringify(before.rects) !== JSON.stringify(after.rects);
       void this.writeAreaImage(after, moved);
       return;
     }
-    const before = store.get(action.remove);
-    store.remove(action.remove);
+    const before = records.get(action.remove);
+    records.remove(action.remove);
     if (before) void this.trashAreaImage(before);
   }
 
@@ -336,7 +354,7 @@ export class AnnotationController {
     if (currentRange(this.view)) return;
     const page = Number(target.closest<HTMLElement>(".page")?.dataset.pageNumber);
     const pv = page ? this.pageView(page) : undefined;
-    if (!this.store || !pv?.div || !pv.viewport) return;
+    if (!this.writable || !pv?.div || !pv.viewport) return;
     const box = annotationLayer(pv.div).getBoundingClientRect();
     if (box.width <= 0 || box.height <= 0) return;
     const [x, y] = pdfPointFromFraction((e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height, pv.viewport);
@@ -358,11 +376,11 @@ export class AnnotationController {
   }
 
   private placeNote(page: number, x: number, y: number, e: MouseEvent): void {
-    const store = this.store;
-    if (!store) return;
+    const records = this.data.records;
+    if (!records) return;
     const size = 8;
     const round = (v: number): number => Math.round(v * 100) / 100;
-    const note = store.put({
+    const note = records.put({
       id: newId(),
       ts: 0,
       kind: "note",
@@ -378,7 +396,7 @@ export class AnnotationController {
   }
 
   /** The paper key: the note's, else from the paper's ids, else from the file name (made unique if taken). */
-  private async keyFor(doc: PDFDocumentProxy, file: TFile): Promise<string> {
+  async keyFor(doc: PDFDocumentProxy, file: TFile): Promise<string> {
     const app = this.plugin.app;
     const linked = findNoteForPdf(app, file)?.key;
     if (linked) return linked;
@@ -389,36 +407,31 @@ export class AnnotationController {
     return fallbackKey(key, file.path, claimed ? notePdfPath(app, claimed) : null);
   }
 
-  /** Load the annotations of a newly opened document. */
-  async open(doc: PDFDocumentProxy, file: TFile): Promise<void> {
-    await this.close();
-    const token = ++this.token;
-    const key = await this.keyFor(doc, file);
-    if (token !== this.token) return;
-    const store = await this.plugin.stores.acquire("annotations", key, file.path);
-    if (token !== this.token) {
-      void this.plugin.stores.release("annotations", key);
-      return;
-    }
-    this.plugin.stores.reportIfFailing("annotations", key);
+  /**
+   * Load the annotations of a newly opened document, under its key (still being worked out: keyFor). Marks can be made
+   * from now on; those made before the annotations have loaded are saved then.
+   */
+  async open(doc: PDFDocumentProxy, file: TFile, key: Promise<string>): Promise<void> {
+    this.unsubscribe?.();
+    this.unsubscribe = null;
+    this.doc = null;
+    const opened = await this.data.open(key, file.path);
+    if (!opened || this.data.store !== opened.store) return; // closed or replaced meanwhile
+    const { store } = opened;
     this.doc = doc;
-    this.store = store;
-    this.paperKey = key;
-    this.unsubscribe = store.onChange(() => {
-      this.dropGone();
-      this.redrawAll();
-      this.changed();
-    });
+    this.unsubscribe = store.onChange(() => this.recordsChanged());
     this.redrawAll();
     this.changed();
     // This device's areas get their missing images; anyone's whose cut here was dropped (moved, then the view moved on)
     // get it redone.
     for (const a of store.all()) {
       if (a.kind !== "image") continue;
-      if (a.author === this.plugin.deviceId || this.plugin.areaImages.wasDropped(imagePath(this.plugin.settings.dataFolder, key, a.id))) {
+      if (a.author === this.plugin.deviceId || this.plugin.areaImages.wasDropped(imagePath(this.plugin.settings.dataFolder, opened.key, a.id))) {
         void this.ensureAreaImage(a);
       }
     }
+    // Marks made while loading get the paper's note, as any first mark does.
+    if (opened.saved.length) void this.ensureNote();
     if (this.pendingFocus) {
       const id = this.pendingFocus;
       this.pendingFocus = null;
@@ -428,8 +441,8 @@ export class AnnotationController {
 
   /** Scroll an annotation into view (a third down the viewport) and flash it; waits for loading if needed. */
   focus(id: string): void {
-    const a = this.store?.get(id);
-    if (!this.store) {
+    const a = this.data.store?.get(id);
+    if (!this.data.store) {
       this.pendingFocus = id;
       return;
     }
@@ -464,36 +477,33 @@ export class AnnotationController {
 
   /** Save pending edits and forget the document. */
   async close(): Promise<void> {
-    this.token++;
     this.unsubscribe?.();
     this.unsubscribe = null;
     this.selectionBar.hide();
     this.editor.hide();
-    this.textBoxes.finish();
-    const key = this.paperKey;
-    this.store = null;
-    this.paperKey = null;
+    this.textBoxes.finish(); // a box being written is kept, before the paper goes
     this.doc = null;
+    const closed = this.data.close();
     this.changed();
-    if (key) await this.plugin.stores.release("annotations", key);
+    await closed;
   }
 
   all(): Annotation[] {
-    return this.store?.all() ?? [];
+    return this.data.records?.all() ?? [];
   }
 
   hasSelection(): boolean {
-    return !!this.store && !!currentRange(this.view);
+    return this.writable && !!currentRange(this.view);
   }
 
   /** Turn the current selection into one annotation per page it covers. */
   createFromSelection(kind: AnnotationKind, color: string, opts: { comment?: boolean } = {}): Annotation[] {
-    const store = this.store;
+    const records = this.data.records;
     const range = currentRange(this.view);
-    if (!store || !range) return [];
+    if (!records || !range) return [];
     const now = Date.now();
     const created = selectionByPage(this.view, range).map((sel) =>
-      store.put({ id: newId(), ts: 0, kind, page: sel.page, rects: sel.rects, color, quote: sel.quote, created: now, author: this.plugin.deviceId }),
+      records.put({ id: newId(), ts: 0, kind, page: sel.page, rects: sel.rects, color, quote: sel.quote, created: now, author: this.plugin.deviceId }),
     );
     this.record(created.map((a) => ({ before: null, after: a })));
     activeDocument.getSelection()?.removeAllRanges();

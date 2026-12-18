@@ -88,7 +88,7 @@ export class TextBoxEditor {
   /** A new box with its top-left corner at a PDF point, in the text tool's color and size. */
   place(page: number, x: number, y: number): void {
     const vp = this.ctl.pageView(page)?.viewport;
-    if (!vp || !this.ctl.store) return;
+    if (!vp || !this.ctl.writable) return;
     if (!uprightPage(vp.rotation ?? 0)) {
       new Notice(S.textBoxRotatedPage);
       return;

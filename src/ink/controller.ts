@@ -2,7 +2,7 @@ import type { Viewport } from "../annotations/geometry";
 import type { StoreAction, UndoTarget } from "../annotations/undo";
 import type PaperPlusPlugin from "../main";
 import type { PaperView } from "../reader/PaperView";
-import type { RecordStore } from "../store/recordStore";
+import { PaperRecords } from "../store/paperRecords";
 import { drawInk } from "./layer";
 import type { Stroke } from "./model";
 
@@ -13,67 +13,59 @@ interface PageViewLike {
 
 /** Ink for the paper open in one PaperView: storage, drawing, and undoable add/erase. */
 export class InkController {
-  store: RecordStore<Stroke> | null = null;
-  private key: string | null = null;
-  private token = 0;
+  /** The paper's strokes: its store once loaded, and the strokes drawn while it loads. */
+  private readonly data: PaperRecords<"ink">;
   private unsubscribe: (() => void) | null = null;
   /** Applies undo/redo steps from the view's edit history to this paper's ink. */
   readonly undoTarget: UndoTarget = { apply: (action) => this.apply(action as StoreAction<Stroke>) };
 
   constructor(
     private readonly view: PaperView,
-    private readonly plugin: PaperPlusPlugin,
+    plugin: PaperPlusPlugin,
   ) {
+    this.data = new PaperRecords(plugin.stores, "ink", () => this.redrawAll());
     const onRendered = (e: { pageNumber: number }): void => this.drawPage(e.pageNumber);
     view.eventBus.on("pagerendered", onRendered);
     view.register(() => view.eventBus.off("pagerendered", onRendered));
   }
 
-  async open(key: string, pdfPath: string): Promise<void> {
-    await this.close();
-    const token = ++this.token;
-    const store = await this.plugin.stores.acquire("ink", key, pdfPath);
-    if (token !== this.token) {
-      void this.plugin.stores.release("ink", key);
-      return;
-    }
-    this.plugin.stores.reportIfFailing("ink", key);
-    this.store = store;
-    this.key = key;
-    this.unsubscribe = store.onChange(() => this.redrawAll());
+  /** Load a paper's ink under its key (still being worked out). Strokes can be drawn from now on. */
+  async open(key: Promise<string>, pdfPath: string): Promise<void> {
+    this.unsubscribe?.();
+    this.unsubscribe = null;
+    const opened = await this.data.open(key, pdfPath);
+    if (!opened || this.data.store !== opened.store) return; // closed or replaced meanwhile
+    this.unsubscribe = opened.store.onChange(() => this.redrawAll());
     this.redrawAll();
   }
 
   async close(): Promise<void> {
-    this.token++;
     this.unsubscribe?.();
     this.unsubscribe = null;
-    const key = this.key;
-    this.store = null;
-    this.key = null;
-    if (key) await this.plugin.stores.release("ink", key);
+    await this.data.close();
   }
 
   all(): Stroke[] {
-    return this.store?.all() ?? [];
+    return this.data.records?.all() ?? [];
   }
 
   /** Save a new stroke as one undo step. */
   add(stroke: Stroke): Stroke | null {
-    if (!this.store) return null;
-    const saved = this.store.put(stroke);
+    const records = this.data.records;
+    if (!records) return null;
+    const saved = records.put(stroke);
     this.view.edits.record(this.undoTarget, [{ before: null, after: saved }]);
     return saved;
   }
 
   /** Erase strokes (any device's) as one undo step. */
   erase(ids: string[]): void {
-    const store = this.store;
-    if (!store) return;
+    const records = this.data.records;
+    if (!records) return;
     const changes = ids.flatMap((id) => {
-      const before = store.get(id);
+      const before = records.get(id);
       if (!before) return [];
-      store.remove(id);
+      records.remove(id);
       return [{ before, after: null }];
     });
     this.view.edits.record(this.undoTarget, changes);
@@ -108,8 +100,9 @@ export class InkController {
   }
 
   private apply(action: StoreAction<Stroke>): void {
-    if (!this.store) return;
-    if ("put" in action) this.store.put(action.put);
-    else this.store.remove(action.remove);
+    const records = this.data.records;
+    if (!records) return;
+    if ("put" in action) records.put(action.put);
+    else records.remove(action.remove);
   }
 }
