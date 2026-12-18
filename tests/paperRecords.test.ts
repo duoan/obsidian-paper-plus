@@ -173,3 +173,34 @@ test("the notice for a store that can't be read names the paper and says how man
   expect(S.dataUnreadable("Attention", "offline", 1)).toContain("(offline). The mark you made while it was opening couldn't be saved. If");
   expect(S.dataUnreadable("Attention", "offline", 3)).toContain("(offline). The 3 marks you made while it was opening couldn't be saved. If");
 });
+
+test("a store that can't be read: edits still open (a text box being written) are put first, so the notice counts them", async () => {
+  const files = new Map([["Papers/_data/k/annotations.mac-aaaa.md", "not downloaded"]]);
+  const io: VaultIO = {
+    list: (folder) => Promise.resolve([...files.keys()].filter((p) => p.startsWith(folder + "/"))),
+    read: () => Promise.reject(new Error("offline")),
+    write: () => Promise.resolve(),
+  };
+  let box: Annotation | null = { id: "t1", ts: 0, kind: "text", page: 1, rects: [[1, 2, 3, 4]], color: "#ff6666", comment: "half written", created: 1, author: "mac-aaaa" };
+  const annotations: PaperRecords<"annotations"> = new PaperRecords(new PaperStores(host, io), "annotations", () => undefined, () => {
+    if (box) annotations.records?.put(box); // the text box editor finishing
+    box = null;
+  });
+  const opened = annotations.open(Promise.resolve("k"), "a.pdf");
+  annotations.records?.put(highlight("h1"));
+  const error: unknown = await opened.catch((e: unknown) => e);
+  expect(box).toBeNull();
+  expect(error).toMatchObject({ unsaved: 2 });
+  expect(annotations.records).toBeNull();
+});
+
+test("a store that can't be read after the view moved on: its edits were finished on closing, nothing more is asked of it", async () => {
+  const io: VaultIO = { list: () => Promise.reject(new Error("offline")), read: () => Promise.resolve(null), write: () => Promise.resolve() };
+  let finished = 0;
+  const ink = new PaperRecords(new PaperStores(host, io), "ink", () => undefined, () => finished++);
+  const opened = ink.open(Promise.resolve("k"), "a.pdf");
+  ink.records?.put(stroke("s1"));
+  await ink.close();
+  await expect(opened).rejects.toMatchObject({ unsaved: 1 });
+  expect(finished).toBe(0);
+});

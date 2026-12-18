@@ -69,7 +69,16 @@ export class AnnotationController {
     private readonly view: PaperView,
     private readonly plugin: PaperPlusPlugin,
   ) {
-    this.data = new PaperRecords(plugin.stores, "annotations", () => this.recordsChanged());
+    this.data = new PaperRecords(
+      plugin.stores,
+      "annotations",
+      () => this.recordsChanged(),
+      // The paper's annotations couldn't be read: a comment or text box being written goes with the other marks.
+      () => {
+        this.editor.hide();
+        this.textBoxes.finish();
+      },
+    );
     const onRendered = (e: { pageNumber: number }): void => this.drawPage(e.pageNumber);
     view.eventBus.on("pagerendered", onRendered);
     view.register(() => view.eventBus.off("pagerendered", onRendered));

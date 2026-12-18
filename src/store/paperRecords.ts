@@ -77,6 +77,11 @@ export class PaperRecords<K extends LogKind> {
     private readonly kind: K,
     /** Told when marks made while loading change, or go because the store couldn't be read. */
     private readonly waitingChanged: () => void,
+    /**
+     * Asked, when the store couldn't be read, to put what is still being edited (a text box, a comment) before the
+     * marks go, so the notice counts it and no editor is left writing to nothing.
+     */
+    private readonly finishEdits: () => void = () => undefined,
   ) {}
 
   /** Where marks go: the store once loaded, the waiting marks while it loads; null with no paper open. */
@@ -104,6 +109,7 @@ export class PaperRecords<K extends LogKind> {
       store = await this.stores.acquire(this.kind, paperKey, pdfPath);
     } catch (e) {
       if (token === this.token) {
+        this.finishEdits();
         this.waiting = null;
         this.keyed = null;
         this.waitingChanged();
