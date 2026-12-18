@@ -65,8 +65,8 @@ type Stores = Pick<PaperStores, "acquire" | "release" | "reportIfFailing">;
  * undoable like a saved one, and is saved once the store has loaded, also if the view has moved on by then.
  */
 export class PaperRecords<K extends LogKind> {
-  store: RecordStore<KindRecord[K]> | null = null;
-  key: string | null = null;
+  /** The paper's store and key, once loaded. */
+  private loaded: { store: RecordStore<KindRecord[K]>; key: string } | null = null;
   private waiting: Waiting<KindRecord[K]> | null = null;
   /** The key of the paper loading, while it loads. */
   private keyed: Promise<string> | null = null;
@@ -83,6 +83,14 @@ export class PaperRecords<K extends LogKind> {
      */
     private readonly finishEdits: () => void = () => undefined,
   ) {}
+
+  get store(): RecordStore<KindRecord[K]> | null {
+    return this.loaded?.store ?? null;
+  }
+
+  get key(): string | null {
+    return this.loaded?.key ?? null;
+  }
 
   /** Where marks go: the store once loaded, the waiting marks while it loads; null with no paper open. */
   get records(): Records<KindRecord[K]> | null {
@@ -128,8 +136,7 @@ export class PaperRecords<K extends LogKind> {
     }
     this.waiting = null;
     this.keyed = null;
-    this.store = store;
-    this.key = paperKey;
+    this.loaded = { store, key: paperKey };
     this.stores.reportIfFailing(this.kind, paperKey);
     return { store, key: paperKey, saved };
   }
@@ -144,8 +151,7 @@ export class PaperRecords<K extends LogKind> {
     const key = this.key;
     this.waiting = null;
     this.keyed = null;
-    this.store = null;
-    this.key = null;
+    this.loaded = null;
     if (keyed) await keyed.catch(() => undefined);
     if (key) await this.stores.release(this.kind, key);
   }
