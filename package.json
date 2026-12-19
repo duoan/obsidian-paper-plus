@@ -1,6 +1,6 @@
 {
   "name": "obsidian-paper-plus",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "Read and annotate academic papers in Obsidian.",
   "main": "main.js",
   "private": true,
