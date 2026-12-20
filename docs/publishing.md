@@ -46,18 +46,18 @@
    - 给私有仓库装上目录的 GitHub App（只读）。目录会核对公开 release 和私有源码的构建结果是否一致。
 10. **通知**：建议打开 **Action required** 邮件通知。插件检查失败、需要处理时会收到邮件。
 
-## 2. 对照检查结果（2026-12-10，1.2.0 时更新）
+## 2. 对照检查结果（2026-12-10，1.2.2 时更新）
 
 | 要求 | 结果 |
 |---|---|
 | id `paper-plus` 和名字没被占用 | ✓（2026-12-10 的目录里没有重名） |
 | 显示名改成 `Paper+` | ✓（2026-12-10 按你的决定改）：manifest 的 `name`、界面文字和 README 都改了，id 仍是 `paper-plus`（上架后 id 不能改）。名字合规（不含 Obsidian、不含 Plugin），11,493 个已上架插件里没有叫 Paper+ 的。随 1.0.1 发布。目录条目原来叫 Paper Plus，预览扫描因此报过名字不一致的 Warning；2026-12-11 你删掉旧草稿、新建了名为 Paper+ 的条目，之后对 1.0.1 的预览扫描没有任何 Warning |
-| id、名字、描述的格式 | ✓：描述 185 字符，以动词开头，以句号结尾，没有 emoji |
+| id、名字、描述的格式 | ✓：manifest 的描述 167 字符，以动词开头，以句号结尾，没有 emoji。目录页上的描述是在 Edit listing 里单独填的，2026-12-19 还是旧的（含 AI summaries），见第 13 节 |
 | `LICENSE` | ✓：GitHub 的 license API 识别为 MIT |
 | 遵守打包进来的代码的许可证 | ✓：`THIRD_PARTY_NOTICES.md` 列出所有包，许可证全文附在 `main.js` 末尾 |
 | 没有 `fundingUrl` | ✓（不接受赞助就不要写这个字段） |
 | 官方 ESLint 插件 | ✓：已经用的是最新版 0.6.0（2026-11-14 发布），没有错误，也没有警告。目录扫描用的规则比本地 0.6.0 严：1.0.0 审核报了 1 个 Error（`click.ts` 直接写 `element.style`，连清空也不行，改用 `setCssStyles`）和 8 个 Warning（`require()`，改成 import 和 `import()`）。2026-12-11 对标签 1.0.1 的预览扫描：Completed，只有一项 Dependencies Pass，没有 Error、Warning。1.2.0 起 manifest 不再只限桌面，lint 会多开几条移动端规则（比如不许用正则后行断言，iOS 16.4 以前不支持），所以 lint 要在改过 manifest 的发版提交上跑（见第 5 节） |
-| 行为（Behavior）扫描 | 待看（1.2.0）：只在发版审核里跑，预览扫描不跑。1.0.0 到 1.1.0 有 2 个 Warning：用 `fs` 直接访问文件系统、用 `child_process` 执行命令，都来自 agent 路线（用本机的 Claude Code、Codex、agy 写总结）。1.2.0 去掉了全部 AI 功能，源码不再用 Node 模块（`tests/nodeFree.test.ts` 检查），这 2 个 Warning 应该消失。另有 2 个 Recommendation：枚举 vault 文件（论文索引）、读写剪贴板（复制标注），1.2.0 里仍然有。都不影响上架 |
+| 行为（Behavior）扫描 | 待看（1.2.0 起没看过，见第 13 节）：只在发版审核里跑，预览扫描不跑。1.0.0 到 1.1.0 有 2 个 Warning：用 `fs` 直接访问文件系统、用 `child_process` 执行命令，都来自 agent 路线（用本机的 Claude Code、Codex、agy 写总结）。1.2.0 去掉了全部 AI 功能，源码不再用 Node 模块（`tests/nodeFree.test.ts` 检查），这 2 个 Warning 应该消失。另有 2 个 Recommendation：枚举 vault 文件（论文索引）、读写剪贴板（复制标注），1.2.0 里仍然有。都不影响上架 |
 | **1.0.1 发版审核**（2026-12-11） | ✓ Completed：Releases（main.js、styles.css 的 artifact attestation 都验证通过）、Dependencies、Build verification（main.js 逐字节复现）都是 Pass；Manifest 和 Source code 没有任何问题；只剩上面那 2 个 Behavior Warning |
 | **目录条目公开** | ✓（2026-12-11 你点了 Publish）：https://community.obsidian.md/plugins/paper-plus 。README 的安装说明改成从 Obsidian 的社区插件里装 |
 | 不用 `innerHTML`、不打调试日志、不用全局 `app`、没有默认快捷键、命令 id 不带插件 id | ✓ |
@@ -70,7 +70,7 @@
 | 用了 Node/Electron API 就必须 `isDesktopOnly: true` | ✓（1.2.0 改）：1.0.0 到 1.1.0 因为 agent 路线加载 `fs`、`os`、`path`、`child_process`，只能是 `true`。1.2.0 去掉了它们，`tests/nodeFree.test.ts` 检查打包结果不含 Node 模块，manifest 改成 `false`，iPad 和手机也能装 |
 | 设置页接入声明式设置 API（`getSettingDefinitions()`，Obsidian 1.13+） | ✓（2026-12-10 接入）：所有设置项都是声明式的，在 1.15.1 的设置搜索里搜 "Semantic Scholar"、"highlight colors" 都能找到。1.2.0 在 iPad 上测出两处排版问题（第一个颜色被说明文字挤开；引用设置的下拉框太宽），已修，并有测试限制下拉选项的长度 |
 | `minAppVersion` 合适 | ✓（2026-12-10 改）：提到 1.15.1，也就是实际测过的版本，也是当前 Obsidian 正式版。声明式设置 API 需要 1.13 以上，原来写的 1.11.4 已经不够了。1.2.0 起 iPad 也要 1.15.1 以上 |
-| 平台 | ⚠（1.2.0）：在 macOS 和 iPad 上测过，iPad 是你按 `docs/ipad-checklist.md` 的必过项真机测的。Windows、Linux、iPhone 和安卓应该能用，但没测过，README 里写明了 |
+| 平台 | ⚠（1.2.0 起）：在 macOS 和 iPad 上测过，iPad 是你按 `docs/ipad-checklist.md` 的必过项真机测的（1.2.1、1.2.2 也在你的 iPad 上测过）。Windows、Linux、iPhone 和安卓应该能用，但没测过，README 里写明了 |
 | 三个 agent 的总结都真实可用 | 不再适用：1.2.0 去掉了全部 AI 功能（总结、导入时总结、概念笔记），agent 路线和 Claude API key 都没有了 |
 | README 有演示 | ⚠：`docs/demo.gif`（40 秒，0.9 MB）是 2026-12-10 录的，还是 1.1.0 的工具栏，要重录 |
 | 仓库公开，或者走"私有源码" | ✓（2026-12-10 公开）：见第 3 节决定 1 |
@@ -110,9 +110,9 @@
 2. ✓ 设置页接入 `getSettingDefinitions()`，lint 没有警告了。
 3. ✓ 按决定 1 处理仓库（已公开）。
 4. ✓ 准备桌面截图，1200×800：见 `docs/screenshots/`。1.2.0 起手机上也能装，手机截图（900×1600）是可选的，还没做。
-5. 发 `1.0.0`（见第 5 节），然后到 community.obsidian.md 提交。
-6. 看自动审核的结果，有 Error 就修，然后发 `1.0.1`。
-7. 在 Edit listing 里填好图标、描述、分类、付费类型和截图，然后 Publish。
+5. ✓ 发 `1.0.0`（见第 5 节），然后到 community.obsidian.md 提交（2026-12-10）。
+6. ✓ 看自动审核的结果：1.0.0 有 1 个 Error、8 个 Warning，修好后发 `1.0.1`（2026-12-11），预览扫描和发版审核都通过（见第 2 节）。
+7. ✓ 在 Edit listing 里填好图标、描述、分类、付费类型和截图，然后 Publish（2026-12-11）。1.2.0 去掉 AI 以后，描述、付费类型和截图要再改一次，见第 13 节。
 
 ## 5. 每次发版的流程
 
@@ -130,14 +130,23 @@
   5. 建一个**草稿** release，附上 `main.js`、`manifest.json`、`styles.css`。
 - `.github/workflows/ci.yml`：每次推送 main 或开 PR 时跑同样的检查。
 
-步骤（1.2.0 是这样发的）：
+步骤（1.2.2 是这样发的）：
 
-1. 在 main 上确认工作区干净，然后 `npm version x.y.z`。要同时改 manifest 的其他字段时（1.2.0 改了 `isDesktopOnly`），先改好再加 `--force`，让改动进同一个发版提交。
-2. **在发版提交上**把 Release 工作流的步骤都跑一遍：`npm ci`、`npm run typecheck`、`npm run lint`、`npm test`、`npm run build`。lint 有几条规则看 manifest 的 `isDesktopOnly`，在改 manifest 之前跑会漏掉。
-3. 先只推标签：`git push origin x.y.z`。Release 工作流会建好草稿。
-4. 用 `gh release download` 下载草稿里的三个文件，和本地构建核对哈希，再对每个文件跑 `gh attestation verify`。
-5. 补上更新说明，点 Publish，标为 Latest。只有发布后的 release 用户才看得到。
-6. 再推 main：`git push origin main`。目录读的是默认分支的 manifest，先发布再推 main，就不会出现 main 已经是新版本、release 却还没发布的空档。
+1. **发版前评审**：两个 QA，一个读代码，一个在 Personal 里实际操作测试（测试文件放在单独的文件夹，测完清掉）。报出的严重和重要问题先修：每个修复先写一个会失败的测试，单独提交，并在 Obsidian 里验证。然后产品经理给出 go/no-go，写好更新说明草稿和你要做的最后检查。产品经理的结论只是建议。
+2. **合并到 main**：修复在分支上做（比如 `fix-1.2.2`），用 `git merge --ff-only` 快进到 main，在 main 上再跑一遍全部检查。
+3. **发版提交和标签**（只在本地）：
+   - `npm version x.y.z -m "chore: release %s"`。要同时改 manifest 的其他字段时（1.2.0 改了 `isDesktopOnly`），先改好再加 `--force`，让改动进同一个发版提交。
+   - `npm version` 给了几个 `-m` 时只留最后一个，所以提交说明里的 `Co-Authored-By` 行要另外补：`git commit --amend -m "chore: release x.y.z" -m "Co-Authored-By: …"`，再用 `git tag -f -a x.y.z -m … -m …` 重打带注释的标签，确认标签指向新的发版提交。
+   - 发版提交只应该改 `manifest.json`、`versions.json`、`package.json` 和 `package-lock.json`。
+4. **在发版提交上**把 Release 工作流的步骤都跑一遍：`npm ci`、`npm run typecheck`、`npm run lint`、`npm test`、`npm run build`。lint 有几条规则看 manifest 的 `isDesktopOnly`，在改 manifest 之前跑会漏掉。`main.js` 里没有版本号，所以只改版本号的发版提交，构建出的 `main.js` 应该和测过的版本逐字节相同（1.2.2 核对过）；不同的话先查清楚。
+5. **装进自己的 vault，你做最后检查**：`PP_VAULT="<vault 文件夹>" npm run deploy`，再按产品经理列的清单在 Mac 和 iPad 上检查。不通过的话 `git tag -d x.y.z && git reset --hard origin/main`，只动本地，GitHub 上什么都没变。
+6. 先只推标签：`git push origin x.y.z`。Release 工作流会建好草稿。
+7. 用 `gh release download` 下载草稿里的三个文件，和本地构建核对哈希，再对每个文件跑 `gh attestation verify <文件> --repo duoan/obsidian-paper-plus --source-ref refs/tags/x.y.z`。
+8. 补上更新说明，点 Publish，标为 Latest：`gh release edit x.y.z --notes-file <说明文件> --draft=false --latest`。只有发布后的 release 用户才看得到。
+9. 再推 main：`git push origin main`，看 CI 在三个平台上都通过。目录读的是默认分支的 manifest，先发布再推 main，就不会出现 main 已经是新版本、release 却还没发布的空档。
+10. 在目录的管理页点 **Check for new releases**，看发版审核的结果，记在这份文档里。
+
+**哪些步骤要你点头**：每一次推送（包括只推 main）、打标签和推标签、发布 release、目录里的操作、对外发帖（发之前给你看原文），都要你明确同意；本地合并到 main 也先问。产品经理和 QA 的结论不算同意。1.2.1 和 1.2.2 都是你说一句 "Passed, release it"（1.2.2 是 "Release it now"），覆盖了第 6 到第 9 步。
 
 另外两点：
 
@@ -199,7 +208,61 @@
 
 发布检查：Release 工作流每一步都通过（含构建来源证明）。草稿里的 `main.js`、`manifest.json`、`styles.css` 和本地构建逐字节相同，三个文件的 `gh attestation verify` 都通过，确认由标签 `1.2.0`、提交 `10f56a7` 构建。发布后 latest 是 `1.2.0`。推送 main 后，CI 在 Linux、Windows、macOS 上都通过。
 
-还要做的（你在目录里）：
+还要做的：见第 13 节。
 
-- 管理页点 **Check for new releases**，看 1.2.0 的发版审核结果，记在这里。预期 `fs`、`child_process` 的 Behavior Warning 消失。
-- **Edit listing**：描述去掉 AI 总结，付费类型改成 **Free**，删掉旧的第 4 张截图。第 3 张截图和 `docs/demo.gif` 要按新工具栏重做。
+## 11. 1.2.1（2026-12-17 发布）
+
+1.2.0 之后的修复，2026-12-17 按你的决定发成 `1.2.1`：
+
+- **不再误报"保存失败"**：切换 PDF、关掉标签页、离开 Obsidian、在第二个窗格打开同一篇论文时，插件说保存失败，其实没有。
+- **修了三种会丢最近标注的情况**：
+  - 论文还在保存时又被打开（或在另一个窗格、在它的笔记里显示），两份标注互相覆盖；
+  - iCloud 把某台设备上的标注文件移出本机（比如 iPad），论文打开时又下载回来，下一次保存没读它就覆盖了；
+  - 保存一直失败时关掉或更新 Paper+，旧的那份还在重试，之后可能用旧标注盖掉新的。
+- 另一个 Paper+ 标签页正在关闭时、或刚导入一篇论文时打开 PDF，有时会 "Failed to open"，留下一个空标签页。已修。
+- 保存提示写 PDF 的名字，不再写内部的 key；真的保存失败时，提示会说别退出 Obsidian，直到看到 "Paper+ saved the annotations"。
+
+发布前的检查：
+
+- 三轮 QA（读代码、实际操作），每个修复都有一个先失败的测试；产品经理的结论是 GO。
+- 两个当时已知、更早就有的问题写进了更新说明，留给 1.2.2：打开 PDF 后马上做的标注可能丢；新论文连续标注会多出一篇 "… 2" 笔记。
+- 你在 Mac 和 iPad 上用发版版本做了最后检查，然后说 "Passed, release it"。
+
+发布检查：草稿里三个文件和本地构建逐字节相同（`main.js` 的 sha256 以 `b8c22f7e` 开头），`gh attestation verify` 都通过，确认由标签 `1.2.1` 构建。发布后 latest 是 `1.2.1`；main 推到 `c3e8e2e`，CI 在三个平台上都通过。目录的发版审核结果还没记（见第 13 节）。
+
+## 12. 1.2.2（2026-12-19 发布）
+
+1.2.1 之后的修复，2026-12-19 按你的决定发成 `1.2.2`：
+
+- **打开 PDF 后马上做的标注不会丢了**：在论文的标注还没读完时做的高亮、笔迹、区域、便签和文本框，以前可能悄悄丢掉。现在会立刻显示、出现在标注列表里、可以撤销，读完以后马上存；中途关掉标签页或切到别的 PDF 也会存。iPad 和 iCloud 上读得慢，以前最容易遇到。
+- **不会再多出 "… 2" 笔记**：新论文几秒内连续标注，或者正在做第一个标注时运行 **Create note for this PDF**，都只建一篇笔记。
+- 笔迹和标注一起读，不再排在后面；标注读不出来时笔迹照样显示。
+- 读不出来时的提示写清是标注、笔迹还是两者都读不出来，以及打开期间做的标注有几条没存上；正在写的评论或文本框会关掉，算进这个数里。
+- 加载期间从侧栏点标注，会马上跳过去。
+
+发布前的检查：
+
+- 一轮 QA：读代码的 QA 没有找到严重或重要问题，报了 4 个小问题；实际操作的 QA 用放慢和失败的加载把上面每种情况都测过，结论通过，另报了 1 个小问题。小问题都留到 1.2.3，都不会丢标注。
+- 产品经理的结论是 GO。两个 QA 都报了的"多弹一个 Created paper note 提示"也留到 1.2.3：修它要改代码，之前所有的测试就都得重做。
+- 你在 iPad 上用测试版测过：打开论文后马上用 Pencil 画 10 笔，全部存上，只有一篇笔记。发版版本的 `main.js`（sha256 以 `07fe999b` 开头）和这个测试版逐字节相同；发版版本上的最后检查你决定不再做。
+- 更新说明写了两个已知问题：PDF 还在打开时 Obsidian 被退出或被 iPadOS 关掉，那一刻做的标注会丢；打开中途关掉 PDF，标注会存，但新论文的笔记要等下一次标注才建，区域的图片要等同一台设备下次打开才补。
+
+发布检查：Release 工作流通过；草稿里三个文件和本地构建逐字节相同，`gh attestation verify --source-ref refs/tags/1.2.2` 都通过。发布后 latest 是 `1.2.2`；main 从 `d9c369a` 推到 `11571b4`，CI 在 Linux、Windows、macOS 上都通过。
+
+## 13. 还没做完的事（2026-12-19）
+
+在目录里（要用你的 Obsidian 账号，你来做）：
+
+- 管理页点 **Check for new releases**。2026-12-19 目录页显示的还是 1.2.1。
+- 看 1.1.0 到 1.2.2 的发版审核结果，记在这里。预期 1.2.0 起 `fs`、`child_process` 的 Behavior Warning 消失。
+- **Edit listing**：
+  - 描述去掉 AI。2026-12-19 目录页上还是 "… and a linked paper library with AI summaries."，可以直接用 manifest 里的描述。
+  - 付费类型改成 **Free**。
+  - 删掉旧的第 4 张截图。
+
+素材（要录屏和截图）：
+
+- 第 3 张截图和 `docs/demo.gif` 还是 1.1.0 的工具栏，要按现在的工具栏重做。
+- 手机截图（900×1600）可选，还没做。
+
+平台：Windows、Linux、iPhone 和安卓都还没在 Obsidian 里测过（见第 2 节、第 8 节）。
