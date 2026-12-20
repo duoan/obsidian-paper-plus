@@ -174,6 +174,9 @@ All of these show up in Obsidian's settings search.
 - No OCR for scanned PDFs.
 - Apple Pencil's double-tap and squeeze aren't available to plugins, so switching to the eraser is done on the toolbar.
 - Text boxes can't be added to a page the PDF turns sideways (a landscape table in an appendix, say); use a note there.
+- On iPad, scrolling or zooming while typing in a text box ends the edit (what you typed is kept); tap the box to go on. **Edit comment** from the annotation list doesn't bring up the keyboard; tap the comment field.
+- If Obsidian quits, or iPadOS closes it, while a PDF is still opening, the marks made on that PDF in that moment are lost. Opening usually takes well under a second.
+- Marks made on a PDF you close or leave while it's still opening are saved, but a new paper gets its note only when you next annotate it, and an area gets its image the next time the PDF opens on the same device; until then other devices show the area without its image.
 - In an exported PDF, a text box Helvetica can't draw (Chinese, say) has no drawing of its own: the other reader draws it from its text with its own font, and a reader that doesn't do that shows it only as a comment.
 
 ## Development
