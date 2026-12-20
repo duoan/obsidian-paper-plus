@@ -1,6 +1,6 @@
 # iPad checklist
 
-Run this before the release that brings iPad support (Paper+ 1.2.0). Each step says what should happen. Note anything that doesn't, with the step's number.
+Run this on a real iPad before a release that changes how Paper+ behaves there (iPad support came in 1.2.0). Each step says what should happen. Note anything that doesn't, with the step's number.
 
 ## Setup
 
@@ -18,6 +18,13 @@ Run this before the release that brings iPad support (Paper+ 1.2.0). Each step s
 - [ ] 1.2 Tap the page color button: its menu opens under it, with a dot for each color. Pick sepia, green, dark and white in turn: the pages change, and photos and plots keep their colors. **Original colors for this paper** shows the page as printed. On Follow theme, switching Obsidian to dark mode turns the pages dark.
 - [ ] 1.3 The toolbar fits in one row in portrait and landscape, and in Split View.
 - [ ] 1.4 Search, fit width, back and forward work.
+
+### Opening and saving
+Use a test PDF for these (`node scripts/make-sample-pdf.mjs "<vault>/<folder>/<name>.pdf"` on the Mac), not your own papers, and trash it afterwards with its note and `Papers/_data/<name>/`.
+- [ ] 1.5 Open a paper, then switch to the test PDF and, the moment its first page shows, draw 10 Pencil strokes. Close the tab at once and open the PDF again: all 10 strokes are there, and no notice shows. (1.2.2)
+- [ ] 1.6 On the test PDF, before it has a note, highlight a line; within a few seconds of "Created paper note", highlight another. `Papers/` has one note for it, and none ending in " 2". (1.2.2)
+- [ ] 1.7 Mark the test PDF, close its tab and open it again at once, while it's still saving: every mark is there, and no "couldn't save" notice shows. (1.2.1)
+- [ ] 1.8 Close a Paper+ tab and at once open another PDF: its first page shows within a second or two, never "Failed to open" or an empty tab. (1.2.1)
 
 ### Touch
 - [ ] 2.1 One finger scrolls; two fingers pinch to zoom, centered between the fingers. The pages are sharp again after a moment.
